@@ -1,0 +1,920 @@
+{
+ "_schema": "mst-chords/1",
+ "_note": "frets: low E→high e, x=mute; fingers: 0-4 per string; base: first fret shown. shapes: movable E/A forms relative to root fret.",
+ "instrument": "guitar",
+ "tuning": [
+  "E2",
+  "A2",
+  "D3",
+  "G3",
+  "B3",
+  "E4"
+ ],
+ "string_midi": [
+  40,
+  45,
+  50,
+  55,
+  59,
+  64
+ ],
+ "voicings": {
+  "C": {
+   "frets": "x32010",
+   "fingers": "x32010"
+  },
+  "D": {
+   "frets": "xx0232",
+   "fingers": "xx0132"
+  },
+  "E": {
+   "frets": "022100",
+   "fingers": "023100"
+  },
+  "F": {
+   "frets": "133211",
+   "fingers": "134211"
+  },
+  "G": {
+   "frets": "320003",
+   "fingers": "210003"
+  },
+  "A": {
+   "frets": "x02220",
+   "fingers": "x01230"
+  },
+  "B": {
+   "frets": "x24442",
+   "fingers": "x13331"
+  },
+  "C#": {
+   "frets": "x46664",
+   "fingers": "x13331"
+  },
+  "Db": {
+   "frets": "x46664",
+   "fingers": "x13331"
+  },
+  "D#": {
+   "frets": "x68886",
+   "fingers": "x13331"
+  },
+  "Eb": {
+   "frets": "x68886",
+   "fingers": "x13331"
+  },
+  "F#": {
+   "frets": "244322",
+   "fingers": "134211"
+  },
+  "Gb": {
+   "frets": "244322",
+   "fingers": "134211"
+  },
+  "G#": {
+   "frets": "466544",
+   "fingers": "134211"
+  },
+  "Ab": {
+   "frets": "466544",
+   "fingers": "134211"
+  },
+  "A#": {
+   "frets": "x13331",
+   "fingers": "x13331"
+  },
+  "Bb": {
+   "frets": "x13331",
+   "fingers": "x13331"
+  },
+  "Am": {
+   "frets": "x02210",
+   "fingers": "x02310"
+  },
+  "Bm": {
+   "frets": "x24432",
+   "fingers": "x13421"
+  },
+  "Cm": {
+   "frets": "x35543",
+   "fingers": "x13421"
+  },
+  "Dm": {
+   "frets": "xx0231",
+   "fingers": "xx0231"
+  },
+  "Em": {
+   "frets": "022000",
+   "fingers": "023000"
+  },
+  "Fm": {
+   "frets": "133111",
+   "fingers": "134111"
+  },
+  "Gm": {
+   "frets": "355333",
+   "fingers": "134111"
+  },
+  "C#m": {
+   "frets": "x46654",
+   "fingers": "x13421"
+  },
+  "Dbm": {
+   "frets": "x46654",
+   "fingers": "x13421"
+  },
+  "D#m": {
+   "frets": "x68876",
+   "fingers": "x13421"
+  },
+  "Ebm": {
+   "frets": "x68876",
+   "fingers": "x13421"
+  },
+  "F#m": {
+   "frets": "244222",
+   "fingers": "134111"
+  },
+  "Gbm": {
+   "frets": "244222",
+   "fingers": "134111"
+  },
+  "G#m": {
+   "frets": "466444",
+   "fingers": "134111"
+  },
+  "Abm": {
+   "frets": "466444",
+   "fingers": "134111"
+  },
+  "A#m": {
+   "frets": "x13321",
+   "fingers": "x13421"
+  },
+  "Bbm": {
+   "frets": "x13321",
+   "fingers": "x13421"
+  },
+  "A7": {
+   "frets": "x02020",
+   "fingers": "x02030"
+  },
+  "B7": {
+   "frets": "x21202",
+   "fingers": "x21304"
+  },
+  "C7": {
+   "frets": "x32310",
+   "fingers": "x32410"
+  },
+  "D7": {
+   "frets": "xx0212",
+   "fingers": "xx0213"
+  },
+  "E7": {
+   "frets": "020100",
+   "fingers": "020100"
+  },
+  "F7": {
+   "frets": "131211",
+   "fingers": "131211"
+  },
+  "G7": {
+   "frets": "320001",
+   "fingers": "320001"
+  },
+  "F#7": {
+   "frets": "242322",
+   "fingers": "131211"
+  },
+  "C#7": {
+   "frets": "x46464",
+   "fingers": "x13141"
+  },
+  "Bb7": {
+   "frets": "x13131",
+   "fingers": "x13141"
+  },
+  "Eb7": {
+   "frets": "x68686",
+   "fingers": "x13141"
+  },
+  "Ab7": {
+   "frets": "464544",
+   "fingers": "131211"
+  },
+  "Am7": {
+   "frets": "x02010",
+   "fingers": "x02010"
+  },
+  "Bm7": {
+   "frets": "x24232",
+   "fingers": "x13121"
+  },
+  "Cm7": {
+   "frets": "x35343",
+   "fingers": "x13121"
+  },
+  "Dm7": {
+   "frets": "xx0211",
+   "fingers": "xx0211"
+  },
+  "Em7": {
+   "frets": "022030",
+   "fingers": "020030"
+  },
+  "Fm7": {
+   "frets": "131111",
+   "fingers": "131111"
+  },
+  "Gm7": {
+   "frets": "353333",
+   "fingers": "131111"
+  },
+  "F#m7": {
+   "frets": "242222",
+   "fingers": "131111"
+  },
+  "C#m7": {
+   "frets": "x46454",
+   "fingers": "x13121"
+  },
+  "G#m7": {
+   "frets": "464444",
+   "fingers": "131111"
+  },
+  "Bbm7": {
+   "frets": "x13121",
+   "fingers": "x13121"
+  },
+  "Ebm7": {
+   "frets": "x68676",
+   "fingers": "x13121"
+  },
+  "Cmaj7": {
+   "frets": "x32000",
+   "fingers": "x32000"
+  },
+  "Dmaj7": {
+   "frets": "xx0222",
+   "fingers": "xx0111"
+  },
+  "Emaj7": {
+   "frets": "021100",
+   "fingers": "031200"
+  },
+  "Fmaj7": {
+   "frets": "xx3210",
+   "fingers": "xx3210"
+  },
+  "Gmaj7": {
+   "frets": "320002",
+   "fingers": "210002"
+  },
+  "Amaj7": {
+   "frets": "x02120",
+   "fingers": "x02130"
+  },
+  "Bbmaj7": {
+   "frets": "x13231",
+   "fingers": "x13241"
+  },
+  "Bmaj7": {
+   "frets": "x24342",
+   "fingers": "x13241"
+  },
+  "Ebmaj7": {
+   "frets": "x68786",
+   "fingers": "x13241"
+  },
+  "Abmaj7": {
+   "frets": "4x554x",
+   "fingers": "1x342x"
+  },
+  "Dbmaj7": {
+   "frets": "x46564",
+   "fingers": "x13241"
+  },
+  "F#maj7": {
+   "frets": "2x332x",
+   "fingers": "1x342x"
+  },
+  "CM7": {
+   "frets": "x32000"
+  },
+  "DM7": {
+   "frets": "xx0222"
+  },
+  "GM7": {
+   "frets": "320002"
+  },
+  "AM7": {
+   "frets": "x02120"
+  },
+  "Asus4": {
+   "frets": "x02230",
+   "fingers": "x01340"
+  },
+  "Dsus4": {
+   "frets": "xx0233",
+   "fingers": "xx0134"
+  },
+  "Esus4": {
+   "frets": "022200",
+   "fingers": "023400"
+  },
+  "Gsus4": {
+   "frets": "330013",
+   "fingers": "230014"
+  },
+  "Csus4": {
+   "frets": "x33011",
+   "fingers": "x34011"
+  },
+  "Bsus4": {
+   "frets": "x24452",
+   "fingers": "x13341"
+  },
+  "F#sus4": {
+   "frets": "244422",
+   "fingers": "134411"
+  },
+  "Fsus4": {
+   "frets": "133311",
+   "fingers": "134411"
+  },
+  "Bbsus4": {
+   "frets": "x13341",
+   "fingers": "x12341"
+  },
+  "Asus2": {
+   "frets": "x02200",
+   "fingers": "x01200"
+  },
+  "Dsus2": {
+   "frets": "xx0230",
+   "fingers": "xx0120"
+  },
+  "Esus2": {
+   "frets": "xx2452",
+   "fingers": "xx1342"
+  },
+  "Csus2": {
+   "frets": "x30013",
+   "fingers": "x20013"
+  },
+  "Gsus2": {
+   "frets": "300033",
+   "fingers": "200034"
+  },
+  "Bsus2": {
+   "frets": "x24422",
+   "fingers": "x13411"
+  },
+  "F#sus2": {
+   "frets": "244211",
+   "fingers": "134111"
+  },
+  "Cadd9": {
+   "frets": "x32030",
+   "fingers": "x21034"
+  },
+  "Gadd9": {
+   "frets": "320203",
+   "fingers": "210304"
+  },
+  "Dadd9": {
+   "frets": "xx0230",
+   "fingers": "xx0120"
+  },
+  "Aadd9": {
+   "frets": "x02420",
+   "fingers": "x01430"
+  },
+  "Eadd9": {
+   "frets": "022102",
+   "fingers": "023104"
+  },
+  "Fadd9": {
+   "frets": "xx3213",
+   "fingers": "xx3214"
+  },
+  "C2": {
+   "frets": "x32030",
+   "fingers": "x21034"
+  },
+  "G2": {
+   "frets": "320203",
+   "fingers": "210304"
+  },
+  "D2": {
+   "frets": "xx0230",
+   "fingers": "xx0120"
+  },
+  "A2": {
+   "frets": "x02200",
+   "fingers": "x01200"
+  },
+  "E2": {
+   "frets": "022102",
+   "fingers": "023104"
+  },
+  "F2": {
+   "frets": "xx3213",
+   "fingers": "xx3214"
+  },
+  "A/C#": {
+   "frets": "x42220",
+   "fingers": "x31110"
+  },
+  "D/F#": {
+   "frets": "2x0232",
+   "fingers": "1x0243"
+  },
+  "G/B": {
+   "frets": "x20033",
+   "fingers": "x10034"
+  },
+  "D/A": {
+   "frets": "x00232",
+   "fingers": "x00132"
+  },
+  "A/G": {
+   "frets": "3x2220",
+   "fingers": "4x1230"
+  },
+  "G/A": {
+   "frets": "x00003",
+   "fingers": "x00003"
+  },
+  "C/E": {
+   "frets": "032010",
+   "fingers": "032010"
+  },
+  "C/G": {
+   "frets": "332010",
+   "fingers": "342010"
+  },
+  "F/A": {
+   "frets": "x03211",
+   "fingers": "x03211"
+  },
+  "E/G#": {
+   "frets": "4x2100",
+   "fingers": "4x2100"
+  },
+  "Am/G": {
+   "frets": "3x2210",
+   "fingers": "3x2410"
+  },
+  "D/C": {
+   "frets": "x30232",
+   "fingers": "x20143"
+  },
+  "G/D": {
+   "frets": "xx0003",
+   "fingers": "xx0003"
+  },
+  "Bm/A": {
+   "frets": "x04432",
+   "fingers": "x02431"
+  },
+  "A7/C#": {
+   "frets": "x42020",
+   "fingers": "x31020"
+  },
+  "Dm/F": {
+   "frets": "1x0231",
+   "fingers": "1x0231"
+  },
+  "Em/B": {
+   "frets": "x22000",
+   "fingers": "x12000"
+  },
+  "F/C": {
+   "frets": "x33211",
+   "fingers": "x34211"
+  },
+  "G/F#": {
+   "frets": "2x0003",
+   "fingers": "1x0003"
+  },
+  "C/D": {
+   "frets": "xx0010",
+   "fingers": "xx0010"
+  },
+  "D/E": {
+   "frets": "xx2232",
+   "fingers": "xx1121"
+  },
+  "F/G": {
+   "frets": "3x3211",
+   "fingers": "2x3411"
+  },
+  "Em/D": {
+   "frets": "xx0000",
+   "fingers": "xx0000"
+  },
+  "B/D#": {
+   "frets": "x6444x",
+   "fingers": "x3111x"
+  },
+  "E/B": {
+   "frets": "x22100",
+   "fingers": "x23100"
+  },
+  "Bb/D": {
+   "frets": "xx0331",
+   "fingers": "xx0231"
+  },
+  "Em7/D": {
+   "frets": "xx0030"
+  },
+  "Am7/G": {
+   "frets": "3x2010"
+  },
+  "Asus4/C#": {
+   "frets": "x42230"
+  },
+  "Bm7/A": {
+   "frets": "x04232"
+  },
+  "F#m/A": {
+   "frets": "x04222"
+  },
+  "F#m7/A": {
+   "frets": "x04222"
+  },
+  "Dsus4/F#": {
+   "frets": "2x0233"
+  },
+  "Bm7b5": {
+   "frets": "x2323x",
+   "fingers": "x1324x"
+  },
+  "C#m7b5": {
+   "frets": "x4545x",
+   "fingers": "x1324x"
+  },
+  "F#m7b5": {
+   "frets": "2x221x",
+   "fingers": "2x341x"
+  },
+  "G#m7b5": {
+   "frets": "4x443x",
+   "fingers": "2x341x"
+  },
+  "Em7b5": {
+   "frets": "0x0030"
+  },
+  "Am7b5": {
+   "frets": "x0101x"
+  },
+  "Dm7b5": {
+   "frets": "xx0111"
+  },
+  "Bdim": {
+   "frets": "x2313x",
+   "fingers": "x2314x"
+  },
+  "C#dim": {
+   "frets": "x4525x",
+   "fingers": "x1324x"
+  },
+  "Ddim": {
+   "frets": "xx0101",
+   "fingers": "xx0102"
+  },
+  "Edim": {
+   "frets": "xx2353",
+   "fingers": "xx1243"
+  },
+  "F#dim": {
+   "frets": "2x121x",
+   "fingers": "2x131x"
+  },
+  "G#dim": {
+   "frets": "4x343x",
+   "fingers": "2x131x"
+  },
+  "Adim": {
+   "frets": "x0121x"
+  },
+  "Bdim7": {
+   "frets": "x2313x"
+  },
+  "C#dim7": {
+   "frets": "x4535x"
+  },
+  "Ddim7": {
+   "frets": "xx0101"
+  },
+  "G#dim7": {
+   "frets": "4x343x"
+  },
+  "Adim7": {
+   "frets": "x01212"
+  },
+  "Aaug": {
+   "frets": "x03221",
+   "fingers": "x04231"
+  },
+  "Caug": {
+   "frets": "x32110",
+   "fingers": "x43120"
+  },
+  "Daug": {
+   "frets": "xx0332",
+   "fingers": "xx0231"
+  },
+  "Eaug": {
+   "frets": "032110",
+   "fingers": "043120"
+  },
+  "Gaug": {
+   "frets": "321003",
+   "fingers": "321004"
+  },
+  "Faug": {
+   "frets": "xx3221",
+   "fingers": "xx4231"
+  },
+  "C6": {
+   "frets": "x32210",
+   "fingers": "x32410"
+  },
+  "A6": {
+   "frets": "x02222",
+   "fingers": "x01111"
+  },
+  "D6": {
+   "frets": "xx0202",
+   "fingers": "xx0102"
+  },
+  "G6": {
+   "frets": "320000",
+   "fingers": "210000"
+  },
+  "E6": {
+   "frets": "022120",
+   "fingers": "023140"
+  },
+  "F6": {
+   "frets": "1x323x"
+  },
+  "Am6": {
+   "frets": "x02212",
+   "fingers": "x02314"
+  },
+  "Em6": {
+   "frets": "022020",
+   "fingers": "023040"
+  },
+  "Dm6": {
+   "frets": "xx0201",
+   "fingers": "xx0201"
+  },
+  "A9": {
+   "frets": "x02423",
+   "fingers": "x01324"
+  },
+  "D9": {
+   "frets": "x54555",
+   "fingers": "x21333"
+  },
+  "E9": {
+   "frets": "020102",
+   "fingers": "020103"
+  },
+  "G9": {
+   "frets": "320201",
+   "fingers": "210301"
+  },
+  "C9": {
+   "frets": "x32333",
+   "fingers": "x21333"
+  },
+  "B9": {
+   "frets": "x21222",
+   "fingers": "x21333"
+  },
+  "Am9": {
+   "frets": "x02413"
+  },
+  "Em9": {
+   "frets": "022032"
+  },
+  "Dm9": {
+   "frets": "xx0210"
+  },
+  "Cmaj9": {
+   "frets": "x30000",
+   "fingers": "x20000"
+  },
+  "Gmaj9": {
+   "frets": "3x0202"
+  },
+  "Dmaj9": {
+   "frets": "xx0220"
+  },
+  "Amaj9": {
+   "frets": "x02100"
+  },
+  "Emaj9": {
+   "frets": "021102"
+  },
+  "A13": {
+   "frets": "x02022"
+  },
+  "E13": {
+   "frets": "020122"
+  },
+  "G13": {
+   "frets": "320001"
+  },
+  "D13": {
+   "frets": "xx0212"
+  },
+  "Dm11": {
+   "frets": "xx0011"
+  },
+  "Em11": {
+   "frets": "000000"
+  },
+  "Am11": {
+   "frets": "x00010"
+  },
+  "Bm11": {
+   "frets": "x20200"
+  },
+  "F#m11": {
+   "frets": "2x2200"
+  },
+  "C#m11": {
+   "frets": "x4x400"
+  },
+  "Gm11": {
+   "frets": "3x3311"
+  },
+  "Cm11": {
+   "frets": "x3x300"
+  },
+  "Dm11/C": {
+   "frets": "x30011"
+  },
+  "Dm7/C": {
+   "frets": "x30211"
+  },
+  "Dm/C": {
+   "frets": "x30231"
+  },
+  "Am/C": {
+   "frets": "x32210"
+  },
+  "Am/E": {
+   "frets": "002210"
+  },
+  "Am/F#": {
+   "frets": "2x2210"
+  },
+  "Em/G": {
+   "frets": "322000"
+  },
+  "Em7/B": {
+   "frets": "x22030"
+  },
+  "G7/B": {
+   "frets": "x20001"
+  },
+  "C7/E": {
+   "frets": "0x2310"
+  },
+  "D7/F#": {
+   "frets": "2x0212"
+  },
+  "A/E": {
+   "frets": "002220"
+  },
+  "D/B": {
+   "frets": "x20232"
+  },
+  "Dsus2/F#": {
+   "frets": "2x0230"
+  },
+  "G/C": {
+   "frets": "x32003"
+  },
+  "Gmaj7/B": {
+   "frets": "x20002"
+  },
+  "Cmaj7/E": {
+   "frets": "032000"
+  },
+  "Asus2/C#": {
+   "frets": "x42200"
+  },
+  "Bm/D": {
+   "frets": "xx0432"
+  },
+  "Bm/F#": {
+   "frets": "224432"
+  },
+  "F#m/C#": {
+   "frets": "x44222"
+  },
+  "E7/G#": {
+   "frets": "4x0100"
+  },
+  "B7/D#": {
+   "frets": "x6x4x5"
+  },
+  "A7/G": {
+   "frets": "3x2020"
+  },
+  "Bsus4/A": {
+   "frets": "x04452"
+  }
+ },
+ "shapes": {
+  "E": {
+   "6": "022120",
+   "7": "020100",
+   "9": "020102",
+   "13": "020122",
+   "": "022100",
+   "m": "022000",
+   "m7": "020000",
+   "maj7": "021100",
+   "sus4": "022200",
+   "sus2": "xx2452",
+   "m6": "022020",
+   "add9": "022102",
+   "m9": "020002",
+   "dim": "x12020",
+   "m7b5": "010000",
+   "aug": "032110",
+   "7sus4": "020200",
+   "maj9": "021102"
+  },
+  "A": {
+   "6": "x02222",
+   "7": "x02020",
+   "9": "x02423",
+   "13": "x02022",
+   "": "x02220",
+   "m": "x02210",
+   "m7": "x02010",
+   "maj7": "x02120",
+   "sus4": "x02230",
+   "sus2": "x02200",
+   "m6": "x02212",
+   "add9": "x02420",
+   "m9": "x02413",
+   "dim": "x01212",
+   "m7b5": "x0101x",
+   "aug": "x03221",
+   "7sus4": "x02030",
+   "maj9": "x02100"
+  }
+ },
+ "root_fret": {
+  "E": {
+   "E": 0,
+   "F": 1,
+   "F#": 2,
+   "Gb": 2,
+   "G": 3,
+   "G#": 4,
+   "Ab": 4,
+   "A": 5,
+   "A#": 6,
+   "Bb": 6,
+   "B": 7,
+   "C": 8,
+   "C#": 9,
+   "Db": 9,
+   "D": 10,
+   "D#": 11,
+   "Eb": 11
+  },
+  "A": {
+   "A": 0,
+   "A#": 1,
+   "Bb": 1,
+   "B": 2,
+   "C": 3,
+   "C#": 4,
+   "Db": 4,
+   "D": 5,
+   "D#": 6,
+   "Eb": 6,
+   "E": 7,
+   "F": 8,
+   "F#": 9,
+   "Gb": 9,
+   "G": 10,
+   "G#": 11,
+   "Ab": 11
+  }
+ }
+}

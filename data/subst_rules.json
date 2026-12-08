@@ -1,0 +1,151 @@
+{
+ "_schema": "mst-subst/1",
+ "_note": "passing: from/to = [degree, family]; ins = {deg, q, bass?, acc?}. alternatives (per-degree beautifications) to be added by the implementer from subst.js alternatives().",
+ "passing": [
+  {
+   "f": [
+    1,
+    "major"
+   ],
+   "t": [
+    6,
+    "minor"
+   ],
+   "ins": {
+    "deg": 5,
+    "q": "",
+    "bass": 7
+   },
+   "why": "I → V/7 → vi：低音 1→7→6 一階一階往下"
+  },
+  {
+   "f": [
+    1,
+    "major"
+   ],
+   "t": [
+    6,
+    "minor"
+   ],
+   "ins": {
+    "deg": 1,
+    "q": "",
+    "bass": 7
+   },
+   "why": "I → I/7 → vi：低音 1→7→6（主和弦的轉位版）"
+  },
+  {
+   "f": [
+    1,
+    "major"
+   ],
+   "t": [
+    4,
+    "major"
+   ],
+   "ins": {
+    "deg": 1,
+    "q": "",
+    "bass": 3
+   },
+   "why": "I → I/3 → IV：低音 1→3→4"
+  },
+  {
+   "f": [
+    5,
+    "major"
+   ],
+   "t": [
+    1,
+    "major"
+   ],
+   "ins": {
+    "deg": 5,
+    "q": "",
+    "bass": 7
+   },
+   "why": "V → V/7 → I：低音 5→7→1"
+  },
+  {
+   "f": [
+    4,
+    "major"
+   ],
+   "t": [
+    2,
+    "minor"
+   ],
+   "ins": {
+    "deg": 1,
+    "q": "",
+    "bass": 3
+   },
+   "why": "IV → I/3 → ii：低音 4→3→2"
+  },
+  {
+   "f": [
+    6,
+    "minor"
+   ],
+   "t": [
+    4,
+    "major"
+   ],
+   "ins": {
+    "deg": 6,
+    "q": "m",
+    "bass": 5
+   },
+   "why": "vi → vi/5 → IV：低音 6→5→4"
+  },
+  {
+   "f": [
+    3,
+    "minor"
+   ],
+   "t": [
+    1,
+    "major"
+   ],
+   "ins": {
+    "deg": 3,
+    "q": "m",
+    "bass": 2
+   },
+   "why": "iii → iii/2 → I：低音 3→2→1"
+  },
+  {
+   "f": [
+    4,
+    "major"
+   ],
+   "t": [
+    5,
+    "major"
+   ],
+   "ins": {
+    "deg": 4,
+    "q": "dim",
+    "acc": "#"
+   },
+   "why": "IV → ♯IV° → V：低音半音爬上去"
+  },
+  {
+   "f": [
+    6,
+    "minor"
+   ],
+   "t": [
+    5,
+    "major"
+   ],
+   "ins": {
+    "deg": 6,
+    "q": "m",
+    "bass": 5
+   },
+   "why": "vi → vi/5 → V：低音先到 5 再換和弦"
+  }
+ ],
+ "alternatives": []
+}
