@@ -1272,8 +1272,11 @@
         const groups = splitLine(line, CONTENT_W, STAFF_VIEWS[view] ? 'staff' : (view === 'jianpu' ? 'jianpu' : 'jianpu'), firstExtra);
         if (line.measures.length > 1) { stats.lines++; if (groups.length > 1) stats.splits++; }
         let gi = 0;
+        // line / section strum: / arp: overrides (v2 §7.4) when the app asks for the file's own pattern
+        const lp = (view === 'chords' || view === 'arp') && opts.linePattern ? opts.linePattern(line, sec) : null;
+        const lopts = lp ? Object.assign({}, opts, { pattern: lp }) : opts;
         const emit = (measures, depth) => {
-          const ctx = { dc, opts, isSongStart, sectionName: first && gi === 0 ? secName : '', state };
+          const ctx = { dc, opts: lopts, isSongStart, sectionName: first && gi === 0 ? secName : '', state };
           const blk = VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx));
           if (blk.needsSplit && measures.length > 1 && depth < 3) {
             if (depth === 0 && groups.length === 1) stats.splits++;
