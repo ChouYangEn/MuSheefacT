@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MuSheefect · Music Sheet Artifact</title>
+<meta name="description" content="MuSheefect — 一份 .mst 文字生成五線譜／簡譜／吉他譜／TAB，並陪你練習">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>MuSheefect</b><span>Music Sheet Artifact · 樂譜工作台</span></div>
+  <div class="seg" id="viewSeg">
+    <button data-view="staff" class="active">五線譜</button>
+    <button data-view="piano" title="右手和弦、左手根音">簡易和弦五線譜</button>
+    <button data-view="jianpu">簡譜</button>
+    <button data-view="chords" title="節拍格、刷法">吉他譜</button>
+    <button data-view="arp" title="分散和弦 TAB">吉他分散譜</button>
+    <button data-view="tab" class="v2" title="明寫六線譜（tab: 行）">TAB</button>
+    <button data-view="pianofull" class="v2" title="鋼琴分譜：主旋律＋左手（lh: 行）">鋼琴分譜</button>
+    <button data-view="bass" class="v2" title="低音聲部（bass: 行；instrument: bass 時畫 4 弦 TAB）">低音</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="menu" id="menuImport">
+    <button class="btn">匯入 ▾</button>
+    <div class="dd">
+      <button data-act="read-image">📷 讀圖（PNG/JPG → 樂譜）</button>
+      <button data-act="open-file">📂 開啟 .mst / .musheefect.html</button>
+      <hr>
+      <div class="dd-title">內建譜例</div>
+      <div id="exampleMenu"><button disabled>載入中…</button></div>
+      <hr>
+      <button data-act="new">✨ 新的空白樂譜</button>
+    </div>
+  </div>
+  <div class="menu" id="menuExport">
+    <button class="btn">匯出 ▾</button>
+    <div class="dd">
+      <button data-act="png-pages">🖼 PNG（每頁一張）</button>
+      <button data-act="png-long">🖼 PNG（全部合併成一張長圖）</button>
+      <button data-act="pdf">📑 PDF（A4，每頁一張）</button>
+      <hr>
+      <button data-act="html">📄 MuSheefect HTML（單檔，可離線開啟）</button>
+      <button data-act="mst">📝 .mst 純文字</button>
+      <button data-act="copy-mst">📋 複製 .mst 到剪貼簿</button>
+    </div>
+  </div>
+  <button class="btn" id="btnLibrary">曲庫</button>
+  <button class="btn" id="btnSpec">格式說明</button>
+  <button class="btn" id="btnSettings" title="目前的設定（唯讀）">設定</button>
+  <div class="modeseg" id="modeSeg" title="編輯：改文字或直接點譜上的音／和弦／歌詞；驗證：逐條確認讀圖結果；練習：鎖定頁面，播放、移調、Capo">
+    <button data-mode="edit" class="active">✏️ 編輯</button>
+    <button data-mode="verify">✅ 驗證</button>
+    <button data-mode="practice">🎸 練習</button>
+  </div>
+</header>
+<div class="opts">
+  <label>調 <select class="ctl" id="selKey"></select></label>
+  <button class="btn small" id="btnKeyDown" title="降半音">−</button>
+  <button class="btn small" id="btnKeyUp" title="升半音">+</button>
+  <label>Capo <select class="ctl" id="selCapo"></select></label>
+  <select class="ctl" id="selCapoMode" title="換指型：聽起來還是上面的調，和弦換成好按的指型（例 F 調夾 3 按 D 指型）。升音高：和弦照譜按不變，夾上去整首變高（例 C 指型夾 2 聽起來是 D）"><option value="shape">換指型（音高不變）</option><option value="raise">升音高（指型不變）</option></select>
+  <label>和弦顯示 <select class="ctl" id="selChordStyle"><option value="name">和弦名</option><option value="roman">羅馬級數 (IV, vi7)</option><option value="nashville">數字級數 (4, 6m7)</option></select></label>
+  <button class="btn small" id="btnApplyKey" title="把移調結果寫回文字">套用到文字</button>
+  <span class="sep"></span>
+  <label id="optChartWrap" title="節拍格：每拍一個斜線、和弦落點用 ▾ 標出、歌詞對準拍子；流水：原稿那種和弦寫在字上面">版式 <select class="ctl" id="selChart"><option value="beats">節拍格</option><option value="flow">流水（原稿樣）</option></select></label>
+  <label id="optViewPatternWrap">伴奏型 <select class="ctl" id="selViewPattern"></select></label>
+  <label id="optDiagramsWrap">按法 <select class="ctl" id="selFinger"><option value="diagram">和弦圖</option><option value="digits">數字 (x32010)</option><option value="none">不顯示</option></select></label>
+  <label class="chk" id="optFingersWrap"><input type="checkbox" id="optFingers"> 圖上標手指</label>
+  <label class="chk"><input type="checkbox" id="optLyrics" checked> 歌詞</label>
+  <span class="sep"></span>
+  <label id="optDensityWrap" title="五線譜的大小：自動會盡量照原稿一行幾小節">密度 <select class="ctl" id="selDensity"><option value="auto">自動</option><option value="0.95">寬鬆</option><option value="0.85">標準</option><option value="0.72">緊湊</option><option value="0.65">很緊湊</option></select></label>
+  <label>縮放 <select class="ctl" id="selZoom"><option value="fit">適合寬度</option><option value="0.6">60%</option><option value="0.8">80%</option><option value="1">100%</option><option value="1.25">125%</option></select></label>
+  <span class="spacer"></span>
+  <span class="note" id="status"></span>
+</div>
+<div class="practice" id="practiceBar">
+  <button class="btn play" id="btnPlay">▶ 播放</button>
+  <span class="grp"><label>♩ <input type="number" id="inpBpm" min="30" max="240" step="1" value="80"></label><input type="range" id="rngBpm" min="40" max="200" value="80"><button class="btn small ghost" id="btnTap" title="點兩下以上測速">Tap</button></span>
+  <span class="grp"><label>範圍 <select class="ctl" id="selLoopSec"><option value="">全曲</option></select></label><label class="chk"><input type="checkbox" id="optLoop" checked> 循環</label><label class="chk"><input type="checkbox" id="optCountIn" checked> 預備拍</label><label class="chk"><input type="checkbox" id="optRepeats" checked> 照反覆記號</label></span>
+  <span class="grp"><label class="chk"><input type="checkbox" id="optMetro" checked> 節拍器</label><label class="chk"><input type="checkbox" id="optChordSound" checked> 伴奏</label><select class="ctl" id="selTone"><option value="guitar">吉他</option><option value="piano">鋼琴</option></select><label class="chk"><input type="checkbox" id="optMelody" checked> 旋律</label><label>🔊 <input type="range" id="rngVol" min="0" max="100" value="80"></label></span>
+  <span class="grp"><label>伴奏型 <select class="ctl" id="selPattern"><option value="">無（整拍）</option></select></label><input class="ctl" id="inpPatternCustom" placeholder="自訂：D-DU-UDU 或 T1213121" style="display:none;width:150px"><label class="chk"><input type="checkbox" id="optPatternOnScore" checked> 標在譜上</label></span>
+  <button class="btn" id="btnExportAudio" data-fmt="wav" title="把整首（目前的調、Capo、反覆、伴奏型、速度與聲部開關）輸出成音檔，不會播出聲音">⬇ 輸出音檔</button>
+  <button class="btn" id="btnSubst" title="換成更好聽的和弦、加過渡和弦">✨ 和弦替代</button>
+  <span class="note" id="practiceNote"></span>
+</div>
+<main id="main" class="show-editor">
+  <section class="pane-editor" id="paneEditor">
+    <div class="pane-head"><b>MST 文字</b><span id="editorInfo"></span><span class="spacer"></span>
+      <button class="btn small ghost" id="btnUndoApply" style="display:none">復原套用</button>
+      <button class="btn small" id="btnSaveLib" title="存到曲庫">💾 儲存</button>
+    </div>
+    <div class="editor-wrap"><div class="gutter" id="gutter"></div><textarea id="editor" spellcheck="false" placeholder="貼上 .mst 文字，或用「匯入 → 讀圖」把 PNG 變成樂譜…"></textarea></div>
+    <div class="warnings" id="warnings"></div>
+    <div class="verify" id="verifyPane">
+      <div class="vhead"><b>驗證清單</b> <span class="note" id="verifyCount"></span><span class="spacer"></span><button class="btn small" id="btnVerifyRecheck">重新檢查</button></div>
+      <div class="vhint">黃色＝讀圖時不確定的地方（<code># ?</code>）、紅色＝格式問題、藍色＝自動檢查。點清單或譜上的小節：確認正確就按「✓」，有錯就按「去修正」直接在譜上改。全部清空就代表這份譜檢查完畢。</div>
+      <div class="vlist" id="verifyList"></div>
+      <div class="vimgs" id="verifyImgs" style="display:none"><b style="font-size:13px">原稿對照</b><p class="note" style="margin:4px 0 8px">點圖可放大；和右邊的譜逐行比對。</p><div id="verifyImgList"></div></div>
+    </div>
+  </section>
+  <div class="resizer" id="resizer"></div>
+  <section class="pane-preview" id="panePreview">
+    <div class="pages" id="pages"><div class="preview-empty">右邊會即時顯示樂譜。<br>先從「匯入」選一個範例看看。</div></div>
+  </section>
+</main>
+<nav class="mobile-tabs"><button id="tabPreview" class="active">🎼 譜</button><button id="tabEditor">📝 文字</button></nav>
+<button class="fab" id="fabPlay" title="播放／停止">▶</button>
+<div class="sitefoot"><span id="footText">MuSheefect（Music Sheet Artifact）— 圖片變樂譜、一份文字生成五線譜／簡譜／吉他譜／TAB，並陪你練習。</span> <b id="footSig"></b> <span id="siteVersion"></span></div>
+
+<div class="modal-bg" id="mImport"><div class="modal">
+  <button class="close" data-close>×</button>
+  <h2>讀圖：PNG / JPG → MST</h2>
+  <p class="note" id="readerStatusNote">檢查讀圖服務…</p>
+  <div class="drop" id="dropZone">拖曳圖片到這裡，或點一下選擇檔案<br><small>可一次放多張（同一首歌的多頁）</small></div>
+  <input type="file" id="fileImages" accept="image/*" multiple style="display:none">
+  <div class="thumbs" id="thumbs"></div>
+  <div class="row">
+    <label>模式
+      <select class="ctl" id="selReadMode">
+        <option value="whole">整張讀（快）</option>
+        <option value="strips">逐行精讀（慢，五線譜較準）</option>
+      </select>
+    </label>
+    <label>模型 <select class="ctl" id="selReadModel"><option value="">（伺服器預設）</option></select></label>
+    <label>結果 <select class="ctl" id="selReadInto"><option value="replace">取代編輯器內容</option><option value="append">接在後面</option></select></label>
+  </div>
+  <div class="row"><input class="ctl" id="readHint" style="flex:1" placeholder="給 AI 的提示（可空白）例：這是 D 大調、歌詞是簡體、第一行是前奏"></div>
+  <div class="progress"><div id="readProg"></div></div>
+  <p class="note" id="readMsg"></p>
+  <div class="row"><button class="btn primary" id="btnRead" disabled>開始辨識</button><button class="btn" id="btnReadCancel" disabled>取消</button><span class="spacer"></span><span class="note">辨識結果務必對照原圖檢查：五線譜的音高/節奏最容易錯，編輯器左邊會列出拍數不合的小節。</span></div>
+</div></div>
+
+<div class="modal-bg" id="mLib"><div class="modal">
+  <button class="close" data-close>×</button>
+  <h2>曲庫</h2>
+  <p class="note" id="libNote">載入中…</p>
+  <div class="lib-list" id="libList"></div>
+  <h3 style="margin:14px 0 6px;font-size:14px">內建譜例</h3>
+  <p class="note">從原稿圖片轉成 .mst 的範例；開啟後可以改、可以存進曲庫。</p>
+  <div class="lib-list" id="builtinList"><div class="lib-item"><div class="t"><small>載入中…</small></div></div></div>
+</div></div>
+
+<div class="modal-bg" id="mSpec"><div class="modal">
+  <button class="close" data-close>×</button>
+  <div class="spec-body" id="specBody"></div>
+</div></div>
+
+<div class="modal-bg" id="mSettings"><div class="modal">
+  <button class="close" data-close>×</button>
+  <h2>設定（唯讀）</h2>
+  <p class="note">設定來自 <code>config.default.json</code> ← <code>config.local.json</code> ← 環境變數 <code>MST_*</code>；要修改請編輯檔案後重新啟動。</p>
+  <div id="settingsBody"></div>
+</div></div>
+
+<div class="modal-bg" id="mExport"><div class="modal">
+  <button class="close" data-close>×</button>
+  <h2 id="exportTitle">匯出</h2>
+  <p class="note" id="exportNote"></p>
+  <div class="export-preview" id="exportBody"></div>
+</div></div>
+
+<div class="modal-bg" id="mSubst"><div class="modal">
+  <button class="close" data-close>×</button>
+  <h2>和弦替代與過渡和弦</h2>
+  <p class="note">以本曲原調的級數判斷功能，列出常見的「更好聽」替代：套用會直接改寫左邊文字（可復原）。替代後的和弦若曲庫裡沒有按法，會自動推算。</p>
+  <div class="row"><button class="btn small" id="btnSubstUndo" disabled>復原全部替代</button><span class="spacer"></span><label class="chk"><input type="checkbox" id="optSubstAll" checked> 同名和弦一起換</label></div>
+  <h3 style="margin:10px 0 6px;font-size:14px">本曲和弦</h3>
+  <div class="subst-list" id="substList"></div>
+  <h3 style="margin:14px 0 6px;font-size:14px">整段換進行試聽</h3>
+  <p class="note">選一段，把那段的和弦換成另一個進行（或自己填），先循環試聽，喜歡再套用；不套用就不會動到文字。</p>
+  <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
+    <label>段落 <select class="ctl" id="expSec"></select></label>
+    <label>進行 <select class="ctl" id="expProg"><option value="">（保留原本）</option></select></label>
+    <button class="btn small" id="btnExpPlay">▶ 試聽</button>
+    <button class="btn small ghost" id="btnExpOrig">▶ 聽原本</button>
+    <button class="btn small primary" id="btnExpApply">套用到文字</button>
+  </div>
+  <div id="expChords" class="note" style="margin:6px 0 4px;line-height:2"></div>
+  <h3 style="margin:14px 0 6px;font-size:14px">過渡和弦（低音級進）</h3>
+  <p class="note">兩個和弦之間插入一個過渡和弦，讓低音一階一階走；「插入」會把它加在前一個和弦之後（同一小節、各佔一半）。</p>
+  <div id="passList"></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="fileOpen" accept=".mst,.txt,.html,.htm" style="display:none">
+
+<script src="js/theory.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/serializer.js"></script>
+<script src="js/svgutil.js"></script>
+<script src="js/chords.js"></script>
+<script src="js/render.js"></script>
+<script src="js/piano.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/tab.js"></script>
+<script src="js/patterns.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/practice.js"></script>
+<script src="js/export-audio.js"></script>
+<script src="js/subst.js"></script>
+<script src="js/edit.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

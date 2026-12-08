@@ -1,0 +1,1305 @@
+/* MuSheefect renderers: staff (VexFlow), jianpu, chord chart (+ registry for chart/arp/piano/tab/bass views). Output: A4 SVG pages.
+   v2: per-section @key/@time, articulations, grace notes, stacked notes, optional chords, dynamics, >> refs, wt: lines. */
+(function (global) {
+  'use strict';
+  const T = global.MstTheory, S = global.MstSvg, C = global.MstChords;
+  const Q = 48;
+  const PAGE = { w: 794, h: 1123, mx: 46, mt: 44, mb: 44 };
+  const CONTENT_W = PAGE.w - PAGE.mx * 2;
+
+  /* ------------------------------------------------------------------ */
+  /* shared helpers                                                       */
+  function displayCtx(song, opts, sec) {
+    // an @key section is written relative to its own key; the display transposition (opts.key) shifts it by the same amount
+    const secKey = sec && sec.key ? sec.key : null;
+    const fromKey = secKey || song.key;
+    const toKey = opts.key ? (secKey ? T.transposeKey(secKey, T.keyDistance(song.key, T.parseKey(opts.key))) : T.parseKey(opts.key)) : fromKey;
+    const semis = T.keyDistance(fromKey, toKey);
+    const capo = opts.capo || 0;
+    const raise = !!(capo && opts.capoMode === 'raise'); // capo raises the pitch: written chords/notes stay, sound goes up
+    const shapeKey = capo && !raise ? T.transposeKey(toKey, -capo) : toKey;
+    const soundKey = raise ? T.transposeKey(toKey, capo) : toKey;
+    // jianpu digit basis: 'movable' 首調 (relative to the displayed key, digits as written) | 'fixedC' 固定調 1=C | 'fixedOrig' 1=原調
+    const jianpuDo = opts.jianpuDo === 'fixedC' || opts.jianpuDo === 'fixedOrig' ? opts.jianpuDo : 'movable';
+    const jpRef = jianpuDo === 'fixedC' ? T.parseKey('C') : jianpuDo === 'fixedOrig' ? (fromKey || null) : null;
+    return {
+      fromKey, toKey, semis, capo, shapeKey, raise, soundKey, jianpuDo, jpRef,
+      /** digits to draw for a jianpu note: written degree (首調), or its sounding pitch re-expressed relative to jpRef */
+      jpNote(n) {
+        if (!jpRef || n.kind !== 'note') return n;
+        const p = T.degreeToPitch(soundKey, n.degree, n.acc, n.oct);
+        return T.pitchToDegree(jpRef, p, soundKey.useFlats);
+      },
+      chordStyle: opts.chordStyle || 'name',
+      label(parsed) {
+        if (!parsed) return '';
+        let txt;
+        if (parsed.nc || parsed.unparsed) txt = parsed.raw;
+        else {
+          let c = semis ? T.transposeChord(parsed, semis, toKey, fromKey) : parsed;
+          if (this.chordStyle === 'roman' || this.chordStyle === 'nashville') txt = T.chordToNumeral(c, toKey, this.chordStyle);
+          else { if (capo && !raise) c = T.transposeChord(c, -capo, shapeKey, toKey); txt = T.prettyChordName(T.chordToString(c)); }
+        }
+        return parsed.optional ? '(' + txt + ')' : txt; // [(G)] optional chord
+      },
+      labelRaw(parsed) { // ASCII name for voicing lookup
+        if (!parsed || parsed.nc || parsed.unparsed) return parsed ? parsed.raw : '';
+        let c = semis ? T.transposeChord(parsed, semis, toKey, fromKey) : parsed;
+        if (capo && !raise) c = T.transposeChord(c, -capo, shapeKey, toKey);
+        return T.chordToString(c);
+      },
+    };
+  }
+
+  let curStaffK = 0.85; // engraving scale of the current render (staff / piano views)
+  const lyricPxFor = k => (k >= 0.85 ? 14 : k >= 0.78 ? 13 : k >= 0.72 ? 12 : 11.5);
+  function slotWidth(n, view) {
+    const h = n.head;
+    let w = h >= 192 ? 40 : h >= 96 ? 32 : h >= 72 ? 30 : h >= 48 ? 26 : h >= 36 ? 22 : h >= 24 ? 18 : h >= 18 ? 16 : h >= 12 ? 14 : 11;
+    if (n.kind === 'rest') w = Math.max(14, w - 4);
+    if (view === 'staff') w = Math.round(w * curStaffK / 0.85);
+    let lyricW = 0;
+    const lpx = view === 'staff' ? lyricPxFor(curStaffK) : 14;
+    if (n.lyric) for (const l of n.lyric) if (l && l.text) lyricW = Math.max(lyricW, S.measure(l.text, lpx, S.FONT_SANS) + 3);
+    w = Math.max(w, lyricW);
+    const ext = n.ext || 0;
+    const extW = view === 'jianpu' ? 20 : 14;
+    // hard minimum: the engraver cannot pack a note tighter than its lyric (or ~80% of its natural slot)
+    const min = Math.max(lyricW - 1, view === 'staff' ? 11 * curStaffK / 0.85 : 11) + ext * extW * 0.4;
+    return { head: w, ext: ext * extW, total: w + ext * extW, min };
+  }
+
+  /** room for the second voice: a main note must be at least as wide as the v2 notes it covers */
+  function applyV2Needs(line, measures) {
+    const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
+    measures.forEach(m => {
+      const k = line.measures.indexOf(m);
+      const vm = v2 && v2.measures[k];
+      m.notes.forEach(n => {
+        n._v2need = 0;
+        if (!vm) return;
+        let need = 0;
+        vm.notes.forEach(vn => {
+          if (vn.tick >= n.tick && vn.tick < n.tick + n.ticks && vn.kind !== 'rest') {
+            let w = 16;
+            if (vn.lyric && vn.lyric[0] && vn.lyric[0].text) w = Math.max(w, S.measure(vn.lyric[0].text, 13, S.FONT_SANS) + 4);
+            need += w + (vn.ext || 0) * 16;
+          }
+        });
+        n._v2need = need ? need + 6 : 0;
+      });
+    });
+  }
+
+  /** compute measure widths for a line; returns {widths:[], total, scale} fitting into availW (after fixed extras) */
+  function measureWidths(line, availW, view, extras, hardMins) {
+    const mins = [];
+    const ws = line.measures.map((m, i) => {
+      let w = 10;
+      m.notes.forEach(n => { n._slot = slotWidth(n, view); const need = Math.max(n._v2need || 0, n._patNeed || 0); if (need > n._slot.total) n._slot.total = need; w += n._slot.total; });
+      // chords need room; they set a hard minimum so a chord-heavy measure never gets squeezed
+      let chordW = 0;
+      m.chords.forEach(c => { chordW += S.measure(c._label || c.name, 13, S.FONT_CHORD, 'bold') + 8; });
+      const extra = (extras && extras[i] ? extras[i] : 0) + (m.volta ? 6 : 0);
+      const noteMin = 10 + m.notes.reduce((a, n) => a + Math.max(n._slot.min, n._v2need ? n._v2need * 0.9 : 0, n._patNeed ? n._patNeed * 0.8 : 0), 0);
+      let min = Math.max(chordW + 10, 44, noteMin) + extra;
+      if (hardMins && hardMins[i] > min) min = hardMins[i];
+      mins.push(min);
+      return Math.max(w + extra, min);
+    });
+    const natural = ws.reduce((a, b) => a + b, 0);
+    const scale = availW / natural;
+    const minSum = mins.reduce((a, b) => a + b, 0);
+    const flex = ws.map((w, i) => w - mins[i]);
+    const flexSum = flex.reduce((a, b) => a + b, 0) || 1;
+    let widths, squeeze = 1;
+    if (natural <= availW) widths = ws.map(w => w * scale);
+    else if (minSum >= availW) { widths = mins.map(w => w * availW / minSum); squeeze = 0; }
+    else {
+      const room = availW - minSum;
+      squeeze = room / flexSum;
+      widths = ws.map((w, i) => mins[i] + flex[i] * room / flexSum);
+    }
+    return { widths, natural, scale, squeeze };
+  }
+
+  /** split a line with too many measures into several systems (fit threshold) */
+  function splitLine(line, availW, view, firstExtra) {
+    applyV2Needs(line, line.measures);
+    const extras = line.measures.map((m, i) => (i === 0 ? firstExtra : 0));
+    const mw = measureWidths(line, availW, view, extras);
+    if ((mw.scale >= 0.72 && mw.squeeze > 0) || line.measures.length <= 1) return [line.measures];
+    // split into k groups
+    const k = Math.max(2, Math.ceil(1 / mw.scale));
+    const per = Math.ceil(line.measures.length / k);
+    const groups = [];
+    for (let i = 0; i < line.measures.length; i += per) groups.push(line.measures.slice(i, i + per));
+    return groups;
+  }
+
+  function sectionLabelBox(g, x, y, name) {
+    const w = S.measure(name, 12, S.FONT_SANS, 'bold') + 10;
+    S.rect(g, x, y - 13, w, 18, { stroke: '#111', width: 1, fill: '#fff' });
+    S.text(g, x + 5, y, name, { size: 12, weight: 'bold' });
+    return w;
+  }
+
+  function chordText(g, x, y, label, o) {
+    o = o || {};
+    // superscript qualities like 7, sus4, maj7, m7, add9, dim after the root
+    const size = o.size || 14;
+    const t = S.el('text', { x, y, 'font-family': S.FONT_CHORD, 'font-size': size, 'font-weight': 'bold', fill: o.fill || '#111', 'text-anchor': o.anchor || 'start', 'xml:space': 'preserve' }, g);
+    if (o.halo) { t.setAttribute('stroke', '#fff'); t.setAttribute('stroke-width', '3'); t.setAttribute('stroke-linejoin', 'round'); t.setAttribute('paint-order', 'stroke'); }
+    const parts = splitChordLabel(label);
+    let width = 0;
+    parts.forEach(p => {
+      const ts = S.el('tspan', {}, t);
+      if (p.sup) { ts.setAttribute('font-size', size * 0.68); ts.setAttribute('dy', -size * 0.38); ts.setAttribute('font-weight', 'normal'); }
+      else if (width && parts.some(q => q.sup)) { /* reset baseline after a superscript */ ts.setAttribute('dy', 0); }
+      ts.textContent = p.text;
+      width += S.measure(p.text, p.sup ? size * 0.68 : size, S.FONT_CHORD, p.sup ? 'normal' : 'bold');
+    });
+    // fix dy accumulation: tspans after a superscript need dy back to baseline
+    let acc = 0;
+    Array.from(t.childNodes).forEach(ts => {
+      const dy = parseFloat(ts.getAttribute('dy') || 0);
+      if (dy) { acc += dy; } else if (acc) { ts.setAttribute('dy', -acc); acc = 0; }
+    });
+    return width;
+  }
+  function splitChordLabel(label) {
+    // returns [{text, sup}] — root (+accidental) normal, quality superscript, /bass normal, (alt) normal
+    const parts = [];
+    const m = /^([A-G][♯♭#b]?|[IViv]+|[b♭#♯]?[IViv]+|[b♭#♯]?\d)(.*)$/.exec(label || '');
+    if (!m) return [{ text: label || '' }];
+    parts.push({ text: m[1] });
+    let rest = m[2];
+    const slash = rest.indexOf('/');
+    const paren = rest.indexOf('(');
+    let cut = rest.length;
+    if (slash >= 0) cut = Math.min(cut, slash);
+    if (paren >= 0) cut = Math.min(cut, paren);
+    const qual = rest.slice(0, cut), tail = rest.slice(cut);
+    if (/^m$/.test(qual)) parts.push({ text: 'm' });
+    else if (qual.startsWith('m') && !qual.startsWith('maj')) { parts.push({ text: 'm' }); if (qual.length > 1) parts.push({ text: qual.slice(1), sup: true }); }
+    else if (qual) parts.push({ text: qual, sup: true });
+    if (tail) parts.push({ text: tail });
+    return parts;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* page machinery                                                       */
+  function newPage(pages) {
+    const svg = S.el('svg', { xmlns: S.NS, width: PAGE.w, height: PAGE.h, viewBox: `0 0 ${PAGE.w} ${PAGE.h}`, class: 'mst-page' });
+    S.rect(svg, 0, 0, PAGE.w, PAGE.h, { fill: '#fff' });
+    const g = S.group(svg, { transform: `translate(${PAGE.mx},${PAGE.mt})` });
+    pages.push({ svg, g, y: 0 });
+    return pages[pages.length - 1];
+  }
+  const SIGNATURE = { text: 'MuSheefect' }; // replaced by config.render.signature at boot (MstApi.boot)
+  function placeBlocks(blocks) {
+    const pages = [];
+    let page = newPage(pages);
+    const maxY = PAGE.h - PAGE.mt - PAGE.mb;
+    blocks.forEach((b, i) => {
+      if (page.y + b.h > maxY && page.y > 0) page = newPage(pages);
+      const g = S.group(page.g, { transform: `translate(0,${page.y})` });
+      b.draw(g, pages.length - 1, page.y);
+      page.y += b.h;
+    });
+    pages.forEach((p, i) => {
+      if (pages.length > 1) S.text(p.svg, PAGE.w / 2, PAGE.h - 18, `${i + 1} / ${pages.length}`, { size: 10, anchor: 'middle', fill: '#666' });
+      if (SIGNATURE.text) S.text(p.svg, PAGE.w - PAGE.mx, PAGE.h - 18, SIGNATURE.text, { size: 8.5, anchor: 'end', fill: '#888' });
+    });
+    return pages.map(p => p.svg);
+  }
+
+  function headerBlock(song, dc, view) {
+    const m = song.meta;
+    const title = m.title || '';
+    const hasSub = !!(m.subtitle || m.scripture);
+    const creditLines = [];
+    const hasLabel = v => /^(譯?詞|作詞|作曲|曲|詞曲|詞\/曲|編曲)\s*[:：]/.test(v);
+    if (m.lyricist && m.composer && m.lyricist === m.composer) creditLines.push(hasLabel(m.lyricist) ? m.lyricist : '詞/曲：' + m.lyricist);
+    else { if (m.lyricist) creditLines.push(hasLabel(m.lyricist) ? m.lyricist : '詞：' + m.lyricist); if (m.composer) creditLines.push(hasLabel(m.composer) ? m.composer : '曲：' + m.composer); }
+    if (m.arranger) creditLines.push('編曲：' + m.arranger);
+    if (m.source) creditLines.push(m.source);
+    const h = 30 + (hasSub ? 18 : 0) + Math.max(2, creditLines.length) * 15 + 12;
+    return {
+      h,
+      draw(g) {
+        S.text(g, CONTENT_W / 2, 24, title, { size: 24, weight: 'bold', family: S.FONT_SERIF, anchor: 'middle' });
+        let y = 24;
+        if (hasSub) {
+          y += 18;
+          const sub = [m.subtitle, m.scripture ? '[' + m.scripture + ']' : ''].filter(Boolean).join('   ');
+          S.text(g, CONTENT_W / 2, y, sub, { size: 12, anchor: 'middle', fill: '#333', family: S.FONT_SERIF });
+        }
+        // left: key / time / tempo
+        let ly = y + 18;
+        const keyName = T.prettyChordName(dc.toKey.name);
+        if (view === 'jianpu') {
+          const soundName = T.prettyChordName(dc.soundKey.name);
+          const k = dc.jianpuDo === 'fixedC' ? `1=C（固定調）‧ 調性 ${soundName}`
+            : dc.jianpuDo === 'fixedOrig' && dc.jpRef ? `1=${T.prettyChordName(dc.fromKey.relMajor.tonic)}（原調${dc.fromKey.mode === 'minor' ? ' ' + T.prettyChordName(dc.fromKey.name) : ''}）‧ 現在演奏 ${soundName}`
+            : dc.toKey.mode === 'minor' ? `1=${T.prettyChordName(dc.toKey.relMajor.tonic)}（${keyName}）` : `1=${keyName}`;
+          S.text(g, 0, ly, `${k}${dc.jpRef ? '　' : '   '}${song.time.num}/${song.time.den}`, { size: 13, weight: 'bold', family: S.FONT_SERIF });
+        } else {
+          const capoTxt = !dc.capo ? '' : dc.raise ? `   Capo: ${dc.capo} → 實際音高 ${T.prettyChordName(dc.soundKey.name)}` : `   Play: ${T.prettyChordName(dc.shapeKey.name)}   Capo: ${dc.capo}`;
+          S.text(g, 0, ly, `Key: ${keyName}` + capoTxt + (dc.semis && dc.fromKey ? `   原調 ${T.prettyChordName(dc.fromKey.name)}` : ''), { size: 12, family: S.FONT_SERIF });
+        }
+        if (m.tempo || m.mood) {
+          ly += 15;
+          S.text(g, 0, ly, (m.tempo ? `♩ = ${m.tempo}   ` : '') + (m.mood || ''), { size: 12, weight: m.mood ? 'bold' : 'normal' });
+        }
+        if (view === 'jianpu' && dc.capo && dc.jpRef && dc.raise) { ly += 15; S.text(g, 0, ly, `Capo ${dc.capo}：指型照譜，實際音高 ${T.prettyChordName(dc.soundKey.name)} 調（數字為實際音高）`, { size: 12 }); }
+        else if (view === 'jianpu' && dc.capo) { ly += 15; S.text(g, 0, ly, dc.raise ? `Capo ${dc.capo}：指型照譜，實際音高 1=${T.prettyChordName(dc.soundKey.mode === 'minor' ? dc.soundKey.relMajor.tonic : dc.soundKey.tonic)}` : `Capo ${dc.capo}：按 1=${T.prettyChordName(dc.shapeKey.mode === 'minor' ? dc.shapeKey.relMajor.tonic : dc.shapeKey.tonic)} 的指型（和弦已換算）`, { size: 12 }); }
+        // right: credits
+        let ry = y + 18;
+        creditLines.forEach(l => { S.text(g, CONTENT_W, ry, l, { size: 12, anchor: 'end' }); ry += 15; });
+      },
+    };
+  }
+  function footerBlock(song) {
+    const c = song.meta.copyright;
+    if (!c) return null;
+    return { h: 28, draw(g) { S.text(g, CONTENT_W / 2, 20, c, { size: 10, anchor: 'middle', fill: '#444', italic: true }); } };
+  }
+  function textBlock(line) {
+    return { h: 22, draw(g) { S.text(g, 0, 15, line.text, { size: 12, italic: true, fill: '#333' }); } };
+  }
+  /** `>> Chorus x2` → a compact "→ Chorus ×2" line */
+  function refBlock(line) {
+    const txt = '→ ' + line.section + (line.repeat > 1 ? ' ×' + line.repeat : '');
+    return { h: 26, draw(g, pageIdx, pageY) {
+      const w = S.measure(txt, 13, S.FONT_SERIF, 'bold') + 14;
+      S.rect(g, 0, 4, w, 19, { stroke: '#8a2a1a', width: 0.9, fill: '#fff8f3', rx: 9 });
+      S.text(g, 7, 18, txt, { size: 13, weight: 'bold', italic: true, family: S.FONT_SERIF, fill: '#8a2a1a' });
+      line._pos = { page: pageIdx, x: PAGE.mx, y: pageY + PAGE.mt + 18 };
+    } };
+  }
+  /** wt: translation lines, italic under the system's lyrics */
+  function translationBlock(line) {
+    const ts = line.translations || [];
+    if (!ts.length) return null;
+    return { h: 6 + ts.length * 17, draw(g) { ts.forEach((t, i) => S.text(g, 0, 13 + i * 17, t.text, { size: 12.5, italic: true, fill: '#444', family: S.FONT_SERIF })); } };
+  }
+  /** section label with its v2 attributes (key / tempo / capo / swing) */
+  function sectionTitle(sec, dc) {
+    if (!sec.name && !(sec.attrs && Object.keys(sec.attrs).length)) return '';
+    let t = sec.name ? (sec.repeat > 1 ? `${sec.name} ×${sec.repeat}` : sec.name) : '';
+    const bits = [];
+    if (sec.key && dc) bits.push('Key ' + T.prettyChordName(dc.toKey.name));
+    if (sec.tempo) bits.push('♩=' + sec.tempo);
+    if (sec.capo) bits.push('Capo ' + sec.capo);
+    if (sec.swing != null && Math.abs(sec.swing - 0.5) > 0.01) bits.push('swing');
+    if (bits.length) t += (t ? '  ' : '') + '(' + bits.join(' ') + ')';
+    return t;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* pre-pass: ties / slurs across notes                                  */
+  function prepass(song) {
+    const notes = [];
+    for (const sec of song.sections) for (const line of sec.lines) if (line.type === 'melody') for (const m of line.measures) for (const n of m.notes) { n._line = line; n._measure = m; notes.push(n); }
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      n._next = null;
+      for (let j = i + 1; j < notes.length; j++) { if (notes[j].kind === 'note' || notes[j].kind === 'slash') { n._next = notes[j]; break; } if (notes[j].kind === 'rest') { if (n.tie) break; } }
+      if (n.slurStart) {
+        for (let j = i + 1; j < notes.length; j++) { if (notes[j].slurEnd) { n._slurEnd = notes[j]; break; } }
+      }
+    }
+    return notes;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* STAFF (VexFlow)                                                      */
+  const STAFF = { chordY: 22, staveY: 46, lyricY: 117, verseGap: 16, bottom: 8, labelRow: 16 };
+
+  function vfDurations(ticks) {
+    const table = [[192, 'w', 0], [144, 'h', 1], [96, 'h', 0], [72, 'q', 1], [48, 'q', 0], [36, '8', 1], [24, '8', 0], [18, '16', 1], [12, '16', 0], [9, '32', 1], [6, '32', 0], [3, '64', 0]];
+    const out = [];
+    let rem = Math.round(ticks);
+    let guard = 0;
+    while (rem > 0 && guard++ < 8) {
+      let hit = table.find(t => t[0] <= rem);
+      if (!hit) break;
+      out.push({ dur: hit[1], dots: hit[2] });
+      rem -= hit[0];
+    }
+    if (!out.length) out.push({ dur: '16', dots: 0 });
+    return out;
+  }
+
+  // VexFlow text metrics overestimate CJK widths; reserve lyric room with a placeholder string of known width instead
+  let _iWidth = null;
+  function lyricPlaceholder(VF, widthPx) {
+    if (_iWidth === null) { try { _iWidth = VF.TextFormatter.create({ family: 'Arial', size: 14 }).getWidthForTextInPx('i') || 3.9; } catch (e) { _iWidth = 3.9; } }
+    const n = Math.max(1, Math.round(widthPx / _iWidth));
+    return 'i'.repeat(n);
+  }
+
+  function staffSystemBlock(song, line, measures, ctx) {
+    const { dc, opts, isSongStart, sectionName, state } = ctx;
+    const VF = global.Vex.Flow;
+    const k = opts.staffScale || 0.85;            // engraving scale: VexFlow units × k = page px
+    const nVerses = Math.max(1, line.lyrics.length);
+    const labelRow = sectionName ? STAFF.labelRow : 0;
+    const keySharps = Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0);
+    const firstExtra = Math.round((62 + (isSongStart ? 24 : 0) + keySharps * 9) * k);
+    const sub = { measures };
+    const extras = measures.map((m, i) => (i === 0 ? firstExtra : 0));
+    applyV2Needs(line, measures);
+    let mw = measureWidths(sub, CONTENT_W, 'staff', extras);
+    const keyName = dc.toKey.mode === 'minor' ? dc.toKey.name : dc.toKey.tonic;
+    const beamGroups = song.time.den === 8 ? [new VF.Fraction(3, 8)] : [new VF.Fraction(1, 4)];
+    const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
+    const LYRIC_PX = lyricPxFor(k);
+
+    /** build staves + voices (VexFlow units); draws when vctx is given. staveYpx is in page px. */
+    function build(staveYpx, vctx) {
+      const yv = staveYpx / k;
+      let x = 0; // page px
+      const allVf = [], noteVf = new Map(), v2Vf = new Map();
+      let minY = Infinity, maxY = -Infinity;
+      measures.forEach((m, mi) => {
+        const w = mw.widths[mi];
+        const stave = new VF.Stave(x / k, yv, w / k, { space_above_staff_ln: 0, space_below_staff_ln: 0, left_bar: mi === 0, right_bar: true });
+        if (mi === 0) {
+          stave.addClef('treble');
+          stave.addKeySignature(keyName);
+          if (isSongStart) stave.addTimeSignature(`${song.time.num}/${song.time.den}`);
+        }
+        if (m.timeChange && !(mi === 0 && isSongStart)) stave.addTimeSignature(`${m.time.num}/${m.time.den}`);
+        const BT = VF.Barline.type;
+        if (m.barStart === '|:' || m.barStart === ':|:') stave.setBegBarType(BT.REPEAT_BEGIN);
+        else if (mi === 0) stave.setBegBarType(BT.SINGLE);
+        else stave.setBegBarType(BT.NONE);
+        const be = m.barEnd;
+        stave.setEndBarType(be === ':|' ? BT.REPEAT_END : be === ':|:' ? BT.REPEAT_BOTH : be === '||' ? BT.DOUBLE : be === '|]' ? BT.END : BT.SINGLE);
+        if (vctx) stave.setContext(vctx).draw();
+        const makeNotes = (notes, isV2, dir) => {
+          const vfNotes = [];
+          const tupletGroups = new Map();
+          notes.forEach(n => {
+            const parts = vfDurations(n.ticks);
+            const list = [];
+            parts.forEach((p, pi) => {
+              let sn;
+              if (n.kind === 'rest') {
+                sn = new VF.StaveNote({ keys: ['b/4'], duration: p.dur + 'r' });
+                if (isV2) sn.setStyle({ fillStyle: 'rgba(0,0,0,0)', strokeStyle: 'rgba(0,0,0,0)' }); // v2 rests are silent placeholders
+              } else if (n.kind === 'slash' || n.kind === 'x') sn = new VF.StaveNote({ keys: ['b/4'], duration: p.dur, type: 's', stem_direction: 1 });
+              else {
+                const keys = noteVfKeys(n, dc.toKey);
+                sn = dir ? new VF.StaveNote({ keys, duration: p.dur, stem_direction: dir }) : new VF.StaveNote({ keys, duration: p.dur, auto_stem: true });
+                if (pi === 0) addStaffOrnaments(VF, sn, n, dc.toKey);
+                if (isV2) sn.setStyle({ fillStyle: '#555', strokeStyle: '#555' });
+              }
+              if (p.dots) VF.Dot.buildAndAttach([sn], { all: true });
+              if (pi === 0 && opts.showLyrics !== false && n.lyric) {
+                let lw = 0;
+                n.lyric.forEach(l => { if (l && l.text) lw = Math.max(lw, S.measure(l.text, LYRIC_PX, S.FONT_SANS) + 3); });
+                if (lw) {
+                  // invisible annotation reserving the lyric's width (in VexFlow units); the text itself is drawn by the overlay
+                  const an = new VF.Annotation(lyricPlaceholder(VF, lw / k)).setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM).setFont('Arial', 14, 'normal');
+                  an.setStyle({ fillStyle: 'rgba(0,0,0,0)', strokeStyle: 'rgba(0,0,0,0)' });
+                  sn.addModifier(an, 0);
+                }
+              }
+              sn._mst = n;
+              list.push(sn); vfNotes.push(sn);
+            });
+            (isV2 ? v2Vf : noteVf).set(n, list);
+            if (n.tuplet) { const kk = n.tuplet.id; if (!tupletGroups.has(kk)) tupletGroups.set(kk, { info: n.tuplet, notes: [] }); tupletGroups.get(kk).notes.push(...list); }
+          });
+          const tsig = m.time || song.time;
+          const voice = new VF.Voice({ num_beats: tsig.num, beat_value: tsig.den }).setMode(VF.Voice.Mode.SOFT);
+          voice.addTickables(vfNotes);
+          const tuplets = [];
+          tupletGroups.forEach(tg => tuplets.push(new VF.Tuplet(tg.notes, { num_notes: tg.info.num, notes_occupied: tg.info.den })));
+          VF.Accidental.applyAccidentals([voice], keyName);
+          const bg = tsig.den === 8 ? [new VF.Fraction(3, 8)] : [new VF.Fraction(1, 4)];
+          const beams = VF.Beam.generateBeams(vfNotes, dir ? { groups: bg, stem_direction: dir } : { groups: bg, maintain_stem_directions: false });
+          return { voice, vfNotes, beams, tuplets };
+        };
+        const kIdx = line.measures.indexOf(m);
+        const hasSecond = !!(v2 && v2.measures[kIdx] && v2.measures[kIdx].notes.length);
+        // with a second (upper) voice, the melody takes stems down and the second voice stems up
+        const main = makeNotes(m.notes, false, hasSecond ? -1 : 0);
+        const voices = [main.voice];
+        let second = null;
+        if (hasSecond) { second = makeNotes(v2.measures[kIdx].notes, true, 1); voices.push(second.voice); }
+        const fmt = new VF.Formatter();
+        fmt.joinVoices([main.voice]);
+        if (second) fmt.joinVoices([second.voice]);
+        const justifyWidth = stave.getNoteEndX() - stave.getNoteStartX() - VF.Stave.defaultPadding;
+        fmt.format(voices, justifyWidth, { align_rests: false, context: vctx || undefined, stave });
+        // vertical extent (bounding boxes include stems; beams extend stems during postFormat) and overflow check
+        let lastRight = 0;
+        voices.forEach(v => v.getTickables().forEach(sn => {
+          try { const bb = sn.getBoundingBox(); if (bb) { minY = Math.min(minY, bb.getY() * k); maxY = Math.max(maxY, (bb.getY() + bb.getH()) * k); } } catch (e) { }
+          const ax = sn.getAbsoluteX();
+          let r = ax + 13;
+          const mn = sn._mst;
+          if (mn && mn.lyric) mn.lyric.forEach(l => { if (l && l.text) r = Math.max(r, ax + 5.5 + (S.measure(l.text, LYRIC_PX, S.FONT_SANS) / 2 + 2) / k); });
+          lastRight = Math.max(lastRight, r);
+        }));
+        m._overflow = Math.max(0, (lastRight - (stave.getX() + stave.getWidth())) * k - 3);
+        // internal collisions: a measure compressed below the engraver's own minimum (notes / accidentals / tuplets) needs the room too
+        // (the engraver's minimum is conservative — lyric placeholders carry padding — so only a compression beyond ~45% counts)
+        let minW = 0; try { minW = fmt.getMinTotalWidth(); if (minW > justifyWidth * 1.45) m._overflow = Math.max(m._overflow, (minW / 1.25 - justifyWidth) * k); } catch (e) { }
+        // consecutive note heads must not overlap: min head-to-head distance ≈ 10 units
+        let worst = 0; { let prev = null; main.voice.getTickables().forEach(sn => { const ax = sn.getAbsoluteX(); if (prev != null && ax - prev < 10) worst = Math.max(worst, 10 - (ax - prev)); prev = ax; }); if (worst > 0.5) m._overflow = Math.max(m._overflow, worst * main.voice.getTickables().length * 0.5 * k); }
+        if (global.MST_DEBUG) (global.MST_DEBUG.probe = global.MST_DEBUG.probe || []).push({ text: (line.text || '').slice(0, 30), mi, w: Math.round(stave.getWidth()), jw: Math.round(justifyWidth), minW: Math.round(minW), lastRight: Math.round(lastRight), right: Math.round(stave.getX() + stave.getWidth()), worst: +worst.toFixed(1), overflow: +m._overflow.toFixed(1) });
+        if (vctx) {
+          main.voice.draw(vctx, stave);
+          main.beams.forEach(b => b.setContext(vctx).draw());
+          main.tuplets.forEach(t => t.setContext(vctx).draw());
+          if (second) { second.voice.draw(vctx, stave); second.beams.forEach(b => b.setContext(vctx).draw()); second.tuplets.forEach(t => t.setContext(vctx).draw()); }
+        }
+        m._stave = stave; m._x = x; m._w = w;
+        allVf.push(...main.vfNotes);
+        x += w;
+      });
+      if (minY === Infinity) { minY = staveYpx; maxY = staveYpx + 40 * k; }
+      return { allVf, noteVf, v2Vf, minY, maxY };
+    }
+
+    // pass 1: measure, to keep chords above the highest note and lyrics below the lowest;
+    // if the engraver overflowed some measure, give it the room it needs and measure again
+    let probe = build(STAFF.staveY, null);
+    let needsSplit = false;
+    let hardPrev = null;
+    for (let attempt = 0; attempt < 3 && measures.some(m => m._overflow > 0.5); attempt++) {
+      // keep the room already granted to other measures, add what the engraver still needs
+      const hard = measures.map((m, i) => Math.max(hardPrev ? hardPrev[i] : 0, m._overflow > 0.5 ? mw.widths[i] + m._overflow + 6 : 0));
+      const hardSum = hard.reduce((a, h, i) => a + Math.max(h, mw.widths[i] * 0.9), 0);
+      if (hardSum > CONTENT_W + 1 && measures.length > 1) { needsSplit = true; break; }
+      mw = measureWidths(sub, CONTENT_W, 'staff', extras, hard);
+      hardPrev = hard;
+      probe = build(STAFF.staveY, null);
+    }
+    if (!needsSplit && measures.length > 1 && measures.some(m => m._overflow > 2)) needsSplit = true;
+    const padTop = Math.max(0, Math.ceil(STAFF.chordY + 8 - probe.minY));
+    const staveY = STAFF.staveY + padTop;
+    const patRow = opts.pattern ? PAT.h : 0;
+    const lyricY = Math.max(STAFF.lyricY + padTop - Math.round(40 * (1 - k)), Math.ceil(probe.maxY + padTop + 14)) + patRow;
+    const h = labelRow + lyricY + (nVerses - 1) * STAFF.verseGap + STAFF.bottom;
+
+    return {
+      h,
+      needsSplit,
+      draw(g0, pageIdx, pageY) {
+        if (sectionName) sectionLabelBox(g0, 0, 13, sectionName);
+        const g = labelRow ? S.group(g0, { transform: `translate(0,${labelRow})` }) : g0;
+        const holder = document.createElement('div');
+        const renderer = new VF.Renderer(holder, VF.Renderer.Backends.SVG);
+        renderer.resize((CONTENT_W + 10) / k, (h + 40) / k);
+        const vctx = renderer.getContext();
+        vctx.setFont('Arial', 10);
+        const { allVf, noteVf, v2Vf } = build(staveY, vctx);
+        // ties & slurs
+        const ties = [];
+        const addTie = (a, b) => { if (a || b) ties.push(new VF.StaveTie({ first_note: a, last_note: b, first_indices: [0], last_indices: [0] })); };
+        if (state.pendingTie && allVf.length) { addTie(undefined, allVf[0]); state.pendingTie = false; }
+        if (state.pendingSlur && allVf.length) {
+          const endNote = state.pendingSlur;
+          const list = noteVf.get(endNote);
+          const curve = new VF.Curve(undefined, list ? list[0] : allVf[0], { cps: [{ x: 0, y: 10 }, { x: 0, y: 10 }] });
+          curve.setContext(vctx).draw();
+          if (list) state.pendingSlur = null;
+        }
+        const tieVoice = (map) => map.forEach((list, n) => {
+          for (let i = 0; i + 1 < list.length; i++) if (n.kind === 'note') addTie(list[i], list[i + 1]);
+          if (n.tie && n.kind === 'note') {
+            const nx = n._next;
+            if (nx && map.has(nx)) addTie(list[list.length - 1], map.get(nx)[0]);
+            else if (map === noteVf) { addTie(list[list.length - 1], undefined); state.pendingTie = true; }
+          }
+          if (n.slurStart && n._slurEnd) {
+            const endList = map.get(n._slurEnd);
+            const c = new VF.Curve(list[0], endList ? endList[endList.length - 1] : undefined, { cps: [{ x: 0, y: 10 }, { x: 0, y: 10 }] });
+            c.setContext(vctx).draw();
+            if (!endList && map === noteVf) state.pendingSlur = n._slurEnd;
+          }
+        });
+        tieVoice(noteVf); tieVoice(v2Vf);
+        ties.forEach(t => t.setContext(vctx).draw());
+        // move VexFlow output into our group (scaled)
+        const vsvg = holder.querySelector('svg');
+        const vg = S.group(g, { class: 'vf', transform: `scale(${k})` });
+        ['stroke', 'stroke-width', 'fill', 'stroke-dasharray', 'font-family', 'font-size', 'font-weight', 'font-style'].forEach(a => { const v = vsvg.getAttribute(a); if (v) vg.setAttribute(a, v); });
+        Array.from(vsvg.childNodes).forEach(c => vg.appendChild(c));
+        // overlay: chords, lyrics, directions, voltas (page px)
+        const over = S.group(g, { class: 'overlay' });
+        let lastChordRight = -1e9;
+        const noteX = (sn) => sn.getAbsoluteX() * k;
+        const xOfTick = (m, tick) => {
+          const notes = m.notes;
+          for (let i = 0; i < notes.length; i++) {
+            const n = notes[i];
+            const list = noteVf.get(n);
+            const x0 = noteX(list[0]);
+            if (tick < n.tick + n.ticks || i === notes.length - 1) {
+              if (tick <= n.tick) return x0;
+              const x1 = i + 1 < notes.length ? noteX(noteVf.get(notes[i + 1])[0]) : m._x + m._w - 8;
+              if (list.length > 1) {
+                let acc = n.tick;
+                const d = vfDurations(n.ticks);
+                for (let j = 0; j < list.length; j++) {
+                  const tk = ticksOf(d[j]);
+                  if (tick < acc + tk) {
+                    const xa = noteX(list[j]);
+                    const xb = j + 1 < list.length ? noteX(list[j + 1]) : x1;
+                    return xa + (tick - acc) / tk * (xb - xa);
+                  }
+                  acc += tk;
+                }
+              }
+              return x0 + (tick - n.tick) / n.ticks * (x1 - x0);
+            }
+          }
+          return m._x + m._w - 8;
+        };
+        measures.forEach((m, mi) => {
+          m.chords.forEach(ch => {
+            const label = dc.label(ch.parsed);
+            const cw = S.measure(label, 14, S.FONT_CHORD, 'bold');
+            let cx = ch.atEnd ? m._x + m._w - cw - 6 : xOfTick(m, ch.tick) - 2;
+            if (cx < lastChordRight + 5) cx = lastChordRight + 5;
+            if (cx + cw > CONTENT_W + 2) cx = Math.max(lastChordRight + 3, CONTENT_W + 2 - cw);
+            ch._x = cx;
+            ch._pos = { page: pageIdx, x: cx + PAGE.mx, y: pageY + PAGE.mt + labelRow + STAFF.chordY };
+            lastChordRight = cx + chordText(over, cx, STAFF.chordY, label, { halo: true });
+          });
+          m.directions.forEach(d => {
+            const ds = dirStyle(d, 'staff');
+            const clash = m.chords.some(c => Math.abs(c.tick - d.tick) < 3);
+            if (d.kind === 'breath') { S.text(over, xOfTick(m, d.tick) - 4, staveY + 6 * k, ds.text, { size: ds.size, weight: 'bold', family: S.FONT_SERIF }); return; }
+            if (ds.dyn) { S.text(over, xOfTick(m, d.tick), staveY + 40 * k + 13, ds.text, { size: ds.size, weight: 'bold', italic: true, family: S.FONT_SERIF }); return; }
+            if (d.atEnd) S.text(over, m._x + m._w - 4, m.chords.length ? STAFF.chordY - 13 : STAFF.chordY, ds.text, { size: ds.size - 0.5, weight: ds.weight, italic: ds.italic, anchor: 'end', family: S.FONT_SERIF });
+            else S.text(over, xOfTick(m, d.tick), clash ? STAFF.chordY - 13 : STAFF.chordY, ds.text, { size: ds.size, weight: ds.weight, italic: ds.italic, family: S.FONT_SERIF });
+          });
+          if (m.volta) {
+            const y = staveY - 14;
+            const x0 = m._x + (mi === 0 ? m._stave.getNoteStartX() * k - m._x - 10 : 2), x1 = m._x + m._w - 2;
+            S.line(over, x0, y, x0, y + 10); S.line(over, x0, y, x1, y);
+            if (m.barEnd === ':|' || m.barEnd === '||' || m.barEnd === '|]') S.line(over, x1, y, x1, y + 10);
+            S.text(over, x0 + 4, y + 9, m.volta, { size: 10, weight: 'bold' });
+          }
+          if (patRow) drawPatternRow(over, [m], lyricY - patRow - 2, opts.pattern, (mm, t) => xOfTick(mm, t) + 5.5 * k, song);
+          m._box = { page: pageIdx, x0: m._x + PAGE.mx + (mi === 0 ? 0 : 0), x1: m._x + m._w + PAGE.mx, top: pageY + PAGE.mt + labelRow + 2, bottom: pageY + PAGE.mt + h - 2, view: 'staff' };
+          m.notes.forEach(n => {
+            const list = noteVf.get(n);
+            const nx = noteX(list[0]) + 5.5 * k;
+            n._pos = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + labelRow + staveY + 20 * k, sysTop: pageY + PAGE.mt, sysH: h, staveTop: pageY + PAGE.mt + labelRow + staveY, staveH: 40 * k, headY: pageY + PAGE.mt + labelRow + (list[0].getYs ? list[0].getYs()[0] * k : staveY + 20 * k), w: Math.max(14, (n._slot ? n._slot.total : 20) * (mw.scale || 1)) };
+            n._lyricPos = [];
+            if (opts.showLyrics !== false && n.kind === 'note') for (let vi = 0; vi < nVerses; vi++) {
+              const l = n.lyric && n.lyric[vi];
+              const y = lyricY + vi * STAFF.verseGap;
+              n._lyricPos[vi] = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + labelRow + y, size: LYRIC_PX };
+              if (!l) continue;
+              if (l.text) S.text(over, nx, y, l.text, { size: LYRIC_PX, anchor: 'middle' });
+              else if (l.ext) S.line(over, nx - 6, y - 4, nx + 6, y - 4, { width: 0.8 });
+            }
+          });
+          // second-voice lyrics (grey) on the lyric row
+          const kIdx = line.measures.indexOf(m);
+          if (v2 && v2.measures[kIdx]) v2.measures[kIdx].notes.forEach(n => {
+            const list = v2Vf.get(n); if (!list) return;
+            const nx = noteX(list[0]) + 5.5 * k;
+            n._pos = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + labelRow + staveY + 20 * k, sysTop: pageY + PAGE.mt, sysH: h };
+            if (opts.showLyrics !== false && n.lyric && n.lyric[0] && n.lyric[0].text) S.text(over, nx, lyricY, n.lyric[0].text, { size: 13, anchor: 'middle', fill: '#555' });
+          });
+        });
+        // ottava (8va / 8vb) brackets, one run per line: the file keeps sounding pitch, the staff shows it an octave in and marks it
+        {
+          let run = null;
+          const flushRun = () => { if (!run) return; const up = run.ott > 0; const y = up ? staveY - 10 : staveY + 40 * k + 14; const x0 = run.x0 - 6, x1 = run.x1 + 9; S.text(over, x0, y, up ? '8va' : '8vb', { size: 10, italic: true, weight: 'bold' }); S.line(over, x0 + 22, y - 3, x1, y - 3, { width: 0.8, dash: '4,3' }); S.line(over, x1, y - 3, x1, y - 3 + (up ? 5 : -5), { width: 0.8 }); run = null; };
+          measures.forEach(m => m.notes.forEach(n => {
+            const list = noteVf.get(n); if (!list) return;
+            const nx = noteX(list[0]);
+            if (n.ottava) { if (run && run.ott === n.ottava) run.x1 = nx; else { flushRun(); run = { ott: n.ottava, x0: nx, x1: nx }; } }
+            else flushRun();
+          }));
+          flushRun();
+        }
+      },
+    };
+  }
+  /** VexFlow keys of a note (stacked notes → chord), written an octave in under an 8va/8vb line */
+  function noteVfKeys(n, key) {
+    const sh = n.ottava || 0;
+    const ps = [{ degree: n.degree, acc: n.acc, oct: n.oct }].concat(n.stacked || []);
+    return ps.map(p => T.degreeToPitch(key, p.degree, p.acc, (p.oct || 0) - sh)).sort((a, b) => a.midi - b.midi).map(p => p.vfKey);
+  }
+  const ARTIC_VF = { staccato: 'a.', accent: 'a>', fermata: 'a@a' };
+  /** articulations (! * ^) and grace notes ({g …}) on a VexFlow note */
+  function addStaffOrnaments(VF, sn, n, key) {
+    (n.artic || []).forEach(a => {
+      if (!ARTIC_VF[a] || !VF.Articulation) return;
+      try { const ar = new VF.Articulation(ARTIC_VF[a]); if (ar.setPosition && VF.Modifier && VF.Modifier.Position) ar.setPosition(VF.Modifier.Position.ABOVE); sn.addModifier(ar, 0); } catch (e) { }
+    });
+    if (n.grace && n.grace.length && VF.GraceNote && VF.GraceNoteGroup) {
+      try {
+        const gs = n.grace.map(g => new VF.GraceNote({ keys: noteVfKeys(g, key), duration: (g.underscores || 1) >= 2 ? '16' : '8', slash: n.grace.length === 1 }));
+        const grp = new VF.GraceNoteGroup(gs, true);
+        if (gs.length > 1 && grp.beamNotes) grp.beamNotes();
+        sn.addModifier(grp, 0);
+      } catch (e) { }
+    }
+  }
+  /** direction text and style: dynamics bold italic serif, <=80> as ♩=80, breath mark */
+  function dirStyle(d, view) {
+    if (d.kind === 'tempo') return { text: '♩=' + d.bpm, italic: false, weight: 'bold', size: 11.5 };
+    if (d.kind === 'breath') return { text: view === 'jianpu' ? '∨' : '’', italic: false, weight: 'bold', size: 15 };
+    if (d.kind === 'dynamic') return { text: d.text, italic: true, weight: 'bold', size: 13, dyn: true };
+    return { text: d.text, italic: true, weight: 'bold', size: 12 };
+  }
+  function ticksOf(d) { const base = { w: 192, h: 96, q: 48, '8': 24, '16': 12, '32': 6, '64': 3 }[d.dur]; return d.dots ? base * 1.5 : base; }
+
+  /* ------------------------------------------------------------------ */
+  /* pattern row: strum arrows / arpeggio letters under the notes          */
+  const PAT = { h: 19 };
+  const STRUM_SYM = { D: '↓', U: '↑', B: 'B', b: 'b', X: '×', '-': '·' };
+  function patternSlotTicks(pattern, tsig) { return (tsig.den === 8 ? Q / 2 : Q) / (pattern.spb || 2); }
+  /** give every note enough horizontal room for the pattern slots it spans (jianpu) */
+  function applyPatternNeeds(measures, pattern, song, perSlot) {
+    measures.forEach(m => {
+      const tsig = m.time || song.time;
+      m.notes.forEach(n => { n._patNeed = 0; });
+      if (!pattern) return;
+      const st = patternSlotTicks(pattern, tsig);
+      m.notes.forEach(n => {
+        let c = 0; for (let t = Math.ceil(n.tick / st) * st; t < n.tick + n.ticks - 0.5; t += st) c++;
+        n._patNeed = c >= 1 ? c * perSlot + 2 : 0;
+      });
+    });
+  }
+  /** draw one line's pattern row. xOf(m, tick) → x in block px. y = text baseline. */
+  function drawPatternRow(g, measures, y, pattern, xOf, song) {
+    if (!pattern || !pattern.tokens || !pattern.tokens.length) return;
+    const isArp = pattern.kind === 'arp';
+    measures.forEach(m => {
+      const tsig = m.time || song.time;
+      const mTicks = Math.max(m.ticks || 0, tsig.num * (Q * 4 / tsig.den));
+      const st = patternSlotTicks(pattern, tsig);
+      const nSlots = Math.max(1, Math.round(mTicks / st));
+      const size = pattern.spb >= 4 ? 9 : 10.5;
+      const slots = [];
+      for (let i = 0; i < nSlots; i++) {
+        const tok = pattern.tokens[i % pattern.tokens.length];
+        const tick = i * st;
+        const x = xOf(m, tick);
+        slots.push({ tick, x, tok });
+        const sym = isArp ? tok : (STRUM_SYM[tok] || tok);
+        const accent = pattern.acc && pattern.acc.includes(i % pattern.tokens.length);
+        S.text(g, x, y, sym, { size: isArp ? size : size + 1, anchor: 'middle', weight: accent ? 'bold' : 'normal', fill: tok === '-' ? '#999' : (isArp ? '#1a4f8a' : '#8a2a1a'), family: isArp ? S.FONT_CHORD : S.FONT_SANS });
+      }
+      // link marks: slots that belong to one melody note (a held note = several picks / strums)
+      m.notes.forEach(n => {
+        if (n.kind === 'rest' || n.implicit) return;
+        const inside = slots.filter(sl => sl.tick >= n.tick && sl.tick < n.tick + n.ticks - 0.5);
+        if (inside.length < 2) return;
+        const xa = inside[0].x - 4, xb = inside[inside.length - 1].x + 4, yy = y + 3;
+        S.path(g, `M${xa},${yy - 3} L${xa},${yy} L${xb},${yy} L${xb},${yy - 3}`, { width: 0.8, stroke: '#1a4f8a' });
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* JIANPU                                                               */
+  const JP = { chordY: 16, baseY: 48, lyricY: 76, verseGap: 18, bottom: 10, digitSize: 19 };
+  const DIGIT_FONT = "'Times New Roman', 'Noto Serif TC', 'Noto Serif CJK TC', serif";
+
+  function jianpuSystemBlock(song, line, measures, ctx) {
+    const { dc, opts, sectionName, state } = ctx;
+    const nVerses = Math.max(1, line.lyrics.length);
+    const patRow = opts.pattern ? PAT.h : 0;
+    const extraVoices = Math.max(0, voiceList(line).length - 1);
+    const lyricY0 = JP.lyricY + patRow + extraVoices * 13;
+    const h = lyricY0 + (nVerses - 1) * JP.verseGap + JP.bottom;
+    const sub = { measures };
+    const extras = measures.map((m, i) => (i === 0 && sectionName ? S.measure(sectionName, 12, S.FONT_SANS, 'bold') + 20 : 0));
+    const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
+    applyV2Needs(line, measures);
+    applyPatternNeeds(measures, opts.pattern, song, 14);
+    const mw = measureWidths(sub, CONTENT_W, 'jianpu', extras);
+    return {
+      h,
+      draw(g, pageIdx, pageY) {
+        const base = JP.baseY;
+        let x = 0;
+        if (sectionName) { const w = sectionLabelBox(g, 0, JP.chordY, sectionName); }
+        const notePos = new Map();
+        let lastChordRight = -1e9;
+        measures.forEach((m, mi) => {
+          const w = mw.widths[mi];
+          const x0 = x, x1 = x + w;
+          const extraL = extras[mi] || 0;
+          // barline at start
+          drawBar(g, x0, base, (mi === 0 && m.barStart === '|') ? null : m.barStart, true);
+          if (m.timeChange) S.text(g, x0 + 4 + extraL, base - 1, `${m.time.num}/${m.time.den}`, { size: 11, weight: 'bold', family: DIGIT_FONT });
+          // layout notes inside
+          const innerL = x0 + 8 + extraL, innerR = x1 - 6;
+          m._jL = innerL; m._jR = innerR;
+          const slotsTotal = m.notes.reduce((a, n) => a + n._slot.total, 0) || 1;
+          const scale = (innerR - innerL) / slotsTotal;
+          let cx = innerL;
+          m.notes.forEach(n => {
+            const total = n._slot.total * scale;
+            const headW = Math.min(total, n._slot.head * scale);
+            const center = cx + headW / 2;
+            n._jx = center;
+            n._jExt = [];
+            n._jEnd = cx + total;
+            if (n.ext) {
+              const extW = (total - headW) / n.ext;
+              let ex = cx + headW;
+              for (let e = 0; e < n.ext; e++) { n._jExt.push(ex + extW / 2); ex += extW; }
+            }
+            notePos.set(n, center);
+            cx += total;
+            n._pos = { page: pageIdx, x: center + PAGE.mx, y: pageY + PAGE.mt + base - 7, sysTop: pageY + PAGE.mt, sysH: h, headY: pageY + PAGE.mt + base - 7, w: Math.max(14, headW) };
+            drawJianpuNote(g, n, center, base, dc);
+          });
+          m._box = { page: pageIdx, x0: x0 + PAGE.mx, x1: x1 + PAGE.mx, top: pageY + PAGE.mt + 2, bottom: pageY + PAGE.mt + h - 2, view: 'jianpu' };
+          // beat underlines
+          drawUnderlines(g, m, base);
+          // chords
+          m.chords.forEach(ch => {
+            const label = dc.label(ch.parsed);
+            let cx2;
+            if (ch.atEnd) cx2 = x1 - S.measure(label, 13, S.FONT_CHORD, 'bold') - 4;
+            else cx2 = jxOfTick(m, ch.tick) - 5;
+            if (cx2 < lastChordRight + 5) cx2 = lastChordRight + 5;
+            const cw = S.measure(label, 13, S.FONT_CHORD, 'bold');
+            if (cx2 + cw > CONTENT_W + 2) cx2 = Math.max(lastChordRight + 3, CONTENT_W + 2 - cw);
+            ch._pos = { page: pageIdx, x: cx2 + PAGE.mx, y: pageY + PAGE.mt + JP.chordY };
+            lastChordRight = cx2 + chordText(g, cx2, JP.chordY, label, { size: 13, halo: true });
+          });
+          m.directions.forEach(d => {
+            const ds = dirStyle(d, 'jianpu');
+            const clash = m.chords.some(c => Math.abs(c.tick - d.tick) < 3);
+            if (d.kind === 'breath') { S.text(g, jxOfTick(m, d.tick) - 6, base - 18, ds.text, { size: 12, weight: 'bold' }); return; }
+            if (d.atEnd) S.text(g, x1 - 4, m.chords.length ? JP.chordY - 12 : JP.chordY, ds.text, { size: ds.size - 0.5, weight: ds.weight, italic: ds.italic, anchor: 'end', family: S.FONT_SERIF });
+            else S.text(g, jxOfTick(m, d.tick), clash ? JP.chordY - 12 : JP.chordY, ds.text, { size: ds.size, weight: ds.weight, italic: ds.italic, family: S.FONT_SERIF });
+          });
+          if (m.volta) {
+            const y = base - 26;
+            S.line(g, x0 + 2, y, x0 + 2, y + 9); S.line(g, x0 + 2, y, x1 - 2, y);
+            if (m.barEnd === ':|' || m.barEnd === '||') S.line(g, x1 - 2, y, x1 - 2, y + 9);
+            S.text(g, x0 + 6, y + 8, m.volta, { size: 10, weight: 'bold' });
+          }
+          if (patRow) drawPatternRow(g, [m], lyricY0 - patRow - 1, opts.pattern, jxOfTick, song);
+          // lyrics
+          if (opts.showLyrics !== false) m.notes.forEach(n => {
+            n._lyricPos = [];
+            if (n.kind !== 'note') return;
+            for (let vi = 0; vi < nVerses; vi++) {
+              const l = n.lyric && n.lyric[vi];
+              const y = lyricY0 + vi * JP.verseGap;
+              n._lyricPos[vi] = { page: pageIdx, x: n._jx + PAGE.mx, y: pageY + PAGE.mt + y, size: 14 };
+              if (l && l.text) S.text(g, n._jx, y, l.text, { size: 14, anchor: 'middle' });
+            }
+          });
+          drawBar(g, x1, base, m.barEnd || '|', false);
+          x = x1;
+        });
+        // ties / slurs (arcs above)
+        const arcs = [];
+        if (state.pendingTie && measures[0].notes.length) { const n = measures[0].notes[0]; arcs.push([n._jx - 14, n._jx, base, true]); state.pendingTie = false; }
+        if (state.pendingSlur) { const n = state.pendingSlur; if (notePos.has(n)) { arcs.push([n._jx - 16, n._jx, base]); state.pendingSlur = null; } }
+        measures.forEach(m => m.notes.forEach(n => {
+          if (n.tie && n.kind === 'note') {
+            const nx = n._next;
+            const from = n._jExt.length ? n._jExt[n._jExt.length - 1] : n._jx;
+            if (nx && notePos.has(nx)) arcs.push([from, nx._jx, base]);
+            else { arcs.push([from, from + 14, base, true]); state.pendingTie = true; }
+          }
+          if (n.slurStart && n._slurEnd) {
+            const e = n._slurEnd;
+            if (notePos.has(e)) arcs.push([n._jx, e._jExt && e._jExt.length ? e._jExt[e._jExt.length - 1] : e._jx, base]);
+            else { arcs.push([n._jx, CONTENT_W, base, true]); state.pendingSlur = e; }
+          }
+        }));
+        arcs.forEach(([ax, bx, by]) => {
+          const y = by - 20;
+          const mid = (ax + bx) / 2;
+          S.path(g, `M${ax + 3},${y} Q${mid},${y - 7} ${bx - 3},${y}`, { width: 1.1 });
+        });
+        // v2 (echo voice) as small row above lyrics? drawn below main digits
+        voiceList(line).forEach((vk, vi) => drawV2(g, line, measures, base, dc, mw, extras, lyricY0, line.voices ? line.voices[vk] : line.v2, vi));
+      },
+    };
+  }
+
+  function jxOfTick(m, tick) {
+    const notes = m.notes;
+    if (!notes.length) return m._jL || 0;
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      const isLast = i === notes.length - 1;
+      if (tick < n.tick + n.ticks || isLast) {
+        if (tick <= n.tick) return n._jx;
+        // sub-slots: [head @ n.tick, dash0 @ n.tick+head, dash1 @ +Q, ..., end @ n.tick+n.ticks]
+        const pts = [{ t: n.tick, x: n._jx }];
+        (n._jExt || []).forEach((ex, k) => pts.push({ t: n.tick + n.head + k * Q, x: ex }));
+        const endX = !isLast ? notes[i + 1]._jx : (n._jEnd !== undefined ? n._jEnd : (m._jR || n._jx + 20));
+        pts.push({ t: n.tick + n.ticks, x: endX });
+        for (let k = 0; k + 1 < pts.length; k++) {
+          if (tick < pts[k + 1].t) { const f = (tick - pts[k].t) / (pts[k + 1].t - pts[k].t); return pts[k].x + f * (pts[k + 1].x - pts[k].x); }
+        }
+        return endX;
+      }
+    }
+    return m._jR || 0;
+  }
+
+  function drawBar(g, x, base, type, isStart) {
+    if (!type) return;
+    const top = base - 15, bot = base + 4;
+    const dots = (dx) => { S.circle(g, x + dx, base - 9, 1.6); S.circle(g, x + dx, base - 3, 1.6); };
+    switch (type) {
+      case '|': S.line(g, x, top, x, bot, { width: 1 }); break;
+      case '||': S.line(g, x - 2, top, x - 2, bot, { width: 1 }); S.line(g, x + 1, top, x + 1, bot, { width: 2.2 }); break;
+      case '|]': S.line(g, x - 2, top, x - 2, bot, { width: 1 }); S.line(g, x + 1, top, x + 1, bot, { width: 2.2 }); break;
+      case '|:': S.line(g, x - 1, top, x - 1, bot, { width: 2.2 }); S.line(g, x + 2, top, x + 2, bot, { width: 1 }); dots(6); break;
+      case ':|': S.line(g, x + 1, top, x + 1, bot, { width: 2.2 }); S.line(g, x - 2, top, x - 2, bot, { width: 1 }); dots(-6); break;
+      case ':|:': S.line(g, x, top, x, bot, { width: 2.2 }); S.line(g, x - 3, top, x - 3, bot, { width: 1 }); S.line(g, x + 3, top, x + 3, bot, { width: 1 }); dots(-7); dots(7); break;
+      default: S.line(g, x, top, x, bot, { width: 1 });
+    }
+  }
+
+  function drawJianpuNote(g, n, cx, base, dc) {
+    const size = JP.digitSize;
+    let topY = base - 17;
+    if (n.kind === 'slash') { S.text(g, cx, base, '／', { size: size - 2, anchor: 'middle', family: DIGIT_FONT, weight: 'bold' }); }
+    else if (n.kind === 'x') { S.text(g, cx, base, '×', { size: size - 2, anchor: 'middle', family: DIGIT_FONT, weight: 'bold' }); }
+    else if (n.kind === 'note' && n.stacked && n.stacked.length) {
+      // stacked notes: digits stacked upwards, lowest pitch on the line
+      const all = [{ degree: n.degree, acc: n.acc, oct: n.oct }].concat(n.stacked)
+        .map(p => ({ p, midi: T.degreeToPitch(dc.soundKey, p.degree, p.acc, p.oct).midi })).sort((a, b) => a.midi - b.midi);
+      all.forEach((it, i) => {
+        const pd = dc.jpNote(Object.assign({ kind: 'note' }, it.p));
+        const y = base - i * 13;
+        S.text(g, cx, y, String(pd.degree), { size: i ? size - 5 : size, anchor: 'middle', family: DIGIT_FONT, weight: 'bold' });
+        if (pd.acc) S.text(g, cx - 7, y - 8, pd.acc === '#' ? '♯' : '♭', { size: 9, anchor: 'middle' });
+        if (pd.oct > 0) for (let k = 0; k < pd.oct; k++) S.circle(g, cx + 6.5, y - 12 - k * 3.6, 1.3);
+        if (pd.oct < 0 && i > 0) for (let k = 0; k < -pd.oct; k++) S.circle(g, cx + 6.5, y + 1 + k * 3.6, 1.3);
+        if (pd.oct < 0 && i === 0) { const lines = n.underscores || 0; for (let k = 0; k < -pd.oct; k++) S.circle(g, cx, base + 6 + lines * 3.4 + k * 4.5, 1.7); }
+      });
+      if (n.dots) S.circle(g, cx + 8.5, base - 4, 1.5);
+      topY = base - (all.length - 1) * 13 - 17;
+    }
+    else {
+      const d = dc.jpNote(n);
+      const digit = n.kind === 'rest' ? '0' : String(d.degree);
+      S.text(g, cx, base, digit, { size, anchor: 'middle', family: DIGIT_FONT, weight: 'bold' });
+      if (d.acc) S.text(g, cx - 7, base - 9, d.acc === '#' ? '♯' : '♭', { size: 10, anchor: 'middle' });
+      // octave dots
+      const lines = n.underscores || 0;
+      if (n.kind === 'note' && d.oct > 0) for (let i = 0; i < d.oct; i++) S.circle(g, cx, base - 17 - i * 4.5, 1.7);
+      if (n.kind === 'note' && d.oct < 0) for (let i = 0; i < -d.oct; i++) S.circle(g, cx, base + 6 + lines * 3.4 + i * 4.5, 1.7);
+      if (n.dots) S.circle(g, cx + 8.5, base - 4, 1.5);
+      if (n.kind === 'note' && d.oct > 0) topY -= d.oct * 4.5;
+    }
+    // grace notes: small digits up-left of the note, underlined (they take no time)
+    if (n.grace && n.grace.length) {
+      const gw = 7;
+      n.grace.forEach((gr, i) => {
+        const gd = dc.jpNote(Object.assign({ kind: 'note' }, gr));
+        const gx = cx - 10 - (n.grace.length - 1 - i) * gw;
+        S.text(g, gx, base - 10, String(gd.degree), { size: 10, anchor: 'middle', family: DIGIT_FONT, weight: 'bold' });
+        if (gd.oct > 0) S.circle(g, gx, base - 19, 1);
+        if (gd.oct < 0) S.circle(g, gx, base - 6, 1);
+        for (let u = 0; u < Math.max(1, gr.underscores || 1); u++) S.line(g, gx - 3, base - 7.5 + u * 2.2, gx + 3, base - 7.5 + u * 2.2, { width: 0.8 });
+      });
+    }
+    // articulations above the digit: ▾ staccato, > accent, 𝄐 fermata
+    (n.artic || []).forEach((a, i) => {
+      const y = topY - 2 - i * 9;
+      if (a === 'staccato') S.path(g, `M${cx - 2.2},${y - 5} L${cx + 2.2},${y - 5} L${cx},${y} Z`, { fill: '#111', width: 0.5 });
+      else if (a === 'accent') S.text(g, cx, y, '>', { size: 11, anchor: 'middle', weight: 'bold' });
+      else if (a === 'fermata') S.text(g, cx, y + 1, '𝄐', { size: 15, anchor: 'middle' });
+    });
+    // extension dashes
+    (n._jExt || []).forEach(ex => S.line(g, ex - 5.5, base - 5.5, ex + 5.5, base - 5.5, { width: 1.6 }));
+  }
+
+  function drawUnderlines(g, m, base) {
+    // group consecutive underlined notes within the same beat
+    const notes = m.notes;
+    let i = 0;
+    while (i < notes.length) {
+      const n = notes[i];
+      if (!(n.underscores >= 1)) { i++; continue; }
+      const beat = Math.floor(n.tick / Q);
+      let j = i;
+      while (j + 1 < notes.length && notes[j + 1].underscores >= 1 && Math.floor(notes[j + 1].tick / Q) === beat && !(notes[j].ext)) j++;
+      const grp = notes.slice(i, j + 1);
+      const xa = grp[0]._jx - 6, xb = grp[grp.length - 1]._jx + 6;
+      S.line(g, xa, base + 3.2, xb, base + 3.2, { width: 1.2 });
+      // second & third lines for sub-groups
+      for (let lvl = 2; lvl <= 3; lvl++) {
+        let k = 0;
+        while (k < grp.length) {
+          if (grp[k].underscores >= lvl) {
+            let l = k;
+            while (l + 1 < grp.length && grp[l + 1].underscores >= lvl) l++;
+            S.line(g, grp[k]._jx - 6, base + 3.2 + (lvl - 1) * 3.4, grp[l]._jx + 6, base + 3.2 + (lvl - 1) * 3.4, { width: 1.2 });
+            k = l + 1;
+          } else k++;
+        }
+      }
+      i = j + 1;
+    }
+  }
+
+  /** voices with measures (v2…v9), in order */
+  function voiceList(line) {
+    const vs = line.voices ? Object.keys(line.voices).sort() : (line.v2 ? ['v2'] : []);
+    return vs.filter(k => { const v = line.voices ? line.voices[k] : line.v2; return v && v.measures && v.measures.length; });
+  }
+  function drawV2(g, line, measures, base, dc, mw, extras, lyricY, voice, vIdx) {
+    // second (third…) voice: small digits under the main row, aligned by tick; v2 lyrics go on the lyric row
+    const v2 = voice || line.v2;
+    vIdx = vIdx || 0;
+    const y = base + 17 + vIdx * 13;
+    measures.forEach(m => {
+      const k = line.measures.indexOf(m);
+      const vm = v2.measures[k];
+      if (!vm) return;
+      vm.notes.forEach(n => {
+        const x = jxOfTick(m, n.tick);
+        n._jx = x; n._jExt = [];
+        if (n.kind === 'rest') return; // v2 rests are silent placeholders
+        const d = dc.jpNote(n);
+        const digit = String(d.degree);
+        S.text(g, x, y, digit, { size: 12, anchor: 'middle', family: DIGIT_FONT, weight: 'bold', fill: '#555' });
+        if (d.acc) S.text(g, x - 6, y - 7, d.acc === '#' ? '♯' : '♭', { size: 8, anchor: 'middle', fill: '#555' });
+        if (d.oct > 0) for (let i = 0; i < d.oct; i++) S.circle(g, x, y - 11 - i * 3.5, 1.3, { fill: '#555' });
+        if (d.oct < 0) for (let i = 0; i < -d.oct; i++) S.circle(g, x, y + 4 + (n.underscores || 0) * 2.6 + i * 3.5, 1.3, { fill: '#555' });
+        for (let u = 1; u <= (n.underscores || 0); u++) S.line(g, x - 4, y + 2 + (u - 1) * 2.6, x + 4, y + 2 + (u - 1) * 2.6, { width: 1, stroke: '#555' });
+        for (let e = 0; e < (n.ext || 0); e++) { const ex = jxOfTick(m, n.tick + n.head + e * Q); n._jExt.push(ex); S.line(g, ex - 4, y - 4, ex + 4, y - 4, { width: 1.2, stroke: '#555' }); }
+        if (!vIdx && n.lyric && n.lyric[0] && n.lyric[0].text) S.text(g, x, lyricY || JP.lyricY, n.lyric[0].text, { size: 13, anchor: 'middle', fill: '#555' });
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* CHORD CHART (chords over lyrics)                                     */
+  const CH = { lyricSize: 15, chordSize: 13, diagramW: 40 };
+
+  /** Build chord/lyric segments from a melody line */
+  function melodyToSegments(line, dc) {
+    const NB = ' ';
+    const segs = [];
+    let cur = { chord: null, text: '' };
+    const flush = () => { if (cur.chord !== null || cur.text) segs.push(cur); };
+    const lineHasLyric = line.measures.some(m => m.notes.some(n => n.lyric && n.lyric[0] && n.lyric[0].text));
+    if (!lineHasLyric) {
+      // instrumental line: | Bm7 | G | D | A |
+      line.measures.forEach((m, mi) => {
+        segs.push({ chord: null, text: (m.barStart === '|:' ? '|:' : '|') + NB });
+        m.chords.forEach((c, ci) => { segs.push({ chord: null, inline: dc.label(c.parsed), raw: dc.labelRaw(c.parsed), text: '', ch: c }); segs.push({ chord: null, text: NB + (ci < m.chords.length - 1 ? NB : '') }); });
+        if (!m.chords.length) segs.push({ chord: null, text: NB + NB + NB + NB });
+        if (mi === line.measures.length - 1) segs.push({ chord: null, text: m.barEnd === ':|' ? ':|' : (m.barEnd === '||' ? '||' : '|') });
+      });
+      return segs;
+    }
+    line.measures.forEach((m, mi) => {
+      const chords = m.chords.slice().sort((a, b) => a.tick - b.tick);
+      let ci = 0;
+      m.notes.forEach(n => {
+        while (ci < chords.length && chords[ci].tick <= n.tick) {
+          flush(); cur = { chord: dc.label(chords[ci].parsed), raw: dc.labelRaw(chords[ci].parsed), text: '', ch: chords[ci] }; ci++;
+        }
+        const l = n.lyric && n.lyric[0];
+        if (l && l.text) {
+          const latin = /^[A-Za-z0-9'’,.!?\-_]+$/.test(l.text);
+          if (latin && cur.text && !/\s$/.test(cur.text) && !/-$/.test(cur.text)) cur.text += ' ';
+          cur.text += l.text;
+          if (latin && !/-$/.test(l.text)) cur.text += ' ';
+        }
+      });
+      while (ci < chords.length) { flush(); cur = { chord: dc.label(chords[ci].parsed), raw: dc.labelRaw(chords[ci].parsed), text: NB, ch: chords[ci] }; ci++; }
+      if (mi < line.measures.length - 1 && cur.text && !/\s$/.test(cur.text)) cur.text += ' ';
+    });
+    flush();
+    return segs.map(s => ({ chord: s.chord, raw: s.raw, inline: s.inline, ch: s.ch, text: s.text.replace(/ +$/, (m) => m.length > 1 ? ' ' : m) }));
+  }
+
+  function chordLineBlock(segs, dc, opts, song, isFirstInSection, sectionName) {
+    const diagrams = !!opts.diagrams;
+    const digits = !diagrams && !!opts.digits;
+    const hasAbove = segs.some(sg => sg.chord !== null && sg.chord !== undefined);
+    const inlineOnly = !hasAbove && segs.some(sg => sg.inline);
+    const chordRowH = diagrams ? ((hasAbove || inlineOnly) ? 74 : 0) : (hasAbove ? (digits ? 30 : 18) : 0);
+    const h = (sectionName ? 24 : 0) + chordRowH + 24;
+    return {
+      h,
+      draw(g, pageIdx, pageY) {
+        let y = 0;
+        if (sectionName) { S.text(g, 0, 15, sectionName, { size: 13, weight: 'bold', family: S.FONT_SERIF, fill: '#111' }); y = 24; }
+        const lyricY = y + chordRowH + 16;
+        let x = 0;
+        let lastChordRight = -100;
+        const mark = (seg, px) => { const pos = { page: pageIdx, x: px + PAGE.mx, y: pageY + PAGE.mt + y, sysTop: pageY + PAGE.mt, sysH: h }; if (seg.ch) seg.ch._pos = pos; if (seg.src) seg.src._pos = pos; };
+        segs.forEach(seg => {
+          if (seg.inline) {
+            mark(seg, x);
+            let adv = chordText(g, x, lyricY, seg.inline, { size: CH.chordSize + 1, fill: '#8a2a1a' });
+            if (diagrams) {
+              const v = C.voicing(seg.raw || rawFromLabel(seg.inline), song.meta.chords);
+              const dx = Math.max(x - 10, lastChordRight + 2);
+              const dims = C.drawDiagram(g, dx, y, seg.inline, v, CH.diagramW, { fingers: !!opts.fingers, nameColor: '#8a2a1a' });
+              lastChordRight = dx + dims.width;
+              adv = Math.max(adv, lastChordRight - x - 6);
+            }
+            x += adv; return;
+          }
+          const text = seg.text || '';
+          const w = S.measure(text, CH.lyricSize, S.FONT_SANS);
+          if (seg.chord !== null && seg.chord !== undefined) {
+            const label = seg.chord;
+            const anchorX = x; // chord starts at the first character of its text
+            const isPlaceholder = !text.trim();
+            mark(seg, anchorX);
+            if (diagrams) {
+              const v = C.voicing(seg.raw || rawFromLabel(label), song.meta.chords);
+              let dx = Math.max(anchorX - 4, lastChordRight + 2);
+              const dims = C.drawDiagram(g, dx, y, label, v, CH.diagramW, { fingers: !!opts.fingers, nameColor: '#8a2a1a' });
+              lastChordRight = dx + dims.width;
+            } else {
+              let cx = Math.max(anchorX, lastChordRight + 6);
+              let cw = chordText(g, cx, y + 13, label, { size: CH.chordSize, fill: '#8a2a1a' });
+              if (digits) { const fs = fretsString(C.voicing(seg.raw || rawFromLabel(label), song.meta.chords)); if (fs) { S.text(g, cx, y + 26, fs, { size: 10.5, fill: '#555', family: S.FONT_MONO || 'monospace' }); cw = Math.max(cw, S.measure(fs, 10.5, S.FONT_MONO || 'monospace')); } }
+              lastChordRight = cx + cw;
+            }
+            if (isPlaceholder) { S.line(g, x + 2, lyricY + 2, x + 16, lyricY + 2, { width: 1 }); x += 20; return; }
+            if (diagrams && text) { const cw1 = S.measure(Array.from(text)[0], CH.lyricSize, S.FONT_SANS); S.line(g, x, lyricY + 3, x + cw1, lyricY + 3, { width: 1 }); }
+          }
+          if (text) S.text(g, x, lyricY, text, { size: CH.lyricSize });
+          x += w;
+        });
+      },
+    };
+  }
+  function rawFromLabel(label, dc) { return label.replace(/♯/g, '#').replace(/♭/g, 'b'); }
+
+  function chordSummaryBlock(song, dc, opts) {
+    // unique chords in order of appearance
+    const names = [];
+    const seen = new Set();
+    const add = (p) => { const raw = dc.labelRaw(p); const lab = dc.label(p); if (!seen.has(raw)) { seen.add(raw); names.push({ raw, lab }); } };
+    for (const sec of song.sections) for (const line of sec.lines) {
+      if (line.type === 'melody') line.measures.forEach(m => m.chords.forEach(c => add(c.parsed)));
+      else if (line.type === 'chordlyric') line.segments.forEach(s => { if (s.chord) add(T.parseChord(s.chord)); });
+    }
+    if (!names.length) return null;
+    const perRow = Math.floor(CONTENT_W / 56);
+    const rows = Math.ceil(names.length / perRow);
+    const diag = opts.diagrams !== false;
+    const h = 22 + (diag ? rows * 74 : (opts.digits ? 36 : 22)) + 10;
+    return {
+      h,
+      draw(g) {
+        S.text(g, 0, 14, '本曲和弦', { size: 13, weight: 'bold' });
+        if (diag) {
+          names.forEach((n, i) => {
+            const v = C.voicing(n.raw, song.meta.chords);
+            C.drawDiagram(g, (i % perRow) * 56, 22 + Math.floor(i / perRow) * 74, n.lab, v, CH.diagramW, { fingers: !!opts.fingers, nameColor: '#8a2a1a' });
+          });
+        } else {
+          let x = 0;
+          names.forEach(n => {
+            let w = chordText(g, x, 36, n.lab, { size: 13, fill: '#8a2a1a' });
+            if (opts.digits) { const fs = fretsString(C.voicing(n.raw, song.meta.chords)); if (fs) { S.text(g, x, 50, fs, { size: 10.5, fill: '#555', family: S.FONT_MONO || 'monospace' }); w = Math.max(w, S.measure(fs, 10.5, S.FONT_MONO || 'monospace')); } }
+            x += w + 16;
+          });
+        }
+      },
+    };
+  }
+
+  /* chord chart: the song's strum / arpeggio pattern, with a TAB per chord for arpeggios */
+  function fretsString(v) { return v && v.frets ? v.frets.map(f => (f < 0 ? 'x' : String(f))).join('') : ''; }
+  function pluckMap(frets) {
+    const Ti = frets.findIndex(f => f >= 0);
+    let t = -1; for (let i = Ti + 1; i < 6; i++) if (frets[i] >= 0) { t = i; break; }
+    if (Ti === 0 && frets[2] >= 0) t = 2;
+    return { T: Ti, t, '1': 3, '2': 4, '3': 5 };
+  }
+  function patternBlock(song, dc, opts) {
+    const pat = opts.pattern; if (!pat) return null;
+    const isArp = pat.kind === 'arp';
+    const tsig = song.time;
+    const beats = tsig.num, spb = pat.spb || 2;
+    const slotW = 20, rowH = 44;
+    const names = [];
+    const seen = new Set();
+    const add = (p) => { const raw = dc.labelRaw(p); const lab = dc.label(p); if (!seen.has(raw)) { seen.add(raw); names.push({ raw, lab }); } };
+    if (isArp) for (const sec of song.sections) for (const line of sec.lines) {
+      if (line.type === 'melody') line.measures.forEach(m => m.chords.forEach(c => add(c.parsed)));
+      else if (line.type === 'chordlyric') line.segments.forEach(sg => { if (sg.chord) add(T.parseChord(sg.chord)); });
+    }
+    const nSlots = pat.tokens.length;
+    const tabW = 34 + nSlots * 13 + 10;
+    const perRow = Math.max(1, Math.floor((CONTENT_W + 8) / tabW));
+    const tabRows = isArp ? Math.ceil(names.length / perRow) : 0;
+    const tabRowH = 66;
+    const h = rowH + tabRows * tabRowH + (isArp && names.length ? 10 : 0);
+    return {
+      h,
+      draw(g) {
+        const title = (isArp ? '分散指法：' : '刷法：') + (pat.name || pat.tokens.join(''));
+        S.text(g, 0, 14, title, { size: 13, weight: 'bold' });
+        const x0 = Math.max(110, S.measure(title, 13, S.FONT_SANS, 'bold') + 18);
+        // beat counts
+        for (let i = 0; i < nSlots; i++) {
+          const beat = Math.floor(i / spb) + 1, sub = i % spb;
+          const lab = sub === 0 ? String(beat) : (spb === 2 ? '&' : spb === 4 ? ['', 'e', '&', 'a'][sub] : spb === 3 ? ['', '&', 'a'][sub] : '·');
+          S.text(g, x0 + i * slotW + slotW / 2, 10, lab, { size: 9.5, anchor: 'middle', fill: '#777' });
+          const tok = pat.tokens[i];
+          const accent = pat.acc && pat.acc.includes(i);
+          S.text(g, x0 + i * slotW + slotW / 2, 30, isArp ? tok : (STRUM_SYM[tok] || tok), { size: isArp ? 13 : 15, anchor: 'middle', weight: accent ? 'bold' : 'normal', fill: tok === '-' ? '#999' : (isArp ? '#1a4f8a' : '#8a2a1a'), family: isArp ? S.FONT_CHORD : S.FONT_SANS });
+        }
+        if (!isArp) S.text(g, x0 + nSlots * slotW + 12, 30, 'D=下刷 U=上刷 B=根音 b=第二低音 ×=切音', { size: 10, fill: '#777' });
+        else S.text(g, x0 + nSlots * slotW + 12, 30, 'T=拇指彈根音 t=第二低音 1 2 3=食中無名指撥第 3 2 1 弦', { size: 10, fill: '#777' });
+        if (!isArp) return;
+        // per-chord TAB
+        names.forEach((n, i) => {
+          const v = C.voicing(n.raw, song.meta.chords);
+          const bx = (i % perRow) * tabW, by = rowH + Math.floor(i / perRow) * tabRowH;
+          chordText(g, bx, by + 12, n.lab, { size: 12, fill: '#8a2a1a' });
+          const lx = bx + 30, ly = by + 16, lineGap = 7;
+          for (let r = 0; r < 6; r++) S.line(g, lx, ly + r * lineGap, lx + nSlots * 13 + 4, ly + r * lineGap, { width: 0.6, stroke: '#888' });
+          S.text(g, lx - 4, ly + 2 * lineGap + 4, 'T', { size: 7.5, anchor: 'end', fill: '#999' }); S.text(g, lx - 4, ly + 3 * lineGap + 4, 'A', { size: 7.5, anchor: 'end', fill: '#999' }); S.text(g, lx - 4, ly + 4 * lineGap + 4, 'B', { size: 7.5, anchor: 'end', fill: '#999' });
+          if (!v) return;
+          const map = pluckMap(v.frets);
+          pat.tokens.forEach((tok, si) => {
+            const strings = tok === 'P' ? [map.T, map['3']] : (map[tok] !== undefined ? [map[tok]] : []);
+            strings.forEach(sIdx => {
+              if (sIdx === undefined || sIdx < 0 || v.frets[sIdx] < 0) return;
+              const row = 5 - sIdx; // top line = 1st string
+              const cx = lx + 8 + si * 13, cy = ly + row * lineGap;
+              S.rect(g, cx - 4.5, cy - 4, 9, 8, { fill: '#fff' });
+              S.text(g, cx, cy + 3, String(v.frets[sIdx]), { size: 8.5, anchor: 'middle', weight: (tok === 'T' || tok === 't') ? 'bold' : 'normal', family: S.FONT_CHORD });
+            });
+          });
+        });
+      },
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* main                                                                 */
+  const SCALES = [0.85, 0.78, 0.72, 0.65];
+  /** auto density: the largest engraving scale at which at most a quarter of the file's lines had to be split */
+  function render(song, opts) {
+    opts = opts || {};
+    const view = opts.view || 'staff';
+    const vexView = view === 'staff' || view === 'piano' || view === 'pianofull' || (view === 'bass' && song.instrument !== 'bass');
+    if (!vexView) { curStaffK = 0.85; return renderOnce(song, opts).pages; }
+    if (!(global.Vex && global.Vex.Flow)) throw new Error('VexFlow 未載入（五線譜類視圖無法顯示；請檢查網路或執行 scripts/fetch_vendor.py）');
+    if (opts.staffScale && opts.staffScale !== 'auto') { curStaffK = +opts.staffScale; return renderOnce(song, Object.assign({}, opts, { staffScale: curStaffK })).pages; }
+    let best = null;
+    for (const k of SCALES) {
+      curStaffK = k;
+      const r = renderOnce(song, Object.assign({}, opts, { staffScale: k }));
+      best = r;
+      if (!r.stats.lines || r.stats.splits / r.stats.lines <= 0.25) break;
+    }
+    return best.pages;
+  }
+  function renderOnce(song, opts) {
+    const view = opts.view || 'staff';
+    const stats = { lines: 0, splits: 0 };
+    const dc = displayCtx(song, opts);
+    prepass(song);
+    // precompute chord labels for width estimation
+    for (const sec of song.sections) for (const line of sec.lines) if (line.type === 'melody') line.measures.forEach(m => m.chords.forEach(c => { c._label = dc.label(c.parsed); }));
+    const blocks = [headerBlock(song, dc, view)];
+    if (view === 'chords' || view === 'arp' || view === 'tab') {
+      const cs = chordSummaryBlock(song, dc, opts);
+      if (cs) blocks.push(cs);
+      const pb = patternBlock(song, dc, opts);
+      if (pb) blocks.push(pb);
+      blocks.push({ h: 6, draw() {} });
+    }
+    const state = { pendingTie: false, pendingSlur: null, carry: null, prevTop: null };
+    let isSongStart = true;
+    const STAFF_VIEWS = { staff: 1, piano: 1, pianofull: 1, bass: 1 };
+    song.sections.forEach(sec => {
+      let first = true;
+      const dcGlobal = dc;
+      const sdc = sec.key ? displayCtx(song, opts, sec) : dcGlobal; // @key section
+      const secName = sectionTitle(sec, sdc);
+      sec.lines.forEach(line => {
+        const dc = sdc;
+        if (line.type === 'text') { blocks.push(textBlock(line)); return; }
+        if (line.type === 'raw') return; // drum: / uke: are kept in the file but not drawn
+        if (line.type === 'ref') {
+          if (first && secName) blocks.push({ h: 22, draw(g) { sectionLabelBox(g, 0, 16, secName); } });
+          blocks.push(refBlock(line)); first = false; return;
+        }
+        if (line.type === 'chordlyric') {
+          const segs = line.segments.map(s => { const pc = s.chord ? Object.assign(T.parseChord(s.chord), s.optional ? { optional: true } : {}) : null; return { chord: pc ? dc.label(pc) : null, raw: pc ? dc.labelRaw(pc) : null, text: s.text, src: s }; });
+          if (VIEWS[view] && VIEWS[view].chordLine) { const ctx = { dc, opts, isSongStart, sectionName: first ? secName : '', state }; const blk = VIEWS[view].chordLine(song, segs, ctx); blocks.push(blk); isSongStart = false; }
+          else blocks.push(chordLineBlock(segs, dc, opts, song, first, first ? secName : ''));
+          const tb = translationBlock(line); if (tb) blocks.push(tb);
+          first = false; return;
+        }
+        // melody-less holder (tab:/rh:/lh:/bass: in a section without melody)
+        if (line.standalone || !line.measures.length) {
+          const impl = VIEWS[view === 'arp' ? 'tab' : view];
+          if (impl && impl.standalone) { const blk = impl.standalone(song, line, { dc, opts, isSongStart, sectionName: first ? secName : '', state }); if (blk) { blocks.push(blk); first = false; isSongStart = false; } }
+          return;
+        }
+        // melody
+        if ((view === 'chords' && (opts.chartStyle === 'flow' || !VIEWS.chart)) || (view === 'arp' && !VIEWS.arp)) {
+          blocks.push(chordLineBlock(melodyToSegments(line, dc), dc, opts, song, first, first ? secName : ''));
+          const tb = translationBlock(line); if (tb) blocks.push(tb);
+          first = false; return;
+        }
+        let sysView = view === 'chords' ? 'chart' : view;
+        if (view === 'arp' && line.tab && VIEWS.tab) sysView = 'tab';          // explicit TAB wins over the auto pattern
+        else if (view === 'tab' && !line.tab && VIEWS.arp) sysView = 'arp';    // lines without tab: fall back to auto arpeggio
+        const firstExtra = STAFF_VIEWS[view] ? Math.round((62 + (isSongStart ? 24 : 0) + Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0) * 9) * (opts.staffScale || 0.85)) : 0;
+        const groups = splitLine(line, CONTENT_W, STAFF_VIEWS[view] ? 'staff' : (view === 'jianpu' ? 'jianpu' : 'jianpu'), firstExtra);
+        if (line.measures.length > 1) { stats.lines++; if (groups.length > 1) stats.splits++; }
+        let gi = 0;
+        const emit = (measures, depth) => {
+          const ctx = { dc, opts, isSongStart, sectionName: first && gi === 0 ? secName : '', state };
+          const blk = VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx));
+          if (blk.needsSplit && measures.length > 1 && depth < 3) {
+            if (depth === 0 && groups.length === 1) stats.splits++;
+            const half = Math.ceil(measures.length / 2);
+            emit(measures.slice(0, half), depth + 1); emit(measures.slice(half), depth + 1);
+            return;
+          }
+          blocks.push(blk);
+          isSongStart = false;
+          gi++;
+        };
+        groups.forEach(ms => emit(ms, 0));
+        const tb = translationBlock(line); if (tb) blocks.push(tb);
+        first = false;
+      });
+      blocks.push({ h: 8, draw() {} });
+    });
+    const f = footerBlock(song);
+    if (f) blocks.push(f);
+    const pages = placeBlocks(blocks);
+    pages.k = opts.staffScale;
+    return { pages, stats };
+  }
+
+  const VIEWS = {};
+  function registerView(name, impl) { VIEWS[name] = impl; }
+  const measureTicks = (t) => t.num * (Q * 4 / t.den);
+  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
+})(typeof window !== 'undefined' ? window : globalThis);

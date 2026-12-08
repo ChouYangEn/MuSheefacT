@@ -1,0 +1,258 @@
+/* MuSheefect — backend access + boot (config, data tables, VexFlow).
+   Every request has a static fallback so the app also runs under `python -m http.server` from the repo root
+   (index at /static/index.html) and as a standalone exported HTML file (data embedded as
+   <script type="application/json" id="mst-data-NAME">). */
+(function (global) {
+  'use strict';
+  const DATA_NAMES = ['theory', 'chords', 'patterns', 'subst_rules', 'progressions'];
+  // Used only when neither /api/config nor config.default.json can be read (e.g. a bare file:// page).
+  // No URLs here on purpose: CDN locations live in config.default.json.
+  const FALLBACK_CONFIG = {
+    server: { host: '127.0.0.1', port: null },
+    render: { page: 'A4', default_view: 'staff', fonts: { sans: 'Noto Sans TC', serif: 'Noto Serif TC' }, signature: 'MuSheefect ‧ 僅供個人學習使用' },
+    vendor: { vexflow: { mode: 'local', local: 'static/vendor/vexflow.js' } },
+    practice: { default_bpm: 80, count_in: true },
+    ai: { provider: null },
+  };
+  const state = { config: null, configSource: null, data: {}, dataSource: {}, backend: null, vexflow: null };
+
+  /* ---------------- helpers ---------------- */
+  function embedded(id) {
+    if (typeof document === 'undefined') return null;
+    const el = document.getElementById(id);
+    if (!el) return null;
+    try { return JSON.parse(el.textContent); } catch (e) { return null; }
+  }
+  async function fetchFirst(urls, as) {
+    let lastErr = null;
+    for (const u of urls) {
+      try {
+        const r = await fetch(u, { cache: 'no-cache' });
+        if (!r.ok) { lastErr = new Error(u + ' → HTTP ' + r.status); continue; }
+        const ct = r.headers.get('content-type') || '';
+        if (as === 'json') {
+          if (/html/i.test(ct)) { lastErr = new Error(u + ' → HTML'); continue; } // SPA fallbacks
+          return { url: u, body: await r.json() };
+        }
+        if (as === 'auto') return { url: u, body: /json/i.test(ct) ? await r.json() : await r.text(), json: /json/i.test(ct) };
+        return { url: u, body: await r.text() };
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('no url');
+  }
+  function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
+  function deepMerge(a, b) {
+    const out = Object.assign({}, a);
+    Object.keys(b || {}).forEach(k => { out[k] = isObj(a && a[k]) && isObj(b[k]) ? deepMerge(a[k], b[k]) : b[k]; });
+    return out;
+  }
+  async function apiJson(method, url, body) {
+    const opt = { method, headers: {} };
+    if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    const r = await fetch(url, opt);
+    let data = null;
+    try { data = await r.json(); } catch (e) { data = null; }
+    if (!r.ok) { const err = new Error((data && (data.detail || data.error)) || ('HTTP ' + r.status)); err.status = r.status; err.data = data; throw err; }
+    return data;
+  }
+  /** true when the Flask API answers (cached) */
+  async function hasBackend() {
+    if (state.backend != null) return state.backend;
+    if (typeof location !== 'undefined' && location.protocol === 'file:') return (state.backend = false);
+    try { const r = await fetch('/api/config', { cache: 'no-cache' }); state.backend = r.ok && /json/i.test(r.headers.get('content-type') || ''); }
+    catch (e) { state.backend = false; }
+    return state.backend;
+  }
+
+  /* ---------------- config / data ---------------- */
+  async function config() {
+    if (state.config) return state.config;
+    let cfg = embedded('mst-data-config'), src = cfg ? 'embedded' : null;
+    if (!cfg && !(typeof location !== 'undefined' && location.protocol === 'file:')) {
+      try { const r = await fetchFirst(['/api/config'], 'json'); cfg = r.body; src = 'api'; state.backend = true; }
+      catch (e) {
+        state.backend = false;
+        try { const r = await fetchFirst(['/config.default.json', '../config.default.json'], 'json'); cfg = r.body; src = r.url; } catch (e2) { cfg = null; }
+      }
+    }
+    state.config = deepMerge(FALLBACK_CONFIG, cfg || {});
+    state.configSource = src || 'fallback';
+    return state.config;
+  }
+  async function data(name) {
+    if (state.data[name]) return state.data[name];
+    let d = embedded('mst-data-' + name);
+    if (d) { state.dataSource[name] = 'embedded'; return (state.data[name] = d); }
+    const urls = (state.backend === false ? [] : ['/api/data/' + name]).concat(['/data/' + name + '.json', '../data/' + name + '.json']);
+    const r = await fetchFirst(urls, 'json');
+    state.dataSource[name] = r.url;
+    return (state.data[name] = r.body);
+  }
+  async function loadAllData() {
+    const out = {};
+    await Promise.all(DATA_NAMES.map(async n => { out[n] = await data(n); }));
+    return out;
+  }
+
+  /* ---------------- VexFlow (from config.vendor.vexflow) ---------------- */
+  function staticRelative(p) {
+    // config paths are relative to the repo root ("static/vendor/vexflow.js"); the page lives in static/
+    return String(p || '').replace(/^\.?\/?static\//, '');
+  }
+  function injectScript(src) {
+    return new Promise((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = src; sc.async = false; sc.dataset.mstVendor = 'vexflow';
+      sc.onload = () => res(src);
+      sc.onerror = () => { sc.remove(); rej(new Error('無法載入 ' + src)); };
+      document.head.appendChild(sc);
+    });
+  }
+  async function loadVexflow(cfg) {
+    if (global.Vex && global.Vex.Flow) { state.vexflow = { src: 'preloaded', ok: true }; return true; }
+    const v = (cfg.vendor && cfg.vendor.vexflow) || {};
+    const local = v.local ? staticRelative(v.local) : null;
+    const order = v.mode === 'local' ? [local, v.cdn] : [v.cdn, local];
+    for (const src of order.filter(Boolean)) {
+      try { await injectScript(src); if (global.Vex && global.Vex.Flow) { state.vexflow = { src, ok: true }; return true; } }
+      catch (e) { /* try the next source */ }
+    }
+    state.vexflow = { src: null, ok: false };
+    return false;
+  }
+
+  /**
+   * Boot: config → VexFlow → data tables → module load(). Resolves {config, data, vexflow}.
+   */
+  async function boot() {
+    const cfg = await config();
+    const [vf, d] = await Promise.all([loadVexflow(cfg), loadAllData()]);
+    global.MstTheory.load(d.theory);
+    global.MstChords.load(d.chords);
+    global.MstPatterns.load(d.patterns);
+    global.MstSubst.load(d.subst_rules, d.progressions);
+    if (global.MstSvg && global.MstSvg.setFonts) global.MstSvg.setFonts(cfg.render && cfg.render.fonts);
+    if (global.MstRender && cfg.render && cfg.render.signature != null) global.MstRender.SIGNATURE.text = cfg.render.signature;
+    return { config: cfg, data: d, vexflow: vf };
+  }
+
+  /* ---------------- parse (server-side, optional) ---------------- */
+  async function parse(text) { return apiJson('POST', '/api/parse', { text }); }
+
+  /* ---------------- OCR ---------------- */
+  /** POST /api/ocr (multipart images[], mode, hint, model); polls /api/jobs/<id> when the answer is {job_id}.
+   *  onProgress(message, fraction). Resolves {text, model, per_image}. opts.signal aborts polling. */
+  async function ocr(files, opts, onProgress) {
+    opts = opts || {};
+    const prog = onProgress || (() => {});
+    const fd = new FormData();
+    files.forEach((f, i) => fd.append('images[]', f, f.name || ('image' + (i + 1) + '.png')));
+    if (opts.mode) fd.append('mode', opts.mode);
+    if (opts.hint) fd.append('hint', opts.hint);
+    if (opts.model) fd.append('model', opts.model);
+    if (opts.provider) fd.append('provider', opts.provider);
+    prog('上傳圖片…', 0.05);
+    const r = await fetch('/api/ocr', { method: 'POST', body: fd, signal: opts.signal });
+    let body = null; try { body = await r.json(); } catch (e) { body = null; }
+    if (!r.ok) throw new Error((body && (body.detail || body.error)) || ('讀圖失敗（HTTP ' + r.status + '）'));
+    if (body && body.text != null && !body.job_id) { prog('完成', 1); return body; }
+    const id = body && (body.job_id || body.id);
+    if (!id) throw new Error('伺服器沒有回傳結果');
+    const t0 = Date.now();
+    for (;;) {
+      if (opts.signal && opts.signal.aborted) throw new Error('已取消');
+      await new Promise(res => setTimeout(res, 1200));
+      const j = await apiJson('GET', '/api/jobs/' + encodeURIComponent(id));
+      const st = (j && (j.status || j.state)) || '';
+      const frac = typeof j.progress === 'number' ? (j.progress > 1 ? j.progress / 100 : j.progress) : Math.min(0.9, 0.1 + (Date.now() - t0) / 120000);
+      prog(j.message || j.detail || ('辨識中…（' + Math.round((Date.now() - t0) / 1000) + ' 秒）'), Math.max(0.08, frac));
+      if (/^(done|finished|success|ok|completed)$/i.test(st) || (j.text != null && !/^(running|queued|pending)$/i.test(st))) {
+        const res = j.result || j;
+        prog('完成', 1);
+        return res;
+      }
+      if (/^(error|failed|cancel)/i.test(st)) throw new Error(j.error || j.detail || j.message || '讀圖失敗');
+    }
+  }
+
+  /* ---------------- library (Flask, else localStorage) ---------------- */
+  const LS_KEY = 'mst.lib';
+  function lsList() { try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) { return []; } }
+  function lsSave(list) { try { localStorage.setItem(LS_KEY, JSON.stringify(list)); } catch (e) { } }
+  function slug(s) {
+    const t = String(s || '').trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/[^\w㐀-鿿\-]+/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    return t || ('song-' + Date.now().toString(36));
+  }
+  const library = {
+    async source() { return (await hasBackend()) ? 'api' : 'local'; },
+    /** → {source:'api'|'local', items:[{id,title,key,updatedAt,...}]} */
+    async list() {
+      if (await hasBackend()) {
+        const d = await apiJson('GET', '/api/library');
+        const items = Array.isArray(d) ? d : (d && (d.items || d.songs)) || [];
+        return { source: 'api', items };
+      }
+      return { source: 'local', items: lsList().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)) };
+    },
+    /** → {id, title, mst, images?, ...} */
+    async get(id) {
+      if (await hasBackend()) { const d = await apiJson('GET', '/api/library/' + encodeURIComponent(id)); return d && d.song ? d.song : d; }
+      return lsList().find(x => x.id === id) || null;
+    },
+    /** rec: {title, key, mst, images?}; id null → new (slug of title / meta id) */
+    async save(id, rec) {
+      const now = Date.now();
+      if (await hasBackend()) {
+        const sid = id || slug(rec.id || rec.title);
+        const d = await apiJson('PUT', '/api/library/' + encodeURIComponent(sid), Object.assign({}, rec, { updatedAt: now }));
+        return Object.assign({ id: sid, source: 'api' }, d || {});
+      }
+      const list = lsList();
+      const sid = id || ('l' + now.toString(36));
+      const row = Object.assign({ id: sid }, rec, { updatedAt: now });
+      const i = list.findIndex(x => x.id === sid);
+      if (i >= 0) list[i] = row; else list.unshift(row);
+      lsSave(list);
+      return { id: sid, source: 'local' };
+    },
+    async remove(id) {
+      if (await hasBackend()) { await apiJson('DELETE', '/api/library/' + encodeURIComponent(id)); return true; }
+      lsSave(lsList().filter(x => x.id !== id));
+      return true;
+    },
+  };
+
+  /* ---------------- spec / examples ---------------- */
+  async function spec() {
+    const emb = typeof document !== 'undefined' && document.getElementById('mst-spec');
+    if (emb) return emb.textContent;
+    const r = await fetchFirst((state.backend === false ? [] : ['/api/spec']).concat(['/docs/MST-SPEC.md', '../docs/MST-SPEC.md']), 'auto');
+    if (r.json) return r.body.text || r.body.spec || r.body.markdown || JSON.stringify(r.body, null, 2);
+    return r.body;
+  }
+  /** → [{id, title, subtitle, key, view, file?}] (missing entries filtered) */
+  async function examples() {
+    let list;
+    try { if (state.backend === false) throw new Error('static'); const r = await fetchFirst(['/api/examples'], 'json'); list = Array.isArray(r.body) ? r.body : (r.body.items || r.body.examples || []); }
+    catch (e) {
+      try { const r = await fetchFirst(['/data/examples/index.json', '../data/examples/index.json'], 'json'); list = r.body; } catch (e2) { list = []; }
+    }
+    return list.filter(it => it && !it.missing && (it.file || it.id));
+  }
+  /** text of one example */
+  async function example(item) {
+    const id = typeof item === 'string' ? item : item.id;
+    try {
+      if (state.backend === false) throw new Error('static');
+      const r = await fetchFirst(['/api/examples/' + encodeURIComponent(id)], 'auto');
+      if (r.json) { const t = r.body.text || r.body.mst || (r.body.example && r.body.example.text); if (t) return t; }
+      else if (r.body && !/<html/i.test(r.body)) return r.body;
+    } catch (e) { /* static fallback */ }
+    const file = item && item.file ? item.file : 'data/examples/' + id + '.mst';
+    const r2 = await fetchFirst(['/' + file.replace(/^\//, ''), '../' + file.replace(/^\//, '')], 'text');
+    return r2.body;
+  }
+  async function providers() { if (!(await hasBackend())) return null; try { return await apiJson('GET', '/api/ai/providers'); } catch (e) { return null; } }
+
+  global.MstApi = { boot, config, data, loadAllData, loadVexflow, parse, ocr, library, spec, examples, example, providers, hasBackend, state, DATA_NAMES, slug };
+})(typeof window !== 'undefined' ? window : globalThis);
