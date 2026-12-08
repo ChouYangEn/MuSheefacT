@@ -2,7 +2,8 @@
   "server": {
     "host": "127.0.0.1",
     "port": 5002,
-    "open_browser": true
+    "open_browser": true,
+    "max_upload_mb": 40
   },
   "paths": {
     "data": "data",

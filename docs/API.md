@@ -1,0 +1,136 @@
+# MuSheefect HTTP API
+
+> Flask 伺服器（`python app.py` 或 `mst serve`），位址與連接埠來自 `config.default.json` 的 `server`（預設 `http://127.0.0.1:5002`）。
+> 除了靜態檔、MIDI 與 HTML 匯出之外，**全部回 JSON**。錯誤一律是 `{"error": "...", "detail": "...", "hint"?: "..."}`，搭配 4xx／5xx。
+> 實作：`mst/server.py`（`app.py` 只是入口）。測試：`tests/test_api.py`（每條路徑都有）。
+
+## 錯誤碼
+
+| 狀態 | 何時 |
+|---|---|
+| 400 | 缺欄位（`detail: 缺少欄位：text`）、ops 不是陣列、沒上傳圖片 |
+| 404 | 路徑、資料表、譜例、曲庫 id、工作 id 不存在；`/data/` 下非 `.json`／`.mst` |
+| 502 | AI provider 呼叫失敗（`error: ProviderError`） |
+| 503 | AI provider 不可用（沒裝套件、沒 key、CLI 沒登入）；`hint` 會寫安裝方式 |
+| 500 | 其他例外 |
+
+## 靜態與資料
+
+| 方法 路徑 | 說明 |
+|---|---|
+| `GET /` | `static/index.html`；`static/` 其他檔案在 `/css/...`、`/js/...`、`/vendor/...` |
+| `GET /config.default.json` | 預設設定原文（前端沒有 /api 時的退路） |
+| `GET /data/<path>` | `data/` 唯讀，只限 `.json`、`.mst`。例：`/data/theory.json`、`/data/examples/abide-guitar.mst` |
+| `GET /api/config` | 公開設定子集：`server`（不含 host）、`render`、`vendor`、`practice`、`ai{provider, model, ocr.mode, supports_images, available}`、`version`、`providers[]`、`data[]` |
+| `GET /api/data/<name>` | `theory`／`chords`／`patterns`／`subst_rules`／`progressions` |
+| `GET /api/spec` | `{text, format:"markdown"}`，內容是 `docs/MST-SPEC.md` |
+| `GET /api/examples` | 內建譜例清單（`missing` 的已濾掉） |
+| `GET /api/examples/<id>` | 譜例資訊＋`text` |
+
+## 解析與文字操作
+
+所有 `text` 都是完整的 `.mst` 文字。
+
+```http
+POST /api/parse        {"text": "..."}
+→ {"song": Song, "warnings": [...], "issues": [...]}
+```
+`Song` 的形狀見 `schemas/song.schema.json`（tick：四分音符＝48；每個 token 都有 `src {ln,a,b}`）。
+
+```http
+POST /api/validate     {"text": "..."}
+→ {"issues": [{"line":15,"severity":"error","code":"beats","msg":"這行第 1 小節只有 3.5 拍（拍號 4/4）","mi":0}],
+   "counts": {"error":6,"warning":0,"info":1}, "ok": false}
+```
+`code`：`beats`、`lyrics_extra`、`bad_token`、`chord_unparsed`、`chord_quality`、`repeat_unclosed`、`volta_orphan`、`repeat_from_start`、`part_measures`、`ref_unknown`、`key_invalid`、`time_invalid`、`capo_mode`、`view_unknown`、`attr_unknown`、`no_title`、`uncertain`、`parse`。
+
+```http
+POST /api/fmt          {"text": "...", "upgrade": true}          → {"text": "mst: 2\n..."}
+POST /api/transpose    {"text": "...", "semis": 2}               → {"text", "semis", "key"}
+POST /api/transpose    {"text": "...", "key": "E", "capo": 2, "mode": "shape"}
+POST /api/timeline     {"text": "...", "key"?: "E", "repeats"?: true}
+→ {"played":[{idx, pass, si, start, ticks, time, notes:[{tick,dur,midi}], chords:[{tick,dur,name,carried}], beats, slots}], "sections", "total", "key", "semis", "tempo"}
+```
+`key` 給了就忽略 `semis`；`capo: 0` 會刪掉 `capo:` 行。
+
+## 和弦
+
+```http
+POST /api/chords/suggest   {"text": "...", "section"?: 0, "style"?: "worship", "all_chromatic"?: false}
+→ {"key":"D",
+   "chords":[{"name":"D","count":12,"alts":[{"name":"Dadd9","why":"更開闊、現代（主和弦最常用的美化）","id":"S-A2-1","kind":"beautify","legacy":true}],
+              "slash":null,"easier":[]}],
+   "passing":[{"from":"D","to":"G","insert":"D/F#","why":"I → I/3 → IV：低音 1→3→4","id":"S-P3","pairs":[[occA,occB]],"fit":3}],
+   "progressions":[...]}
+```
+- `alts[].contextual: true`＝依前後和弦才成立的建議（例 `E7 → E7b9` 接小和弦）。
+- `fit`＝有足夠時值（≥72 tick 或 ≥2 個字）可以插入的處數。
+- `style` 目前只回傳，不影響規則（規則尚未有風格欄位）。
+
+```http
+POST /api/chords/apply   {"text": "...", "ops": [
+    {"op":"replace","from":"G","to":"Gmaj7","all":true},
+    {"op":"passing","from":"D","to":"G","insert":"D/F#"},
+    {"op":"progression","section":0,"spec":"p1564"},       // 或 "spec":"1 5 6m 4" / "F C Dm Bb"
+    {"op":"remove","chord":"C#dim"}]}
+→ {"text": "...", "log": [{"op":"replace","n":4}, ...]}
+
+POST /api/chords/simplify {"text": "...", "known": ["C","G","Am","F"] | "c_6p2", "level": "triad"|"basic", "capo": true}
+→ {"text", "changes":[{"from":"Fmaj7","to":"F","why":"拿掉延伸音，回到F"}], "unresolved":[], "capo": 0}
+
+POST /api/chords/capo    {"text": "...", "prefer_open": false}
+→ {"key":"Eb","options":[{"capo":3,"shape_key":"C","total":1.0,"barres":1,"missing":0,"shapes":{"Eb":"C"},"family_shape":true}]}
+
+POST /api/chords/analyze {"text": "..."}
+→ {"key","chords":[{"name","roman","nashville","jianpu","function":"T|S|D|chromatic","function_label":"在家","label":"V/ii"}],
+   "detected_keys":[{"key":"D","score":1.23,"confidence":0.97}], "key_note": null, "clashes":[...]}
+```
+預設組 id（`known` 傳字串時）：`c_6p2`、`g_6p2`、`open8`、`g_family`、`learn_c`（`data/subst_rules.json` 的 `known_set`）。
+
+## 曲庫（檔案式：`paths.library/<id>.mst` + `index.json`）
+
+| 方法 路徑 | 說明 |
+|---|---|
+| `GET /api/library?q=` | `{items:[{id,title,subtitle,key,tags,format,file,updated,updatedAt,source_images?}]}` |
+| `GET /api/library/<id>` | 上面欄位＋`text`／`mst` |
+| `PUT /api/library/<id>` | body `{mst \| text, images?: ["data:image/png;base64,..." \| {name,data}]}` → 存檔（圖片存在 `<id>.images/`） |
+| `DELETE /api/library/<id>` | `{deleted:true,id}`；不存在 404 |
+
+id 會被正規化（小寫、非 `\w-` 換成 `-`），不會跳出曲庫資料夾。
+
+## AI
+
+```http
+GET  /api/ai/providers
+→ [{"name":"claude_login","available":false,"supports_images":true,"hint":"pip install ...","default":true}, ...]
+
+POST /api/ocr   (multipart/form-data)  images[]=<file>... mode=whole|strips hint=... model=... provider=... sync=1?
+→ 202 {"job_id":"a1b2c3","status":"running"}         （sync=1 時直接回結果）
+GET  /api/jobs/<job_id>
+→ {"id","kind":"ocr","status":"running|done|error","progress":0.4,"message":"第 1 張：讀第 2/6 行…",
+   "text"?: "...", "result"?: {text, model, provider, per_image:[{index,mode,strips?,size,chars}], issues, counts, retried, cost_usd},
+   "error"?: "...", "hint"?: "..."}
+
+POST /api/ai/compose  {"prompt": "寫一首 G 大調 4/4 敬拜短歌", "text"?: "...", "provider"?: "...", "model"?: "..."}
+→ {"text", "model", "provider", "issues", "counts", "restored_locked", "cost_usd"}
+
+GET  /api/tools-manifest?format=openai|anthropic|mcp
+```
+- `text` 有值＝修譜：`# ✓` 鎖定行被模型改掉會自動放回（`restored_locked` 計數），改過的行加 `# @ai model=...`（`config ai.compose.annotate_changes`）。
+- OCR 流程：縮圖（`ai.ocr.max_side`）→ whole 或 strips（墨水投影切行，`ai.ocr.strip_min_gap_ratio`）→ 多張圖去重 header → `sanitize` → 驗證，有 error/warning 時自動請模型修一次（`ai.ocr.retry_on_invalid`）。
+
+## 匯出
+
+| 方法 路徑 | 回傳 |
+|---|---|
+| `POST /api/export/midi` `{text, key?, bpm?, click?}` | `audio/midi` 附件（format 1：tempo、旋律、和弦、節拍器四軌；反覆已展開） |
+| `POST /api/export/html` `{text, view?, key?, capo?}` | `text/html` 附件：單檔離線頁（內嵌譜、資料表、設定、規格、CSS/JS；有 `static/vendor/vexflow.js` 時一併內嵌） |
+
+## curl 範例
+
+```bash
+curl -s localhost:5002/api/config
+curl -s -X POST localhost:5002/api/validate -H "content-type: application/json" --data-binary @<(python -c "import json;print(json.dumps({'text':open('data/examples/in-christ-jianpu.mst',encoding='utf-8').read()}))")
+curl -s -F "images[]=@page1.jpg" -F "images[]=@page2.jpg" -F mode=whole localhost:5002/api/ocr
+curl -s -X POST localhost:5002/api/export/midi -H "content-type: application/json" -d "{\"text\":\"key: C\n| [C] 1 2 3 4 |\"}" -o song.mid
+```

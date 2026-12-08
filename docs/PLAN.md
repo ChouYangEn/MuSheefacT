@@ -87,6 +87,8 @@ MuSheefect/
 }
 ```
 
+後端實作另加的鍵（完整值見 `config.default.json`，說明見 `docs/notes/backend.md`）：`paths.static/schemas/docs/fixtures`、`ai.timeout_s`、`ai.prompt_spec_sections`、`ai.compose.annotate_changes`、`ai.jobs.max_jobs`、各 provider 的 `path/system/backend/env_key/base_url/default_model/probe_timeout_s/api_version/max_tokens`、`ai.providers.echo`（測試用）、`export.midi.*`、`library.index_file`、`vendor.jspdf`、`render.playwright_timeout_ms`。
+
 前端在啟動時 `GET /api/config` 取得可公開的子集（server/render/vendor/practice 與 ai.provider 名稱、是否支援圖片），**不**自己寫死任何路徑或模型名。
 
 ## 4. HTTP API（Flask，全部回 JSON；錯誤 `{error, detail}` + 4xx/5xx）
@@ -109,7 +111,14 @@ MuSheefect/
 | `POST /api/ai/compose` `{prompt, text?}` | AI 寫譜／修譜 → `{text}` |
 | `GET /api/ai/providers` | 列 provider 與能力（vision?） |
 | `POST /api/export/midi` `{text, key?, capo?}` | → .mid 檔 |
-| `POST /api/export/html` `{text}` | 單檔離線 HTML |
+| `POST /api/export/html` `{text, view?, key?, capo?}` | 單檔離線 HTML |
+| `GET /config.default.json` | 預設設定檔原文（前端在沒有 /api 時的退路） |
+| `GET /data/<path>` | `data/` 唯讀（只限 `.json`、`.mst`），例 `/data/examples/abide-guitar.mst` |
+| `POST /api/fmt` `{text, upgrade?}` | → `{text}` 正規化／升級 v2 |
+| `POST /api/timeline` `{text, key?, repeats?}` | → 反覆展開後的播放時間軸 |
+| `POST /api/chords/capo` `{text, prefer_open?}` | → capo 建議 |
+| `POST /api/chords/analyze` `{text}` | → 級數、功能、調性偵測、旋律衝突 |
+| `GET /api/tools-manifest?format=openai\|anthropic\|mcp` | 給 AI agent 的工具描述 |
 
 ## 5. CLI（`mst`，click；每個子命令支援 `--json` 機器可讀輸出，供 AI agent 呼叫）
 
@@ -133,6 +142,8 @@ mst lib list|get|add|rm|search
 mst data show chords|patterns|subst|progressions [--grep X]  ／ mst data add-chord "Bm7 = x24232 f=x13121"
 mst serve [--port N] [--no-browser]
 mst tools-manifest [--format openai|anthropic|mcp]   輸出給 AI agent 的工具描述（design.py）
+（後端另加：全域 `mst --set KEY=VALUE`；`chords suggest --all-chromatic`；`chords simplify --level basic|triad --no-capo`、`--known` 可用預設組 id；
+ `patterns list --kind`；`export midi --key --bpm --no-click --no-repeats`；`lib add --id`；`fmt -o`；詳見 docs/CLI.md）
 ```
 
 ## 6. AI provider 抽象（mst/ai/provider.py）

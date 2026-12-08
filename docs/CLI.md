@@ -1,0 +1,102 @@
+# `mst` 命令列
+
+> 安裝：`run.bat` 會建立 `.venv` 並安裝 `requirements.txt`；要用 `mst` 指令再執行一次 `.venv\Scripts\pip install -e .`。
+> 也可以不安裝：`.venv\Scripts\python -m mst ...`。
+> 每個子命令都支援 `--json`（機器可讀，給 AI agent／腳本）。所有檔案以 UTF-8 讀寫；`FILE` 寫 `-` 代表 stdin。
+> 全域選項：`mst --set KEY=VALUE ...`（覆蓋設定，可重複；值可寫 JSON），例：`mst --set ai.provider=echo ocr page.jpg`。
+> 結束碼：0 成功；1 驗證有 error／找不到；2 參數錯；3 需要瀏覽器或可選套件；4 AI provider 不可用或呼叫失敗。
+
+## 解析、驗證、格式化、移調
+
+```text
+mst parse FILE [--json] [--schema]
+mst validate FILE [--json]                    有 error 時 exit 1
+mst fmt FILE [--upgrade] [-i] [-o OUT] [--json]
+mst transpose FILE (-k KEY | -s N) [--capo N] [--mode shape|raise] [-o OUT] [--json]
+```
+
+```bash
+mst parse data/examples/in-christ-staff.mst
+#  若有人在基督裡  key=D  time=4/4  tempo=74  format=v1
+#    [Intro] 行數 1  小節 4 ...
+mst parse song.mst --json --schema > song.json      # 同時用 schemas/song.schema.json 驗證
+mst validate data/examples/in-christ-jianpu.mst
+#  error   第 15 行 [beats] 這行第 1 小節只有 3.5 拍（拍號 4/4）
+mst fmt old.mst --upgrade -i                         # 加上 mst: 2 並正規化（註解、# ✓ 都保留）
+mst transpose song.mst -k E -o song-E.mst            # 依調名
+mst transpose song.mst -s -2 --capo 2 --mode shape   # 降兩個半音並標 capo 2
+```
+
+## 和弦
+
+```text
+mst chords suggest FILE [--section S] [--style worship|pop|jazz|folk] [--all-chromatic] [--json]
+mst chords apply FILE --op JSON [--op JSON ...] [-o OUT | -i] [--json]
+mst chords simplify FILE [--known "C G Am F" | --known c_6p2] [--level basic|triad] [--no-capo] [-o OUT] [--json]
+mst chords capo FILE [--prefer-open] [--json]
+mst chords analyze FILE [--json]
+mst patterns list [--time 4/4] [--kind all|strum|arp] [--json]
+```
+
+```bash
+mst chords suggest data/examples/abide-guitar.mst
+#  [D] ×7
+#      → Dadd9      更開闊、現代（主和弦最常用的美化）
+#  過渡和弦：
+#    G → [D/F#] → Em  ×1（放得下 1）  IV → I/3 → ii：低音 4→3→2
+mst chords apply song.mst --op '{"op":"replace","from":"G","to":"Gmaj7"}' -i
+mst chords apply song.mst --op '{"op":"passing","from":"D","to":"G","insert":"D/F#"}'
+mst chords apply song.mst --op '{"op":"progression","section":1,"spec":"1 5 6m 4"}'
+mst chords simplify song.mst --known "G C D Em Am"   # 只用我會的和弦（必要時建議 capo）
+mst chords capo data/examples/in-christ-jianpu.mst   # capo 3：彈 C 調手型 ...
+mst chords analyze song.mst                          # 級數、功能（在家／出門／想回家）、調性偵測、旋律衝突
+```
+`--known` 預設組：`c_6p2`（C 調 6＋2）、`g_6p2`、`open8`、`g_family`、`learn_c`。`--style` 目前只記錄，不影響結果。
+
+## 輸出
+
+```text
+mst render FILE --view staff|jianpu|chart|arp|piano|tab|pianofull|bass -o out.html|out.png|out.pdf [--key K] [--capo N]
+mst export midi FILE -o out.mid [--key K] [--bpm N] [--no-click] [--no-repeats]
+mst export wav FILE                       （說明：WAV 由瀏覽器練習模式匯出）
+```
+- `.html`：單檔離線頁（與網頁「匯出 HTML」同格式）。
+- `.png`／`.pdf`：需要 Playwright（`.venv\Scripts\pip install playwright` 後 `python -m playwright install chromium`）；沒有時會改寫出 `.html` 並 exit 3。
+
+## AI
+
+```text
+mst ocr IMAGE... [--mode whole|strips] [--hint TEXT] [--model M] [--provider P] [-o out.mst] [--json]
+mst ai compose "描述" [--provider P] [--model M] [-o out.mst] [--json]
+mst ai fix FILE "指示" [--provider P] [--model M] [-o OUT | -i] [--json]
+mst ai providers [--json]
+mst tools-manifest [--format openai|anthropic|mcp]
+```
+
+```bash
+mst ai providers
+#  * claude_login    不可用  圖片✓  pip install git+https://github.com/ChouYangEn/ClaudeLogin ...
+#    echo            可用    圖片✓  測試用假 provider（固定輸出）
+mst ocr p1.jpg p2.jpg --hint "簡譜，1=E" -o song.mst            # 多張＝同一首歌的連續頁
+mst ocr score.png --mode strips --provider anthropic_api --json
+mst ai compose "G 大調 4/4 的敬拜短歌，主歌副歌各 8 小節" -o new.mst
+mst ai fix song.mst "副歌第二行改成 C D Em" -i                    # # ✓ 鎖定行不會被改
+mst tools-manifest --format mcp > tools.json                      # 給 AI agent 的工具描述
+```
+
+## 曲庫與資料
+
+```text
+mst lib list | get ID [-o OUT] | add FILE [--id ID] | rm ID | search QUERY     （皆可 --json）
+mst data show chords|patterns|subst|progressions|theory [--grep X] [--json]
+mst data add-chord "Bm7 = x24232 f=x13121 [b=1]"
+mst serve [--port N] [--host H] [--no-browser]
+```
+
+```bash
+mst lib add song.mst            # 已存入 住在祢裡面（id 由 id:／title: 產生；重複時加 -2、-3）
+mst lib search 葡萄
+mst data show chords --grep Bm7
+mst data add-chord "Cadd9 = x32033"   # 寫進 data/chords.json
+mst serve --port 5010 --no-browser
+```
