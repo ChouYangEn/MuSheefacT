@@ -11,7 +11,7 @@ from .. import config
 from .. import theory as T
 from ..parser import parse, transpose_text
 from ..serializer import fmt as fmt_text
-from ..serializer import set_header, upgrade_v1_to_v2
+from ..serializer import set_header
 from ..validate import validate
 from . import emit, fail, json_opt, main, read_text, write_text
 
