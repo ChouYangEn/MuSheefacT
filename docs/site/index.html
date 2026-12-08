@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuSheefect 說明首頁</title>
+<meta name="claude:search" content="MuSheefect 專案的說明首頁：介紹 MST（Music Sheet Artifact，.mst）純文字樂譜格式，一份文字生成五線譜、簡譜、吉他和弦譜、吉他分散 TAB、簡易和弦五線譜，附格式速查表、系統架構圖、快速開始、CLI 指令與 AI 讀圖流程。外觀是左側目錄、右側長頁的技術手冊風格。別名：Mustisheet 後繼、樂譜工作台、mst 格式說明。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* layout idea: a sticky left index + one long reading column, like a printed instrument manual; staff-line rules as section dividers */
+:root{
+  --paper:#f3f5f2; --paper-2:#e9ede8; --ink:#16211f; --ink-soft:#5a6865; --rule:#c9d1cc;
+  --accent:#2256a4; --accent-ink:#ffffff; --chord:#b5731a; --ok:#2d7a4f; --warn:#b0471c;
+  --display:'Noto Serif TC','Noto Serif CJK TC',serif; --body:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif; --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --paper:#141917; --paper-2:#1c2321; --ink:#e8ece9; --ink-soft:#9aa6a1; --rule:#2e3835; --accent:#7fa6e6; --accent-ink:#0f1a2d; --chord:#e0a24a; --ok:#6fc492; --warn:#e58a5e; color-scheme:dark; } }
+:root[data-theme="dark"]{ --paper:#141917; --paper-2:#1c2321; --ink:#e8ece9; --ink-soft:#9aa6a1; --rule:#2e3835; --accent:#7fa6e6; --accent-ink:#0f1a2d; --chord:#e0a24a; --ok:#6fc492; --warn:#e58a5e; color-scheme:dark; }
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15.5px;line-height:1.7}
+a{color:var(--accent)}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px;max-width:1120px;margin:0 auto;padding:32px 20px 80px}
+nav.toc{position:sticky;top:24px;align-self:start;font-size:13.5px}
+nav.toc .brand{font-family:var(--display);font-weight:900;font-size:22px;letter-spacing:.5px;margin-bottom:4px}
+nav.toc .sub{color:var(--ink-soft);font-size:12px;margin-bottom:18px}
+nav.toc ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--rule)}
+nav.toc li a{display:block;padding:5px 12px;color:var(--ink-soft);text-decoration:none;border-left:2px solid transparent;margin-left:-2px}
+nav.toc li a:hover,nav.toc li a:focus-visible{color:var(--accent);border-left-color:var(--accent);outline:none}
+main{min-width:0}
+h1{font-family:var(--display);font-weight:900;font-size:40px;line-height:1.15;margin:0 0 8px;text-wrap:balance}
+h2{font-family:var(--display);font-weight:700;font-size:24px;margin:52px 0 14px;padding-top:14px;text-wrap:balance;background:repeating-linear-gradient(to bottom,var(--rule) 0 1px,transparent 1px 4px) top/100% 13px no-repeat}
+h3{font-size:16.5px;margin:26px 0 8px;font-weight:700}
+p{margin:8px 0;max-width:68ch}
+.lede{font-size:18px;color:var(--ink-soft);max-width:60ch}
+.meta{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink-soft);margin:14px 0 26px}
+.meta span b{color:var(--ink)}
+pre{background:var(--paper-2);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.6;margin:10px 0}
+code{font-family:var(--mono);font-size:.92em;background:var(--paper-2);padding:1px 5px;border-radius:4px}
+pre code{background:none;padding:0}
+.k{color:var(--accent);font-weight:600} .c{color:var(--chord);font-weight:600} .w{color:var(--ok)} .cm{color:var(--ink-soft)} .s{color:var(--warn)}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+th,td{border-bottom:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:700;color:var(--ink-soft);font-size:12.5px;letter-spacing:.3px;text-transform:uppercase}
+td code{white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}
+.card{border:1px solid var(--rule);border-radius:10px;padding:14px 16px;background:var(--paper-2)}
+.card b{display:block;font-size:15px;margin-bottom:4px}
+.card small{color:var(--ink-soft)}
+.pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid var(--rule);color:var(--ink-soft);margin-left:6px;vertical-align:middle}
+.pill.l0{border-color:var(--ink-soft)} .pill.l1{border-color:var(--chord);color:var(--chord)} .pill.l2{border-color:var(--accent);color:var(--accent)} .pill.l4{border-color:var(--ok);color:var(--ok)}
+.arch{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:center;margin:14px 0;font-size:13.5px}
+.arch .box{border:1.5px solid var(--ink);border-radius:8px;padding:10px 12px;background:var(--paper-2)}
+.arch .box b{display:block;font-size:14px}
+.arch .arrow{color:var(--ink-soft);font-size:22px;text-align:center}
+.arch .data{grid-column:1 / -1;border:1.5px dashed var(--chord);border-radius:8px;padding:10px 12px;text-align:center;color:var(--chord);font-weight:600}
+.note{border-left:3px solid var(--accent);padding:6px 14px;margin:14px 0;color:var(--ink-soft);background:var(--paper-2);border-radius:0 8px 8px 0}
+.steps{counter-reset:s;list-style:none;padding:0;margin:10px 0}
+.steps li{counter-increment:s;position:relative;padding:4px 0 4px 36px;margin:4px 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
+footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:var(--ink-soft);font-size:12.5px}
+@media (max-width:820px){ .wrap{grid-template-columns:1fr;gap:20px} nav.toc{position:static} nav.toc ol{display:flex;flex-wrap:wrap;border-left:none;gap:2px} nav.toc li a{border:1px solid var(--rule);border-radius:999px;padding:3px 10px;margin:0} .arch{grid-template-columns:1fr} .arch .arrow{transform:rotate(90deg)} h1{font-size:32px} }
+@media (prefers-reduced-motion: no-preference){ html{scroll-behavior:smooth} }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="toc" aria-label="目錄">
+  <div class="brand">MuSheefect</div>
+  <div class="sub">Music Sheet Artifact · <code>.mst</code></div>
+  <ol>
+    <li><a href="#what">這是什麼</a></li>
+    <li><a href="#views">一份文字，多種譜</a></li>
+    <li><a href="#format">格式速查</a></li>
+    <li><a href="#arch">架構</a></li>
+    <li><a href="#start">快速開始</a></li>
+    <li><a href="#cli">CLI 指令</a></li>
+    <li><a href="#ai">AI 讀圖與寫譜</a></li>
+    <li><a href="#docs">文件地圖</a></li>
+  </ol>
+</nav>
+<main>
+  <h1>把一張譜拍下來，變成一份能移調、能播放、能印五種版本的文字。</h1>
+  <p class="lede">MuSheefect 是一個本機執行的樂譜工作台。核心是 <b>MST（Music Sheet Artifact）</b>純文字格式：旋律用首調級數、和弦寫在它落下的音前、歌詞一字一音。同一個 <code>.mst</code> 檔可以渲染成五線譜、簡譜、吉他和弦譜、吉他分散 TAB、簡易和弦五線譜，也能交給 AI 讀圖產生、再交給人逐小節驗證。</p>
+  <div class="meta"><span>格式版本 <b>MST v2</b>（相容 v1）</span><span>後端 <b>Python 3 + Flask</b></span><span>前端 <b>原生 JS + VexFlow</b></span><span>介面語言 <b>繁體中文</b></span></div>
+
+  <h2 id="what">這是什麼</h2>
+  <p>它接續 Claude artifact「Mustisheet 樂譜工作台」的全部功能，改寫成一個可維護的專案：程式碼分成 Python 核心（給 CLI 與 AI 用）與 JS 核心（給瀏覽器即時渲染），兩邊讀同一組 <code>data/*.json</code>、跑同一批測試譜例。所有「知識」（和弦指法、刷法、替代規則、prompt、模型名、連接埠）都放在資料檔與設定檔裡，程式裡沒有寫死的表格。</p>
+  <div class="grid">
+    <div class="card"><b>讀圖 → .mst</b><small>把 PNG／JPG 的五線譜、簡譜或和弦譜交給 AI 轉成文字；不確定的地方自動標 <code># ?</code>，在驗證模式逐條確認。</small></div>
+    <div class="card"><b>一改全改</b><small>換 key 只改 <code>key:</code>；Capo 兩種語意（換指型／升音高）；和弦可切成羅馬級數或數字級數。</small></div>
+    <div class="card"><b>陪你練</b><small>節拍器、刷法／分散和弦伴奏、旋律聲部、段落循環、Tap 測速、輸出 WAV／MIDI。</small></div>
+    <div class="card"><b>給 AI 用的工具組</b><small>每個功能都有 CLI 與 HTTP API，附 <code>mst tools-manifest</code> 產生工具描述，讓你的 agent 直接呼叫 OCR 與和弦設計。</small></div>
+  </div>
+
+  <h2 id="views">一份文字，多種譜</h2>
+  <p>資訊分層：有多少寫多少。缺哪一層，對應的譜型就自動停用，不會報錯。</p>
+  <table>
+    <thead><tr><th>譜型（view）</th><th>需要的層</th><th>來源行</th></tr></thead>
+    <tbody>
+      <tr><td>五線譜 lead sheet <code>staff</code></td><td><span class="pill l2">L2 旋律</span></td><td>旋律行 <code>| 1 2 3_ 5 |</code> + <code>w:</code></td></tr>
+      <tr><td>簡譜 <code>jianpu</code></td><td><span class="pill l2">L2 旋律</span></td><td>同上；數字永遠是首調級數，移調只改 <code>1=</code></td></tr>
+      <tr><td>吉他和弦譜 <code>chart</code>（節拍格／流水）</td><td><span class="pill l1">L1 和聲＋歌詞</span></td><td><code>[D]在乾旱無水之[A/C#]地</code> 或旋律行內的 <code>[D]</code></td></tr>
+      <tr><td>吉他分散 TAB <code>arp</code></td><td><span class="pill l1">L1</span> + <code>arp:</code></td><td>由和弦指法 + 分散型自動產生；有 <code>tab:</code> 時改畫明寫 TAB</td></tr>
+      <tr><td>簡易和弦五線譜 <code>piano</code></td><td><span class="pill l1">L1</span></td><td>右手和弦塊、左手根音自動配置；有 <code>rh:</code>/<code>lh:</code> 時畫明寫聲部</td></tr>
+      <tr><td>明寫 TAB <code>tab</code> <span class="pill l4">v2</span></td><td><span class="pill l4">L4 明寫聲部</span></td><td><code>tab: | 6:3_ 4:0_ 3:0_ 2:0_ |</code></td></tr>
+      <tr><td>鋼琴分譜 <code>pianofull</code>、低音 <code>bass</code> <span class="pill l4">v2</span></td><td><span class="pill l4">L4</span></td><td><code>rh:</code> <code>lh:</code> <code>bass:</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="format">格式速查</h2>
+  <pre><code><span class="k">mst:</span> 2
+<span class="k">title:</span> 若有人在基督裡
+<span class="k">key:</span> D          <span class="cm"># 旋律用級數，換調只改這裡</span>
+<span class="k">time:</span> 4/4
+<span class="k">tempo:</span> 74
+<span class="k">strum:</span> B-DU-UDU  <span class="cm"># D下刷 U上刷 B根音 b第二低音 X切音 -不彈</span>
+<span class="k">chord:</span> G/A = x00003
+
+[Verse]
+| <span class="c">[Bm7]</span> 1 1_ <span class="c">[A/C#]</span> 2. 5,_ 4_~ | <span class="c">[D]</span> 4_ 3_~ 3 - 0_ 1_ |   <span class="s"># ? 第 2 小節附點不確定</span>
+<span class="w">w:</span> 我來到主座前， 生命交由祢掌權，
+<span class="w">lh:</span> | 7,, - 6,, - | 1, - - - |
+
+[Chorus x2 @tempo=78]
+| <span class="c">[G]</span> 5_ 3_ 2__ 3__ 3_~ 3 3__ 5_ 5__~ | <span class="c">[D/F#]</span> 5_ 3_ ( 2_ 1 ) 5,_ 6,_ | <span class="c">[D]</span> 1^ - &lt;Fine&gt; :|
+<span class="w">w:</span> 在基督裡， 若有人 在基督裡， 他是 全新的人，
+
+&gt;&gt; Chorus x2</code></pre>
+  <table>
+    <thead><tr><th>要寫什麼</th><th>怎麼寫</th></tr></thead>
+    <tbody>
+      <tr><td>音級／休止</td><td><code>1</code>–<code>7</code>，<code>0</code> 休止；升降 <code>#4</code> <code>b7</code>；八度 <code>1'</code> <code>5,</code></td></tr>
+      <tr><td>時值</td><td>不寫＝四分；<code>_</code> 八分；<code>__</code> 十六分；附點 <code>5.</code>；延長一拍 <code>-</code>（<code>1 - - -</code> 全音符）</td></tr>
+      <tr><td>連結／圓滑／連音</td><td>tie <code>1'_~ 1'</code>；slur <code>( 2_ 1 )</code>；三連音 <code>{3 a b c}</code>；裝飾音 <code>{g 5_ 6_}</code></td></tr>
+      <tr><td>疊音、裝飾記號 <span class="pill l4">v2</span></td><td><code>1+3+5_</code> 同時發聲；<code>5!</code> 斷奏 <code>1*</code> 重音 <code>1^</code> 延音記號</td></tr>
+      <tr><td>和弦</td><td><code>[G]</code> <code>[A/C#]</code> <code>[Em7(C)]</code> <code>[N.C.]</code> <code>[(G)]</code>（可省略）；放在落下的音前面</td></tr>
+      <tr><td>小節線</td><td><code>|</code> <code>||</code> <code>|]</code> <code>|:</code> <code>:|</code> <code>:|:</code></td></tr>
+      <tr><td>指示</td><td><code>&lt;1.&gt;</code> <code>&lt;2.&gt;</code> <code>&lt;Fine&gt;</code> <code>&lt;D.S.&gt;</code> <code>&lt;To Coda&gt;</code> <code>&lt;2/4&gt;</code> <code>&lt;8va&gt;</code> <code>&lt;p&gt;</code>…<code>&lt;ff&gt;</code> <code>&lt;=80&gt;</code></td></tr>
+      <tr><td>歌詞</td><td><code>w:</code> 一字一音；<code>放+手</code> 一音兩字；<code>=心</code> 連音上硬要唱；<code>-</code> 延續前字；<code>_</code> 此音無字；<code>wt:</code> 翻譯對照行</td></tr>
+      <tr><td>註解與標記</td><td><code># 說明</code>；<code># ? 原因</code> 待確認；<code># ✓</code> 鎖整行、<code># ✓ 1 3</code> 鎖第 1、3 小節；<code># @src image=1 line=3</code> 來源</td></tr>
+      <tr><td>段落</td><td><code>[Chorus x2 @key=E @strum=D-DU-UDU]</code>；<code>&gt;&gt; Chorus x2</code> 引用重複</td></tr>
+    </tbody>
+  </table>
+  <p class="note">完整規格在 <code>docs/MST-SPEC.md</code>；它同時是解析器的契約與 AI 讀圖 prompt 的來源，改格式先改那一份。</p>
+
+  <h2 id="arch">架構</h2>
+  <div class="arch">
+    <div class="box"><b>.mst 文字</b>人寫、AI 讀圖產生、或 CLI 轉換</div>
+    <div class="arrow">→</div>
+    <div class="box"><b>解析器 ×2</b><code>mst/parser.py</code>（CLI／AI／API）與 <code>static/js/parser.js</code>（瀏覽器），輸出同一個 Song JSON（<code>schemas/song.schema.json</code>）</div>
+    <div class="arrow">→</div>
+    <div class="box"><b>出口</b>瀏覽器五種視圖 + 練習播放；CLI 輸出 JSON／MIDI／移調後的 .mst；Flask API 給 agent</div>
+    <div class="data">data/*.json（theory · chords · patterns · subst_rules · progressions · prompts · examples）＋ config.default.json ← config.local.json ← 環境變數 MST_*：所有知識與設定都從這裡注入</div>
+  </div>
+  <p>每一層的邊界都寫在 <code>docs/PLAN.md</code>：目錄結構、設定鍵、API 路徑、CLI 子命令、AI provider 介面。改任何跨邊界的東西先改那一份。</p>
+
+  <h2 id="start">快速開始</h2>
+  <ol class="steps">
+    <li>雙擊 <code>run.bat</code>（第一次會建立 <code>.venv</code> 並安裝 <code>requirements.txt</code>），瀏覽器自動開啟 <code>http://127.0.0.1:5002</code>。</li>
+    <li>左上「匯入 → 內建譜例」打開一首歌，切換上方五個視圖；右側即時重畫。</li>
+    <li>切到「練習」：選伴奏型、按播放。切到「驗證」：清掉所有 <code># ?</code>。</li>
+    <li>要用 AI 讀圖：先在 <code>requirements-ai.txt</code> 裝你要的 provider 套件，再在 <code>config.local.json</code> 指定 <code>ai.provider</code>。</li>
+  </ol>
+  <pre><code><span class="cm"># 不用 run.bat 時</span>
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pip install -e .
+.venv\Scripts\python app.py</code></pre>
+
+  <h2 id="cli">CLI 指令</h2>
+  <p>每個子命令都有 <code>--json</code>，讓程式或 AI agent 直接消費結果。</p>
+  <pre><code>mst parse 歌.mst --json             <span class="cm"># 解析成 Song JSON</span>
+mst validate 歌.mst                 <span class="cm"># 拍數、歌詞對音、反覆配對</span>
+mst fmt 歌.mst --upgrade -i         <span class="cm"># 正規化、v1 → v2</span>
+mst transpose 歌.mst -k E --capo 2  <span class="cm"># 移調、算 Capo</span>
+mst chords suggest 歌.mst --section Chorus --style worship
+mst chords simplify 歌.mst --known "C G Am F Em D"
+mst chords capo 歌.mst --prefer-open
+mst render 歌.mst --view jianpu -o 歌.png
+mst export midi 歌.mst -o 歌.mid
+mst ocr 譜.png --mode strips -o 歌.mst
+mst ai fix 歌.mst "第 3 行第 2 小節的附點拿掉"
+mst tools-manifest --format anthropic   <span class="cm"># 給 agent 的工具描述</span>
+mst serve --port 5002</code></pre>
+
+  <h2 id="ai">AI 讀圖與寫譜</h2>
+  <p>AI 透過 <code>mst/ai/provider.py</code> 的抽象介面呼叫；實際後端是使用者自己的登入套件（ClaudeLogin、ntu_easy_llm、GithubCopilotLogin、ChatGPTLogin、LocalLLMOutsiderProvider），一個檔一個 adapter，之後整批換掉不影響其他程式。</p>
+  <ol class="steps">
+    <li><b>讀圖</b>：整張讀（快）或逐行切條精讀（慢、五線譜較準）。prompt 來自 <code>data/prompts/ocr_rules.md</code> + 規格章節。</li>
+    <li><b>自我驗證</b>：模型輸出先過 <code>mst validate</code>；有拍數錯誤就把問題清單餵回模型修一次。</li>
+    <li><b>人工驗證</b>：行尾 <code># ? 原因</code>、<code># @src image=1 line=3</code> 讓驗證模式對照原圖逐小節確認，確認後變 <code># ✓</code> 鎖定。</li>
+    <li><b>和弦設計</b>：<code>mst chords suggest</code> 依級數給出美化、功能替代、過渡和弦、整段進行替換；規則在 <code>data/subst_rules.json</code>，功能表在 <code>docs/research/chord-features.md</code>。</li>
+  </ol>
+
+  <h2 id="docs">文件地圖</h2>
+  <table>
+    <thead><tr><th>檔案</th><th>給誰看</th></tr></thead>
+    <tbody>
+      <tr><td><code>README.md</code></td><td>第一次打開 repo 的人：怎麼跑、連到本頁</td></tr>
+      <tr><td><code>docs/MST-SPEC.md</code></td><td>寫譜的人、解析器實作者、AI prompt</td></tr>
+      <tr><td><code>docs/PLAN.md</code></td><td>維護者：架構契約、目錄、API、CLI、分工</td></tr>
+      <tr><td><code>docs/HANDOVER.md</code></td><td>接手的人：做了什麼、怎麼驗、還缺什麼、下一步</td></tr>
+      <tr><td><code>docs/API.md</code>、<code>docs/CLI.md</code></td><td>寫整合的人、AI agent</td></tr>
+      <tr><td><code>docs/research/chord-features.md</code></td><td>要做和弦調整／優化功能的人</td></tr>
+      <tr><td><code>reference/artifact-src/</code></td><td>想對照原始 artifact 行為的人（唯讀）</td></tr>
+    </tbody>
+  </table>
+  <footer>MuSheefect · Music Sheet Artifact。僅供個人學習使用。本頁由專案 <code>docs/site/index.html</code> 產生，與 repo 一起維護。</footer>
+</main>
+</div>
+</body>
+</html>
