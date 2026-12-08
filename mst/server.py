@@ -1,0 +1,342 @@
+"""Flask app: serves static/ at /, data/ read-only at /data, and the JSON API under /api (docs/API.md)."""
+from __future__ import annotations
+
+import base64
+import re
+import threading
+import webbrowser
+from pathlib import Path
+from typing import Any
+
+from flask import Flask, Response, abort, jsonify, request, send_from_directory
+from werkzeug.exceptions import HTTPException
+
+from . import __version__, config, datafiles, jobs
+from . import library as L
+from . import subst as S
+from .parser import parse
+from .serializer import fmt as fmt_text
+
+DATA_EXT = (".json", ".mst")
+
+
+def _body() -> dict[str, Any]:
+    data = request.get_json(silent=True)
+    if data is None and request.form:
+        data = request.form.to_dict()
+    return data if isinstance(data, dict) else {}
+
+
+def _need(d: dict[str, Any], key: str) -> Any:
+    if key not in d or d[key] in (None, ""):
+        abort(400, description=f"缺少欄位：{key}")
+    return d[key]
+
+
+def _err(status: int, error: str, detail: str = "", **extra: Any) -> tuple[Response, int]:
+    return jsonify({"error": error, "detail": detail, **extra}), status
+
+
+def create_app() -> Flask:
+    cfg = config.get()
+    config.ensure_dirs(cfg)
+    static_dir = config.path("static")
+    app = Flask(__name__, static_folder=str(static_dir), static_url_path="")
+    app.config["MAX_CONTENT_LENGTH"] = int(cfg.get("server", {}).get("max_upload_mb", 40)) * 1024 * 1024
+    app.json.ensure_ascii = False  # type: ignore[attr-defined]
+    _register_errors(app)
+    _register_static(app, static_dir)
+    _register_core(app)
+    _register_chords(app)
+    _register_library(app)
+    _register_ai(app)
+    _register_export(app)
+    return app
+
+
+def _register_errors(app: Flask) -> None:
+    @app.errorhandler(HTTPException)
+    def http_err(e: HTTPException):  # type: ignore[no-untyped-def]
+        return _err(e.code or 500, e.name, e.description or "")
+
+    @app.errorhandler(Exception)
+    def any_err(e: Exception):  # type: ignore[no-untyped-def]
+        hint = getattr(e, "hint", "")
+        status = 503 if type(e).__name__ == "ProviderUnavailable" else 502 if type(e).__name__ == "ProviderError" else 500
+        app.logger.exception("request failed")
+        return _err(status, type(e).__name__, str(e), hint=hint)
+
+
+def _register_static(app: Flask, static_dir: Path) -> None:
+    @app.get("/")
+    def index():  # type: ignore[no-untyped-def]
+        if not (static_dir / "index.html").is_file():
+            abort(404, description="static/index.html 不存在")
+        return send_from_directory(static_dir, "index.html")
+
+    @app.get("/config.default.json")
+    def default_config():  # type: ignore[no-untyped-def]
+        return send_from_directory(config.ROOT, "config.default.json", mimetype="application/json")
+
+    @app.get("/data/<path:rel>")
+    def data_file(rel: str):  # type: ignore[no-untyped-def]
+        if not rel.lower().endswith(DATA_EXT) or ".." in Path(rel).parts:
+            abort(404)
+        mime = "application/json" if rel.endswith(".json") else "text/plain; charset=utf-8"
+        return send_from_directory(datafiles.data_dir(), rel, mimetype=mime)
+
+
+def _register_core(app: Flask) -> None:
+    @app.get("/api/config")
+    def api_config():  # type: ignore[no-untyped-def]
+        from .ai.registry import list_providers
+        provs = list_providers()
+        pub = config.public_subset()
+        cur = next((p for p in provs if p["default"]), None)
+        pub["ai"]["supports_images"] = bool(cur and cur["supports_images"])
+        pub["ai"]["available"] = bool(cur and cur["available"])
+        return jsonify({**pub, "version": __version__, "providers": provs, "data": list(datafiles.DATA_NAMES)})
+
+    @app.get("/api/data/<name>")
+    def api_data(name: str):  # type: ignore[no-untyped-def]
+        if name not in datafiles.DATA_NAMES:
+            abort(404, description=f"沒有資料表 {name}")
+        return jsonify(datafiles.get(name))
+
+    @app.get("/api/spec")
+    def api_spec():  # type: ignore[no-untyped-def]
+        p = config.path("docs") / "MST-SPEC.md"
+        if not p.is_file():
+            abort(404, description="docs/MST-SPEC.md 不存在")
+        return jsonify({"text": p.read_text(encoding="utf-8"), "format": "markdown"})
+
+    @app.get("/api/examples")
+    def api_examples():  # type: ignore[no-untyped-def]
+        return jsonify([e for e in datafiles.examples_index() if not e.get("missing")])
+
+    @app.get("/api/examples/<eid>")
+    def api_example(eid: str):  # type: ignore[no-untyped-def]
+        item = next((e for e in datafiles.examples_index() if e["id"] == eid and e.get("file")), None)
+        if not item:
+            abort(404, description=f"沒有譜例 {eid}")
+        rel = re.sub(r"^data/", "", item["file"])
+        return jsonify({**item, "text": datafiles.read_text(rel)})
+
+    @app.post("/api/parse")
+    def api_parse():  # type: ignore[no-untyped-def]
+        song = parse(_need(_body(), "text"))
+        return jsonify({"song": song, "warnings": song["warnings"], "issues": song["issues"]})
+
+    @app.post("/api/validate")
+    def api_validate():  # type: ignore[no-untyped-def]
+        from .validate import validate
+        res = validate(_need(_body(), "text"))
+        return jsonify({"issues": res["issues"], "counts": res["counts"], "ok": res["ok"]})
+
+    @app.post("/api/fmt")
+    def api_fmt():  # type: ignore[no-untyped-def]
+        b = _body()
+        return jsonify({"text": fmt_text(_need(b, "text"), bool(b.get("upgrade")))})
+
+    @app.post("/api/transpose")
+    def api_transpose():  # type: ignore[no-untyped-def]
+        from .cli.core import _semis_for, transpose_full
+        b = _body()
+        text = _need(b, "text")
+        semis = _semis_for(text, b.get("key"), b.get("semis"))
+        capo = b.get("capo")
+        out = transpose_full(text, semis, int(capo) if capo not in (None, "") else None, b.get("mode"))
+        return jsonify({"text": out, "semis": semis, "key": parse(out)["key"]["name"]})
+
+    @app.post("/api/timeline")
+    def api_timeline():  # type: ignore[no-untyped-def]
+        from .timeline import build_timeline
+        b = _body()
+        return jsonify(build_timeline(parse(_need(b, "text")), key=b.get("key"), repeats=b.get("repeats", True)))
+
+
+def _register_chords(app: Flask) -> None:
+    @app.post("/api/chords/suggest")
+    def api_suggest():  # type: ignore[no-untyped-def]
+        b = _body()
+        sec = b.get("section")
+        res = S.suggestions(parse(_need(b, "text")), section=int(sec) if sec not in (None, "") else None,
+                            diatonic=not b.get("all_chromatic"))
+        res["style"] = b.get("style")
+        return jsonify(res)
+
+    @app.post("/api/chords/apply")
+    def api_apply():  # type: ignore[no-untyped-def]
+        b = _body()
+        ops = b.get("ops") or []
+        if not isinstance(ops, list):
+            abort(400, description="ops 必須是陣列")
+        return jsonify(S.apply_ops(_need(b, "text"), ops))
+
+    @app.post("/api/chords/simplify")
+    def api_simplify():  # type: ignore[no-untyped-def]
+        b = _body()
+        known = b.get("known")
+        if isinstance(known, str):
+            preset = next((r for r in S.alt_rules("known_set") if r["id"] == known), None)
+            known = preset["chords"] if preset else known.replace(",", " ").split()
+        return jsonify(S.simplify(_need(b, "text"), known, b.get("level") or "triad", try_capo=b.get("capo", True)))
+
+    @app.post("/api/chords/capo")
+    def api_capo():  # type: ignore[no-untyped-def]
+        from . import chords as C
+        b = _body()
+        song = parse(_need(b, "text"))
+        names = [o["name"] for o in S.occurrences(song)]
+        w: dict[str, float] = {}
+        for n in names:
+            w[n] = w.get(n, 0) + 1
+        return jsonify({"key": song["key"]["name"],
+                        "options": C.suggest_capo(names, song["key"], w, bool(b.get("prefer_open")), song["meta"]["chords"])})
+
+    @app.post("/api/chords/analyze")
+    def api_analyze():  # type: ignore[no-untyped-def]
+        return jsonify(S.analyze(parse(_need(_body(), "text"))))
+
+
+def _lib_out(e: dict[str, Any]) -> dict[str, Any]:
+    meta = e.get("meta", e)
+    out = {**meta, "updatedAt": int(meta.get("updated", 0)) * 1000}
+    if "text" in e:
+        out.update(text=e["text"], mst=e["text"])
+    return out
+
+
+def _decode_images(items: Any) -> list[tuple[str, bytes]]:
+    out = []
+    for i, it in enumerate(items or []):
+        name, data = f"image{i + 1}.png", it
+        if isinstance(it, dict):
+            name, data = it.get("name") or name, it.get("data") or it.get("dataUrl") or ""
+        if isinstance(data, str):
+            m = re.match(r"^data:[^;]+;base64,(.*)$", data, re.S)
+            try:
+                out.append((name, base64.b64decode(m.group(1) if m else data)))
+            except ValueError:
+                continue
+    return out
+
+
+def _register_library(app: Flask) -> None:
+    @app.get("/api/library")
+    def lib_list():  # type: ignore[no-untyped-def]
+        q = request.args.get("q")
+        rows = L.search(q) if q else L.list_songs()
+        return jsonify({"items": [_lib_out(r) for r in rows]})
+
+    @app.get("/api/library/<sid>")
+    def lib_get(sid: str):  # type: ignore[no-untyped-def]
+        e = L.get(sid)
+        if not e:
+            abort(404, description=f"曲庫沒有 {sid}")
+        return jsonify(_lib_out(e))
+
+    @app.put("/api/library/<sid>")
+    def lib_put(sid: str):  # type: ignore[no-untyped-def]
+        b = _body()
+        text = b.get("mst") or b.get("text")
+        if not text:
+            abort(400, description="缺少欄位：mst（或 text）")
+        e = L.save(text, sid, _decode_images(b.get("images") or b.get("source_images")))
+        return jsonify(_lib_out(e))
+
+    @app.delete("/api/library/<sid>")
+    def lib_delete(sid: str):  # type: ignore[no-untyped-def]
+        if not L.delete(sid):
+            abort(404, description=f"曲庫沒有 {sid}")
+        return jsonify({"deleted": True, "id": sid})
+
+
+def _register_ai(app: Flask) -> None:
+    @app.get("/api/ai/providers")
+    def ai_providers():  # type: ignore[no-untyped-def]
+        from .ai.registry import list_providers
+        return jsonify(list_providers())
+
+    @app.post("/api/ai/compose")
+    def ai_compose():  # type: ignore[no-untyped-def]
+        from .ai.compose import compose
+        b = _body()
+        return jsonify(compose(_need(b, "prompt"), b.get("text") or None, provider=b.get("provider"), model=b.get("model")))
+
+    @app.post("/api/ocr")
+    def ai_ocr():  # type: ignore[no-untyped-def]
+        from .ai import registry
+        from .ai.ocr import ocr_images
+        files = request.files.getlist("images[]") or request.files.getlist("images")
+        if not files:
+            abort(400, description="請上傳 images[]")
+        images = [f.read() for f in files]
+        form = request.form
+        provider = form.get("provider") or None
+        registry.get(provider)  # fail fast (503) when unavailable
+        kwargs = {"mode": form.get("mode") or None, "hint": form.get("hint") or "", "model": form.get("model") or None,
+                  "provider": provider}
+        if form.get("sync") in ("1", "true"):
+            return jsonify(ocr_images(images, **kwargs))
+        jid = jobs.submit(lambda progress: ocr_images(images, progress=progress, **kwargs), kind="ocr")
+        return jsonify({"job_id": jid, "status": "running"}), 202
+
+    @app.get("/api/jobs/<jid>")
+    def job_status(jid: str):  # type: ignore[no-untyped-def]
+        j = jobs.get(jid)
+        if not j:
+            abort(404, description=f"沒有工作 {jid}")
+        return jsonify(j)
+
+    @app.get("/api/tools-manifest")
+    def tools_manifest():  # type: ignore[no-untyped-def]
+        from .ai.design import manifest
+        return jsonify(manifest(request.args.get("format", "openai")))
+
+
+def _register_export(app: Flask) -> None:
+    @app.post("/api/export/midi")
+    def export_midi():  # type: ignore[no-untyped-def]
+        from .midi import song_to_midi
+        b = _body()
+        song = parse(_need(b, "text"))
+        bpm = b.get("bpm")
+        data = song_to_midi(song, key=b.get("key") or None, bpm=int(bpm) if bpm else None, click=b.get("click", True))
+        name = re.sub(r"[^\w\-]+", "_", song["meta"].get("title") or "song", flags=re.U) + ".mid"
+        return Response(data, mimetype="audio/midi",
+                        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{_quote(name)}"})
+
+    @app.post("/api/export/html")
+    def export_html():  # type: ignore[no-untyped-def]
+        from .export_html import build_html
+        b = _body()
+        capo = b.get("capo")
+        html = build_html(_need(b, "text"), view=b.get("view"), key=b.get("key"), capo=int(capo) if capo not in (None, "") else None)
+        return Response(html, mimetype="text/html", headers={"Content-Disposition": "attachment; filename=musheefect.html"})
+
+
+def _quote(s: str) -> str:
+    from urllib.parse import quote
+    return quote(s)
+
+
+def run(open_browser: bool | None = None) -> None:
+    """Start the dev server (127.0.0.1 by default) and open the browser once."""
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
+    cfg = config.get()
+    srv = cfg.get("server", {})
+    host, port = srv.get("host", "127.0.0.1"), int(srv.get("port", 5002))
+    app = create_app()
+    want = srv.get("open_browser", True) if open_browser is None else open_browser
+    url = f"http://{host}:{port}/"
+    if want:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    print(f"MuSheefect {__version__} → {url}  （Ctrl+C 結束）", flush=True)
+    app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)

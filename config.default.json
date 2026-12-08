@@ -21,13 +21,19 @@
       "sans": "Noto Sans TC",
       "serif": "Noto Serif TC"
     },
-    "signature": "MuSheefect ‧ 僅供個人學習使用"
+    "signature": "MuSheefect ‧ 僅供個人學習使用",
+    "playwright_timeout_ms": 30000
   },
   "vendor": {
     "vexflow": {
       "mode": "cdn",
       "cdn": "https://unpkg.com/vexflow@4.2.3/build/cjs/vexflow.js",
       "local": "static/vendor/vexflow.js"
+    },
+    "jspdf": {
+      "mode": "cdn",
+      "cdn": "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js",
+      "local": "static/vendor/jspdf.umd.min.js"
     }
   },
   "ai": {

@@ -1,0 +1,81 @@
+"""``mst`` command line (click). Every sub-command supports ``--json`` for AI agents / scripts."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Callable
+
+import click
+
+from .. import __version__, config
+
+
+def _utf8_stdio() -> None:
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"):
+            try:
+                s.reconfigure(encoding="utf-8")
+            except (ValueError, OSError):
+                pass
+
+
+def read_text(path: str) -> str:
+    if path == "-":
+        return sys.stdin.read()
+    return Path(path).read_text(encoding="utf-8")
+
+
+def write_text(path: str | None, text: str) -> None:
+    if not path or path == "-":
+        click.echo(text, nl=False)
+    else:
+        Path(path).write_text(text, encoding="utf-8", newline="")
+
+
+def emit(obj: Any, as_json: bool, human: Callable[[Any], str] | None = None) -> None:
+    """Print ``obj`` as JSON (``--json``) or through the human formatter."""
+    if as_json or human is None:
+        click.echo(json.dumps(obj, ensure_ascii=False, indent=1))
+    else:
+        click.echo(human(obj))
+
+
+def fail(msg: str, as_json: bool, code: int = 2, **extra: Any) -> None:
+    if as_json:
+        click.echo(json.dumps({"error": msg, **extra}, ensure_ascii=False))
+    else:
+        click.echo(f"錯誤：{msg}", err=True)
+        for k, v in extra.items():
+            click.echo(f"  {k}: {v}", err=True)
+    sys.exit(code)
+
+
+json_opt = click.option("--json", "as_json", is_flag=True, help="輸出機器可讀 JSON")
+
+
+def _parse_set(values: tuple[str, ...]) -> dict[str, Any]:
+    over: dict[str, Any] = {}
+    for item in values:
+        if "=" not in item:
+            raise click.BadParameter(f"--set 需要 key=value：{item}")
+        k, v = item.split("=", 1)
+        try:
+            val: Any = json.loads(v)
+        except ValueError:
+            val = v
+        config.set_dotted(over, k.strip(), val)
+    return over
+
+
+@click.group(context_settings={"help_option_names": ["-h", "--help"]})
+@click.version_option(__version__, prog_name="mst")
+@click.option("--set", "sets", multiple=True, metavar="KEY=VALUE", help="覆蓋設定（可重複），例 --set ai.provider=echo")
+def main(sets: tuple[str, ...]) -> None:
+    """MuSheefect — MST（Music Sheet Artifact，.mst）樂譜工具。"""
+    _utf8_stdio()
+    if sets:
+        config.reset(_parse_set(sets))
+
+
+from . import ai_cmd, chords_cmd, core, lib_cmd, serve_cmd  # noqa: E402,F401  (registers sub-commands)

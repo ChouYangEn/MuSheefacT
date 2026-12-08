@@ -20,6 +20,7 @@ ENV_PREFIX = "MST_"
 _RESERVED_ENV = {"MST_ROOT", "MST_CONFIG_LOCAL"}
 
 _cache: dict[str, Any] | None = None
+_overrides: dict[str, Any] = {}
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -104,12 +105,18 @@ def get() -> dict[str, Any]:
 
 def reset(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     """Reload the cached config, optionally applying overrides (tests, CLI flags)."""
-    global _cache
+    global _cache, _overrides
+    _overrides = overrides or {}
     _cache = load(overrides)
     from . import datafiles  # local import: datafiles depends on config
 
     datafiles.clear_cache()
     return _cache
+
+
+def current_overrides() -> dict[str, Any]:
+    """Overrides applied by the last :func:`reset` (CLI ``--set`` / tests)."""
+    return copy.deepcopy(_overrides)
 
 
 def path(name: str, cfg: dict[str, Any] | None = None) -> Path:
