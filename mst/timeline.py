@@ -1,0 +1,242 @@
+"""Playback timeline (port of practice.js buildTimeline): repeat expansion + tick schedule.
+
+Shared by MIDI / WAV export. v2 additions: ``>> Section xN`` references are expanded,
+section ``xN`` repeats are played when the section has no repeat barlines of its own,
+D.C. / D.S. / Fine / To Coda / Coda / Segno directions are followed (one jump).
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from . import patterns as PT
+from . import theory as T
+from .grammar import Q
+from .parser import Song, measure_ticks
+
+
+def _tx(song: Song, key: T.Key) -> Any:
+    semis = T.key_distance(song["key"], key)
+    if not semis:
+        return lambda p: p
+    return lambda p: T.transpose_chord(p, semis, key, song["key"]) if p and not p.get("nc") and not p.get("unparsed") else p
+
+
+def _melody_measures(sec: dict[str, Any], si: int, song: Song, tx: Any) -> list[dict[str, Any]]:
+    out = []
+    for li, line in enumerate(sec["lines"]):
+        if line["type"] == "melody" and not line.get("standalone"):
+            for mi, m in enumerate(line["measures"]):
+                tsig = m.get("time") or song["time"]
+                out.append({"m": m, "line": line, "li": li, "mi": mi, "si": si, "time": tsig,
+                            "ticks": m.get("ticks") or measure_ticks(tsig), "notes": m["notes"],
+                            "chords": [{"tick": c["tick"], "parsed": tx(c["parsed"]), "name": c["name"]} for c in m["chords"] if not c.get("atEnd")],
+                            "endChords": [{"tick": c["tick"], "parsed": tx(c["parsed"]), "name": c["name"]} for c in m["chords"] if c.get("atEnd")],
+                            "barStart": m.get("barStart"), "barEnd": m.get("barEnd"), "volta": m.get("volta"),
+                            "directions": m.get("directions") or []})
+        elif line["type"] == "chordlyric":
+            for gi, seg in enumerate(line["segments"]):
+                if not seg.get("chord"):
+                    continue
+                tsig = song["time"]
+                out.append({"seg": gi, "line": line, "li": li, "si": si, "time": tsig, "ticks": measure_ticks(tsig), "notes": [],
+                            "chords": [{"tick": 0, "parsed": tx(T.parse_chord(seg["chord"])), "name": seg["chord"]}],
+                            "endChords": [], "chordOnly": True, "directions": []})
+    return out
+
+
+def _has_repeat_bars(ms: list[dict[str, Any]]) -> bool:
+    return any(m.get("barStart") == "|:" or m.get("barEnd") in (":|", ":|:") for m in ms)
+
+
+def collect_measures(song: Song, tx: Any = None) -> list[dict[str, Any]]:
+    """Measures in written order; ``>>`` refs and section xN repeats expanded."""
+    tx = tx or (lambda p: p)
+    by_name: dict[str, list[dict[str, Any]]] = {}
+    out: list[dict[str, Any]] = []
+    for si, sec in enumerate(song["sections"]):
+        ms = _melody_measures(sec, si, song, tx)
+        if sec.get("name"):
+            by_name.setdefault(sec["name"], ms)
+        times = max(1, int(sec.get("repeat") or 1)) if ms and not _has_repeat_bars(ms) else 1
+        for _ in range(times):
+            out.extend(ms)
+        for line in sec["lines"]:
+            if line["type"] == "ref" and line["section"] in by_name:
+                for _ in range(max(1, int(line.get("repeat") or 1))):
+                    copies = [dict(m, si=si, ref=line["section"]) for m in by_name[line["section"]]]
+                    if copies:
+                        copies[0]["refStart"] = True
+                    out.extend(copies)
+    return out
+
+
+def _dir_texts(m: dict[str, Any]) -> set[str]:
+    return {d["text"] for d in m.get("directions") or []}
+
+
+def expand_repeats(ms: list[dict[str, Any]], enabled: bool = True) -> list[dict[str, int]]:
+    """Expand |: :| repeats with 1./2. endings (+ one D.C./D.S. jump). Returns [{idx, pass}]."""
+    if not enabled:
+        return [{"idx": i, "pass": 1} for i in range(len(ms))]
+    order: list[dict[str, int]] = []
+    i, rep_start, rep_end, pss, guard, prev_volta = 0, 0, -1, 1, 0, None
+    jumped = False
+    taken: set[int] = set()  # each :| is taken once (refs re-use measures)
+
+    def volta_has(v: str | None, p: int) -> bool:
+        return not v or p in [int(x) for x in v.split(".") if x]
+
+    while i < len(ms) and guard < 5000:
+        guard += 1
+        m = ms[i]
+        if pss == 2 and rep_end >= 0 and i > rep_end and not m.get("volta") and prev_volta:
+            pss = 1
+        if m.get("refStart"):
+            rep_start, pss, rep_end = i, 1, -1
+        if m.get("barStart") == "|:" and (pss == 1 or i > rep_end) and not jumped:
+            rep_start, pss, rep_end = i, 1, -1
+        if not volta_has(m.get("volta"), pss if not jumped else 2):
+            prev_volta = m.get("volta")
+            i += 1
+            continue
+        order.append({"idx": i, "pass": pss})
+        prev_volta = m.get("volta")
+        dirs = _dir_texts(m)
+        if jumped and "Fine" in dirs:
+            break
+        if jumped and "To Coda" in dirs:
+            coda = next((k for k in range(i + 1, len(ms)) if "Coda" in _dir_texts(ms[k])), None)
+            if coda is not None:
+                i = coda
+                continue
+        if not jumped and m.get("barEnd") in (":|", ":|:"):
+            if pss == 1 and i not in taken:
+                taken.add(i)
+                pss, rep_end, i = 2, i, rep_start
+                continue
+            pss = 1
+            if m.get("barEnd") == ":|:":
+                rep_start = i + 1
+        if not jumped and dirs & {"D.C.", "D.C. al Fine", "D.C. al Coda", "D.S.", "D.S. al Fine", "D.S. al Coda"}:
+            jumped = True
+            if any(d.startswith("D.S.") for d in dirs):
+                i = next((k for k in range(len(ms)) if "Segno" in _dir_texts(ms[k])), 0)
+            else:
+                i = 0
+            continue
+        i += 1
+    return order
+
+
+def midi_of(n: dict[str, Any], key: T.Key) -> int | None:
+    if n["kind"] != "note":
+        return None
+    return T.degree_to_pitch(key, n["degree"], n.get("acc", ""), n.get("oct", 0) + (n.get("ottava") or 0))["midi"]
+
+
+def stacked_midis(n: dict[str, Any], key: T.Key) -> list[int]:
+    return [T.degree_to_pitch(key, p["degree"], p.get("acc", ""), p.get("oct", 0))["midi"] for p in n.get("stacked") or []]
+
+
+def build_timeline(song: Song, key: str | None = None, repeats: bool = True, strum: str | None = None,
+                   arp: str | None = None) -> dict[str, Any]:
+    """Timeline: played measures with absolute ticks, melody notes, chord events, beats, pattern slots."""
+    k = T.parse_key(key) if key else song["key"]
+    tx = _tx(song, k)
+    ms = collect_measures(song, tx)
+    order = expand_repeats(ms, repeats)
+    played: list[dict[str, Any]] = []
+    sections: list[dict[str, Any]] = []
+    tick, carry = 0, None
+    last_note: dict[str, Any] | None = None
+    for pi, o in enumerate(order):
+        m = ms[o["idx"]]
+        pm = _played_measure(m, o, tick, carry, k, song, strum, arp)
+        carry = pm.pop("_carry")
+        for ev in pm["notes"]:
+            if ev.get("tiedFrom") and last_note and last_note["midi"] == ev["midi"]:
+                last_note["dur"] += ev["dur"]
+                ev["merged"] = True
+            else:
+                last_note = ev
+        pm["notes"] = [e for e in pm["notes"] if not e.pop("merged", False)]
+        for e in pm["notes"]:
+            e.pop("tiedFrom", None)
+        played.append(pm)
+        sec = song["sections"][m["si"]]
+        if not sections or sections[-1]["si"] != m["si"]:
+            sections.append({"si": m["si"], "name": sec.get("name") or f"段落 {m['si'] + 1}", "from": pi, "to": pi,
+                             "startTick": tick, "pass": o["pass"]})
+        else:
+            sections[-1]["to"] = pi
+        tick += m["ticks"]
+    for s in sections:
+        s["endTick"] = played[s["to"]]["start"] + played[s["to"]]["ticks"]
+    return {"played": played, "sections": sections, "total": tick, "key": k["name"], "semis": T.key_distance(song["key"], k),
+            "tempo": song["meta"].get("tempo")}
+
+
+def _played_measure(m: dict[str, Any], o: dict[str, int], tick: int, carry: Any, key: T.Key, song: Song,
+                    strum: str | None, arp: str | None) -> dict[str, Any]:
+    pm: dict[str, Any] = {"idx": o["idx"], "pass": o["pass"], "si": m["si"], "start": tick, "ticks": m["ticks"],
+                          "time": m["time"], "line": m["line"].get("src"), "mi": m.get("mi"), "notes": [], "chords": [],
+                          "beats": [], "slots": []}
+    chords = sorted(m["chords"], key=lambda c: c["tick"])
+    events = []
+    if not chords or chords[0]["tick"] > 0:
+        events.append({"tick": 0, "parsed": carry, "carried": True})
+    events.extend({"tick": c["tick"], "parsed": c["parsed"]} for c in chords)
+    if m["endChords"]:
+        new_carry = m["endChords"][-1]["parsed"]
+    elif chords:
+        new_carry = chords[-1]["parsed"]
+    else:
+        new_carry = carry
+    pm["_carry"] = new_carry
+    for i, e in enumerate(events):
+        end = events[i + 1]["tick"] if i + 1 < len(events) else m["ticks"]
+        if e["parsed"] and not e["parsed"].get("nc") and not e["parsed"].get("unparsed"):
+            pm["chords"].append({"tick": tick + e["tick"], "dur": max(0, end - e["tick"]), "name": T.chord_to_string(e["parsed"]),
+                                 "carried": bool(e.get("carried"))})
+    beat = Q // 2 * 3 if m["time"]["den"] == 8 else Q
+    b = 0
+    while b * beat < m["ticks"] - 1:
+        pm["beats"].append({"tick": tick + b * beat, "accent": b == 0})
+        b += 1
+    for n in m["notes"]:
+        if n["kind"] != "note":
+            continue
+        ev = {"tick": tick + n["tick"], "dur": n["ticks"], "midi": midi_of(n, key), "tiedFrom": bool(n.get("tiedFrom"))}
+        if n.get("stacked"):
+            ev["stacked"] = stacked_midis(n, key)
+        pm["notes"].append(ev)
+    _pattern_slots(pm, m, events, chords, tick, song, strum, arp)
+    return pm
+
+
+def _pattern_slots(pm: dict[str, Any], m: dict[str, Any], events: list[dict[str, Any]], chords: list[dict[str, Any]],
+                   tick: int, song: Song, strum: str | None, arp: str | None) -> None:
+    sec = song["sections"][m["si"]]
+    line = m["line"]
+    arp_s = arp if arp is not None else PT.resolve_for_line(song, sec, line, "arp")
+    strum_s = strum if strum is not None else PT.resolve_for_line(song, sec, line, "strum")
+
+    def chord_at(t: float) -> str | None:
+        ev = [e for e in events if e["tick"] <= t + 0.5]
+        p = ev[-1]["parsed"] if ev else None
+        return T.chord_to_string(p) if p and not p.get("nc") and not p.get("unparsed") else None
+
+    if arp_s:
+        pp = PT.parse_pattern(arp_s, m["time"])
+        for st in PT.arp_bar_steps(pp, [c["tick"] for c in chords], m["ticks"], m["time"]):
+            pm["slots"].append({"tick": tick + st["tick"], "tok": st["tok"], "chord": chord_at(st["tick"]), "kind": "pick",
+                                "accent": st["tick"] == 0, "seg": st["seg"]})
+    elif strum_s:
+        pp = PT.parse_pattern(strum_s, m["time"])
+        st_t = PT.step_ticks(pp, m["time"])
+        i = 0
+        while i * st_t < m["ticks"] - 1 and pp["tokens"]:
+            t = i * st_t
+            pm["slots"].append({"tick": tick + t, "tok": pp["tokens"][i % len(pp["tokens"])], "chord": chord_at(t),
+                                "kind": "strum", "accent": i == 0})
+            i += 1

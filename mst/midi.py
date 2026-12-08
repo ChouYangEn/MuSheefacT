@@ -1,0 +1,115 @@
+"""Song -> Standard MIDI File (format 1), pure Python. Tracks: tempo/meta, melody, chords, click.
+
+Channels / programs / velocities come from config ``export.midi``.
+"""
+from __future__ import annotations
+
+import struct
+from typing import Any
+
+from . import config
+from . import theory as T
+from .grammar import Q
+from .parser import Song
+from .timeline import build_timeline
+
+
+def vlq(n: int) -> bytes:
+    """MIDI variable-length quantity."""
+    n = max(0, int(n))
+    out = [n & 0x7F]
+    n >>= 7
+    while n:
+        out.append((n & 0x7F) | 0x80)
+        n >>= 7
+    return bytes(reversed(out))
+
+
+def _track(events: list[tuple[int, int, bytes]]) -> bytes:
+    """events: (abs_tick, order, raw bytes) -> MTrk chunk with delta times + end-of-track."""
+    events = sorted(events, key=lambda e: (e[0], e[1]))
+    body = bytearray()
+    last = 0
+    for t, _o, data in events:
+        body += vlq(t - last) + data
+        last = t
+    body += vlq(0) + b"\xff\x2f\x00"
+    return b"MTrk" + struct.pack(">I", len(body)) + bytes(body)
+
+
+def _note(t: int, dur: int, ch: int, note: int, vel: int) -> list[tuple[int, int, bytes]]:
+    note = max(0, min(127, note))
+    return [(t, 1, bytes([0x90 | ch, note, vel])), (t + max(1, dur), 0, bytes([0x80 | ch, note, 0]))]
+
+
+def _meta_track(song: Song, scale: int, bpm: int, tl: dict[str, Any]) -> bytes:
+    ev: list[tuple[int, int, bytes]] = []
+    title = (song["meta"].get("title") or "MuSheefect").encode("utf-8")[:120]
+    ev.append((0, 0, b"\xff\x03" + vlq(len(title)) + title))
+    mpq = int(60_000_000 / max(1, bpm))
+    ev.append((0, 0, b"\xff\x51\x03" + mpq.to_bytes(3, "big")))
+    t = song["time"]
+    den_pow = max(0, (t["den"]).bit_length() - 1)
+    ev.append((0, 0, bytes([0xFF, 0x58, 0x04, t["num"], den_pow, 24, 8])))
+    for pm in tl["played"]:
+        for d in pm.get("tempo_changes", []):
+            ev.append((d["tick"] * scale, 0, b"\xff\x51\x03" + int(60_000_000 / d["bpm"]).to_bytes(3, "big")))
+    return _track(ev)
+
+
+def _chord_pitches(name: str, octave: int) -> list[int]:
+    p = T.parse_chord(name)
+    tones = T.chord_tones(p)
+    if not tones:
+        return []
+    root = 12 * (octave + 1) + tones["rootPc"]
+    notes = [root + iv for iv in tones["intervals"]]
+    bass = 12 * octave + tones["bassPc"]
+    return [bass] + notes
+
+
+def song_to_midi(song: Song, key: str | None = None, bpm: int | None = None, click: bool = True,
+                 repeats: bool = True) -> bytes:
+    """Render a parsed song to SMF bytes."""
+    cfg = config.get().get("export", {}).get("midi", {})
+    ppq = int(cfg.get("ppq", 480))
+    scale = max(1, ppq // Q)
+    bpm = int(bpm or song["meta"].get("tempo") or config.get().get("practice", {}).get("default_bpm", 80))
+    tl = build_timeline(song, key=key, repeats=repeats)
+    _tempo_changes(song, tl)
+    mel_ch, ch_ch, cl_ch = int(cfg.get("melody_channel", 0)), int(cfg.get("chord_channel", 1)), int(cfg.get("click_channel", 9))
+    mel: list[tuple[int, int, bytes]] = [(0, 0, bytes([0xC0 | mel_ch, int(cfg.get("melody_program", 0))]))]
+    chd: list[tuple[int, int, bytes]] = [(0, 0, bytes([0xC0 | ch_ch, int(cfg.get("chord_program", 25))]))]
+    clk: list[tuple[int, int, bytes]] = []
+    for pm in tl["played"]:
+        for n in pm["notes"]:
+            if n["midi"] is None:
+                continue
+            for pitch in [n["midi"]] + list(n.get("stacked") or []):
+                mel += _note(n["tick"] * scale, n["dur"] * scale, mel_ch, pitch, int(cfg.get("melody_velocity", 96)))
+        for c in pm["chords"]:
+            for pitch in _chord_pitches(c["name"], int(cfg.get("chord_octave", 3))):
+                chd += _note(c["tick"] * scale, c["dur"] * scale, ch_ch, pitch, int(cfg.get("chord_velocity", 64)))
+        if click:
+            for b in pm["beats"]:
+                note = int(cfg.get("click_accent_note" if b["accent"] else "click_note", 76))
+                clk += _note(b["tick"] * scale, scale * Q // 4, cl_ch, note, int(cfg.get("click_velocity", 70)))
+    tracks = [_meta_track(song, scale, bpm, tl), _track(mel), _track(chd)] + ([_track(clk)] if click else [])
+    header = b"MThd" + struct.pack(">IHHH", 6, 1, len(tracks), ppq)
+    return header + b"".join(tracks)
+
+
+def _tempo_changes(song: Song, tl: dict[str, Any]) -> None:
+    """Attach v2 ``<=80>`` tempo directions to the played measures (absolute ticks)."""
+    for pm in tl["played"]:
+        sec = song["sections"][pm["si"]]
+        changes = []
+        if pm["mi"] == 0 and (sec.get("attrs") or {}).get("tempo"):
+            changes.append({"tick": pm["start"], "bpm": int(sec["attrs"]["tempo"])})
+        line = next((ln for ln in sec["lines"] if ln.get("src") == pm["line"]), None)
+        if line and pm.get("mi") is not None and line.get("measures"):
+            m = line["measures"][pm["mi"]]
+            for d in m.get("directions") or []:
+                if d.get("kind") == "tempo":
+                    changes.append({"tick": pm["start"] + d["tick"], "bpm": d["bpm"]})
+        pm["tempo_changes"] = changes

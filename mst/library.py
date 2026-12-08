@@ -1,0 +1,151 @@
+"""Local file-based song library: <paths.library>/<id>.mst + index.json (+ optional source images)."""
+from __future__ import annotations
+
+import json
+import re
+import time
+import unicodedata
+from pathlib import Path
+from typing import Any
+
+from . import config
+from .parser import parse
+
+_ID_RE = re.compile(r"[^\w\-]+", re.UNICODE)
+
+
+def root() -> Path:
+    p = config.path("library")
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def _index_path() -> Path:
+    return root() / config.get().get("library", {}).get("index_file", "index.json")
+
+
+def slugify(s: str) -> str:
+    s = unicodedata.normalize("NFKC", s or "").strip().lower()
+    s = _ID_RE.sub("-", s).strip("-_")
+    return s[:80] or "song"
+
+
+def safe_id(song_id: str) -> str:
+    """Validate an id coming from a URL/CLI (no path separators, no traversal)."""
+    sid = slugify(song_id)
+    if not sid or sid in (".", ".."):
+        raise ValueError(f"bad id: {song_id!r}")
+    return sid
+
+
+def load_index() -> dict[str, Any]:
+    p = _index_path()
+    if not p.is_file():
+        return {"songs": {}}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return data if isinstance(data.get("songs"), dict) else {"songs": {}}
+    except (ValueError, OSError):
+        return rebuild_index()
+
+
+def _save_index(idx: dict[str, Any]) -> None:
+    tmp = _index_path().with_suffix(".tmp")
+    tmp.write_text(json.dumps(idx, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    tmp.replace(_index_path())
+
+
+def _entry(sid: str, text: str, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    song = parse(text)
+    meta = song["meta"]
+    e = {"id": sid, "title": meta.get("title") or sid, "subtitle": meta.get("subtitle") or "", "key": song["key"]["name"],
+         "tags": meta.get("tags") or [], "format": song["format"], "file": f"{sid}.mst", "updated": int(time.time()),
+         "warnings": len(song["warnings"])}
+    e.update(extra or {})
+    return e
+
+
+def rebuild_index() -> dict[str, Any]:
+    idx: dict[str, Any] = {"songs": {}}
+    for f in sorted(root().glob("*.mst")):
+        idx["songs"][f.stem] = _entry(f.stem, f.read_text(encoding="utf-8"))
+    _save_index(idx)
+    return idx
+
+
+def list_songs() -> list[dict[str, Any]]:
+    return sorted(load_index()["songs"].values(), key=lambda e: -e.get("updated", 0))
+
+
+def get(song_id: str) -> dict[str, Any] | None:
+    sid = safe_id(song_id)
+    f = root() / f"{sid}.mst"
+    if not f.is_file():
+        return None
+    entry = load_index()["songs"].get(sid) or _entry(sid, f.read_text(encoding="utf-8"))
+    return {"id": sid, "text": f.read_text(encoding="utf-8"), "meta": entry}
+
+
+def new_id(text: str) -> str:
+    meta = parse(text)["meta"]
+    base = slugify(meta.get("id") or meta.get("title") or "song")
+    sid, n = base, 2
+    while (root() / f"{sid}.mst").exists():
+        sid, n = f"{base}-{n}", n + 1
+    return sid
+
+
+def save(text: str, song_id: str | None = None, images: list[tuple[str, bytes]] | None = None) -> dict[str, Any]:
+    """Create/overwrite a song. images = [(filename, bytes)] stored under <id>.images/ (source scans)."""
+    sid = safe_id(song_id) if song_id else new_id(text)
+    (root() / f"{sid}.mst").write_text(text, encoding="utf-8", newline="")
+    extra: dict[str, Any] = {}
+    if images:
+        img_dir = root() / f"{sid}.images"
+        img_dir.mkdir(exist_ok=True)
+        names = []
+        for i, (name, data) in enumerate(images):
+            safe = f"{i + 1:02d}-{slugify(Path(name).stem)}{Path(name).suffix.lower()[:5] or '.png'}"
+            (img_dir / safe).write_bytes(data)
+            names.append(safe)
+        extra["source_images"] = names
+    idx = load_index()
+    old = idx["songs"].get(sid, {})
+    if "source_images" in old and "source_images" not in extra:
+        extra["source_images"] = old["source_images"]
+    idx["songs"][sid] = _entry(sid, text, extra)
+    _save_index(idx)
+    return idx["songs"][sid]
+
+
+def delete(song_id: str) -> bool:
+    sid = safe_id(song_id)
+    f = root() / f"{sid}.mst"
+    existed = f.is_file()
+    if existed:
+        f.unlink()
+    img_dir = root() / f"{sid}.images"
+    if img_dir.is_dir():
+        for p in img_dir.iterdir():
+            p.unlink()
+        img_dir.rmdir()
+    idx = load_index()
+    if idx["songs"].pop(sid, None) is not None or existed:
+        _save_index(idx)
+    return existed
+
+
+def search(q: str) -> list[dict[str, Any]]:
+    ql = (q or "").strip().lower()
+    if not ql:
+        return list_songs()
+    out = []
+    for e in list_songs():
+        hay = " ".join([e.get("title", ""), e.get("subtitle", ""), " ".join(e.get("tags") or []), e.get("key", "")]).lower()
+        if ql in hay:
+            out.append(e)
+            continue
+        f = root() / e["file"]
+        if f.is_file() and ql in f.read_text(encoding="utf-8").lower():
+            out.append(dict(e, match="text"))
+    return out

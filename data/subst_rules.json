@@ -1,6 +1,6 @@
 {
  "_schema": "mst-subst/1",
- "_note": "passing: from/to = [degree, family]; ins = {deg, q, bass?, acc?}. alternatives (per-degree beautifications) to be added by the implementer from subst.js alternatives().",
+ "_note": "passing: from/to = [degree, family]; ins = {deg, q, bass?, acc?}. alternatives: typed rule list (field 'kind'): beautify / functional / by_quality = chord alternatives (one legacy rule per add() call of subst.js, why verbatim; match on rel-major degree unless where.basis='tonic'; exclusive rules replace the generic ones; chromatic=false -> added notes must be in the key); passing = extra passing rules (same shape as top-level passing); slash_type / tone_names / function_map / simplify / playability_sub / playability / capo / key_detect / clash / known_set = P0 tables of docs/research/chord-features.md (to be split into top-level keys per its §3.1 once docs/PLAN.md and MST-SPEC §10 are updated).",
  "passing": [
   {
    "f": [
@@ -147,5 +147,3067 @@
    "why": "vi → vi/5 → V：低音先到 5 再換和弦"
   }
  ],
- "alternatives": []
+ "alternatives": [
+  {
+   "id": "S-A1-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "slash": true
+   },
+   "to": {
+    "drop_bass": true
+   },
+   "why": "拿掉低音，回到基本和弦",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A1-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "slash": true,
+    "family": "major",
+    "quality_in": [
+     ""
+    ]
+   },
+   "to": {
+    "quality": "maj7",
+    "keep_bass": true
+   },
+   "why": "加大七度，更柔",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A2-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 1,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "add9"
+   },
+   "why": "更開闊、現代（主和弦最常用的美化）",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A2-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 1,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "maj7"
+   },
+   "why": "柔和、帶爵士味",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A2-3",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 1,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "sus2"
+   },
+   "why": "空靈、懸浮",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A2-4",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 1,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "",
+    "bass_deg": 3
+   },
+   "why": "低音在三音，之後接 IV 或 ii 很順",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A2-5",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 1,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "",
+    "bass_deg": 5
+   },
+   "why": "低音在五音，當作過門",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A3-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 4,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "maj7"
+   },
+   "why": "IV 最常用的美化，柔而亮",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A3-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 4,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "add9"
+   },
+   "why": "更開闊",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A3-3",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 4,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "m"
+   },
+   "why": "借用小調（IV→iv），解決回主和弦時特別動人",
+   "chromatic": true,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A3-4",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 4,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "6"
+   },
+   "why": "復古、溫暖",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A3-5",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 4,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "token": "2m7"
+   },
+   "why": "同功能替代（IV→ii7），低音往下走",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A4-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 5,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "sus4"
+   },
+   "why": "先懸念再解決：Vsus4 → V",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A4-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 5,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "7"
+   },
+   "why": "更想回到主和弦（屬七）",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A4-3",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 5,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "9"
+   },
+   "why": "爵士、R&B 味",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A4-4",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 5,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "",
+    "bass_deg": 7
+   },
+   "why": "低音在三音（如 G/B），往 I 或 vi 走最順",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A4-5",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 5,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "token": "1/5"
+   },
+   "why": "同低音的主和弦第二轉位（I/5），常在 V 之前",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A5-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg_not": [
+     1,
+     4,
+     5
+    ],
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "add9"
+   },
+   "why": "更開闊",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A5-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg_not": [
+     1,
+     4,
+     5
+    ],
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "maj7"
+   },
+   "why": "更柔",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A5-3",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg_not": [
+     1,
+     4,
+     5
+    ],
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "sus2"
+   },
+   "why": "空靈",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A6-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 6,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m7"
+   },
+   "why": "更柔",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A6-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 6,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m9"
+   },
+   "why": "更濃、現代",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A6-3",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 6,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "madd9"
+   },
+   "why": "明亮一點的小和弦",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A6-4",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 6,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "token": "4maj7"
+   },
+   "why": "同功能替代（vi→IVmaj7）",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A6-5",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 6,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m",
+    "bass_deg": 5
+   },
+   "why": "低音在五音（vi/5），接 IV 很順",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A7-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 2,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m7"
+   },
+   "why": "更柔",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A7-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 2,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m9"
+   },
+   "why": "更濃",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A7-3",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 2,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m11"
+   },
+   "why": "現代敬拜常用的開放聲響",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A7-4",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 2,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "token": "4"
+   },
+   "why": "同功能替代（ii→IV）",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A8-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 3,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m7"
+   },
+   "why": "更柔",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A8-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 3,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "token": "1/3"
+   },
+   "why": "同功能、低音不變（iii→I/3），更明亮",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A9-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg_not": [
+     6,
+     2,
+     3
+    ],
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m7"
+   },
+   "why": "更柔",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A9-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "deg_not": [
+     6,
+     2,
+     3
+    ],
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m9"
+   },
+   "why": "更濃",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A10-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "family": "dom"
+   },
+   "to": {
+    "quality": "9"
+   },
+   "why": "爵士味",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A10-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "family": "dom"
+   },
+   "to": {
+    "quality": "13"
+   },
+   "why": "更豐富",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A10-3",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "family": "dom"
+   },
+   "to": {
+    "quality": "7sus4"
+   },
+   "why": "先懸念再解決",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A10-4",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "family": "dom",
+    "deg": 5
+   },
+   "to": {
+    "quality": "sus4"
+   },
+   "why": "去掉七音的懸念版",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A11-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "family_not": "dom",
+    "quality_in": [
+     "sus4",
+     "7sus4"
+    ]
+   },
+   "to": {
+    "quality": ""
+   },
+   "why": "解決回大三和弦（sus4 → 大）",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A11-2",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "family_not": "dom",
+    "quality_in": [
+     "sus4",
+     "7sus4"
+    ]
+   },
+   "to": {
+    "quality": "7"
+   },
+   "why": "解決到屬七",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "S-A12-1",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "quality_in": [
+     "dim"
+    ]
+   },
+   "to": {
+    "quality": "m7b5"
+   },
+   "why": "半減七，比減三和弦柔和",
+   "chromatic": false,
+   "source": "subst.js alternatives()",
+   "legacy": true
+  },
+  {
+   "id": "BEA-I-6",
+   "kind": "beautify",
+   "where": {
+    "mode": "major",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 1,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "6"
+   },
+   "why": "溫暖復古，老歌結尾常用",
+   "chromatic": false,
+   "source": "docs/research/chord-features.md §2.1.1",
+   "legacy": false
+  },
+  {
+   "id": "BEA-ii-madd9",
+   "kind": "beautify",
+   "where": {
+    "mode": "major",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 2,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "madd9"
+   },
+   "why": "憂傷但明亮",
+   "chromatic": false,
+   "source": "docs/research/chord-features.md §2.1.1",
+   "legacy": false
+  },
+  {
+   "id": "BEA-IV-sus2",
+   "kind": "beautify",
+   "where": {
+    "mode": "major",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 4,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "sus2"
+   },
+   "why": "空靈、像在等",
+   "chromatic": false,
+   "source": "docs/research/chord-features.md §2.1.1",
+   "legacy": false
+  },
+  {
+   "id": "BEA-V-7sus4",
+   "kind": "beautify",
+   "where": {
+    "mode": "major",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 5,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "7sus4"
+   },
+   "why": "先懸著再解決（G7sus4 → G7）",
+   "chromatic": false,
+   "source": "docs/research/chord-features.md §2.1.1",
+   "legacy": false
+  },
+  {
+   "id": "BEA-V-IV/V",
+   "kind": "beautify",
+   "where": {
+    "mode": "major",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 5,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "token": "4/5"
+   },
+   "why": "外加低音型：聽起來像 V7sus4，常放在回主和弦之前",
+   "chromatic": false,
+   "source": "docs/research/chord-features.md §2.1.1",
+   "legacy": false
+  },
+  {
+   "id": "BEA-vi-m11",
+   "kind": "beautify",
+   "where": {
+    "mode": "major",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 6,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m11"
+   },
+   "why": "厚實、流動",
+   "chromatic": false,
+   "source": "docs/research/chord-features.md §2.1.1",
+   "legacy": false
+  },
+  {
+   "id": "BEA-vii-V7",
+   "kind": "beautify",
+   "where": {
+    "mode": "major",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 7,
+    "quality_in": [
+     "dim",
+     "m7b5"
+    ]
+   },
+   "to": {
+    "token": "57"
+   },
+   "why": "流行歌幾乎都用 V7 代替七級",
+   "chromatic": false,
+   "source": "docs/research/chord-features.md §2.1.1",
+   "legacy": false
+  },
+  {
+   "id": "FN-1",
+   "kind": "functional",
+   "where": {
+    "mode": "major",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 1,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "token": "6m"
+   },
+   "why": "同一組音的憂鬱版（vi 是 I 的關係小調）",
+   "chromatic": false,
+   "context": {
+    "not_first": true,
+    "not_last": true
+   },
+   "source": "docs/research/chord-features.md §2.2.1",
+   "legacy": false
+  },
+  {
+   "id": "FN-2",
+   "kind": "functional",
+   "where": {
+    "mode": "major",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 1,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "token": "3m"
+   },
+   "why": "比 I 憂鬱一點",
+   "chromatic": false,
+   "context": {
+    "not_first": true,
+    "not_last": true,
+    "melody_avoid_degs_strong": [
+     1
+    ]
+   },
+   "source": "docs/research/chord-features.md §2.2.1",
+   "legacy": false
+  },
+  {
+   "id": "FN-3",
+   "kind": "functional",
+   "where": {
+    "mode": "major",
+    "basis": "rel"
+   },
+   "match": {
+    "deg": 6,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "token": "1"
+   },
+   "why": "同功能替代（vi→I），更明亮",
+   "chromatic": false,
+   "source": "docs/research/chord-features.md §2.2.1",
+   "legacy": false
+  },
+  {
+   "id": "MIN-i-m7",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 1,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m7"
+   },
+   "why": "更柔",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-i-m9",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 1,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m9"
+   },
+   "why": "更濃、現代",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-i-madd9",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 1,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "madd9"
+   },
+   "why": "憂傷但明亮",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-i-m11",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 1,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "m11"
+   },
+   "why": "厚實、流動",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-ii-m7b5",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 2,
+    "quality_in": [
+     "dim"
+    ]
+   },
+   "to": {
+    "quality": "m7b5"
+   },
+   "why": "小調的 ii 用半減七，接 V 更順（Bm7♭5 → E7 → Am）",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-III-maj7",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 3,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "maj7"
+   },
+   "why": "柔和、帶爵士味",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-III-add9",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 3,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "add9"
+   },
+   "why": "更開闊、現代",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-III-6",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 3,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "6"
+   },
+   "why": "溫暖復古",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-iv-m7",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 4,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11",
+     "m6"
+    ]
+   },
+   "to": {
+    "quality": "m7"
+   },
+   "why": "更柔",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-iv-m9",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 4,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11",
+     "m6"
+    ]
+   },
+   "to": {
+    "quality": "m9"
+   },
+   "why": "更濃",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-iv-m6",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 4,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11",
+     "m6"
+    ]
+   },
+   "to": {
+    "quality": "m6"
+   },
+   "why": "Am6 常接在 Am 後面；也是小調 ii–V 裡 ii 的另一種寫法",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-v-V",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 5,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": ""
+   },
+   "why": "小調的 V 借大和弦（E、E7），讓它更想回家",
+   "chromatic": true,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-v-V7",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 5,
+    "family": "minor",
+    "quality_in": [
+     "m",
+     "m7",
+     "m9",
+     "madd9",
+     "m11"
+    ]
+   },
+   "to": {
+    "quality": "7"
+   },
+   "why": "小調的 V 借大和弦（E、E7），讓它更想回家",
+   "chromatic": true,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-V-7",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 5,
+    "family_in": [
+     "major",
+     "dom"
+    ],
+    "quality_in": [
+     "",
+     "7",
+     "sus4",
+     "7sus4",
+     "add9",
+     "9"
+    ]
+   },
+   "to": {
+    "quality": "7"
+   },
+   "why": "更想回到主和弦（屬七）",
+   "chromatic": true,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-V-7sus4",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 5,
+    "family_in": [
+     "major",
+     "dom"
+    ],
+    "quality_in": [
+     "",
+     "7",
+     "sus4",
+     "7sus4",
+     "add9",
+     "9"
+    ]
+   },
+   "to": {
+    "quality": "7sus4"
+   },
+   "why": "先懸念再解決",
+   "chromatic": true,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-V-sus4",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 5,
+    "family_in": [
+     "major",
+     "dom"
+    ],
+    "quality_in": [
+     "",
+     "7",
+     "sus4",
+     "7sus4",
+     "add9",
+     "9"
+    ]
+   },
+   "to": {
+    "quality": "sus4"
+   },
+   "why": "先懸念再解決：Vsus4 → V",
+   "chromatic": true,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-V-7b9",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 5,
+    "family_in": [
+     "major",
+     "dom"
+    ],
+    "quality_in": [
+     "",
+     "7",
+     "sus4",
+     "7sus4",
+     "add9",
+     "9"
+    ]
+   },
+   "to": {
+    "quality": "7b9"
+   },
+   "why": "解決到小和弦前，張力更強（帶點西班牙味）",
+   "chromatic": true,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-VI-maj7",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 6,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "maj7"
+   },
+   "why": "柔、夢幻",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-VI-add9",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 6,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "add9"
+   },
+   "why": "亮、開闊",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-VI-6",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 6,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "6"
+   },
+   "why": "溫暖復古",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-VII-7",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 7,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "7"
+   },
+   "why": "G7 會想去 C（III），小調裡常這樣繞",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-VII-sus4",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 7,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "sus4"
+   },
+   "why": "懸著，下一拍回主和弦",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-VII-add9",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 7,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "add9"
+   },
+   "why": "亮、開闊，敬拜最愛",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "MIN-VII-6",
+   "kind": "beautify",
+   "where": {
+    "mode": "minor",
+    "basis": "tonic"
+   },
+   "match": {
+    "deg": 7,
+    "family": "major",
+    "quality_in": [
+     "",
+     "add9",
+     "maj7",
+     "sus2",
+     "6"
+    ]
+   },
+   "to": {
+    "quality": "6"
+   },
+   "why": "溫暖復古",
+   "chromatic": false,
+   "exclusive": true,
+   "source": "docs/research/chord-features.md §2.1.3",
+   "legacy": false
+  },
+  {
+   "id": "Q-7-7b9",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "quality_in": [
+     "7"
+    ]
+   },
+   "to": {
+    "quality": "7b9"
+   },
+   "why": "解決到小和弦前，張力更強（帶點西班牙味）",
+   "chromatic": true,
+   "context": {
+    "next_family": "minor",
+    "next_root_interval": 5
+   },
+   "source": "docs/research/chord-features.md §2.1.2",
+   "legacy": false
+  },
+  {
+   "id": "Q-7-7#5",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "quality_in": [
+     "7"
+    ]
+   },
+   "to": {
+    "quality": "7#5"
+   },
+   "why": "比屬七更擠、更想解決",
+   "chromatic": true,
+   "context": {
+    "next_family": "minor",
+    "next_root_interval": 5
+   },
+   "source": "docs/research/chord-features.md §2.1.2",
+   "legacy": false
+  },
+  {
+   "id": "Q-dim-dim7",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "quality_in": [
+     "dim"
+    ]
+   },
+   "to": {
+    "quality": "dim7"
+   },
+   "why": "減七：非常緊張，一定要解決；當經過和弦最順",
+   "chromatic": true,
+   "context": {
+    "next_root_interval": 1
+   },
+   "source": "docs/research/chord-features.md §2.1.2",
+   "legacy": false
+  },
+  {
+   "id": "Q-aug-6",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "quality_in": [
+     "aug"
+    ]
+   },
+   "to": {
+    "quality": "6"
+   },
+   "why": "五音一格一格往上爬：C → Caug → C6 → C7",
+   "chromatic": true,
+   "context": {
+    "prev_same_root_major": true
+   },
+   "source": "docs/research/chord-features.md §2.1.2",
+   "legacy": false
+  },
+  {
+   "id": "Q-aug-7",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "quality_in": [
+     "aug"
+    ]
+   },
+   "to": {
+    "quality": "7"
+   },
+   "why": "五音一格一格往上爬：C → Caug → C6 → C7",
+   "chromatic": true,
+   "context": {
+    "prev_same_root_major": true
+   },
+   "source": "docs/research/chord-features.md §2.1.2",
+   "legacy": false
+  },
+  {
+   "id": "Q-5-third",
+   "kind": "beautify",
+   "where": {
+    "mode": "any",
+    "basis": "rel"
+   },
+   "match": {
+    "quality_in": [
+     "5"
+    ]
+   },
+   "to": {
+    "fill_third": true
+   },
+   "why": "補回三音，分出大小調",
+   "chromatic": false,
+   "source": "docs/research/chord-features.md §2.1.2",
+   "legacy": false
+  },
+  {
+   "id": "FLV-maj-add9",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     ""
+    ]
+   },
+   "to": {
+    "quality": "add9"
+   },
+   "why": "亮、開闊，敬拜最愛",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-maj-sus2",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     ""
+    ]
+   },
+   "to": {
+    "quality": "sus2"
+   },
+   "why": "空靈、像在等",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-maj-sus4",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     ""
+    ]
+   },
+   "to": {
+    "quality": "sus4"
+   },
+   "why": "懸著，下一拍回主和弦",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-maj-maj7",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     ""
+    ]
+   },
+   "to": {
+    "quality": "maj7"
+   },
+   "why": "柔、夢幻",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-maj-6",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     ""
+    ]
+   },
+   "to": {
+    "quality": "6"
+   },
+   "why": "溫暖復古",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-m-m7",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     "m"
+    ]
+   },
+   "to": {
+    "quality": "m7"
+   },
+   "why": "比 m 柔和",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-m-madd9",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     "m"
+    ]
+   },
+   "to": {
+    "quality": "madd9"
+   },
+   "why": "憂傷但明亮",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-m-m9",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     "m"
+    ]
+   },
+   "to": {
+    "quality": "m9"
+   },
+   "why": "更深的憂傷",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-7-7sus4",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     "7"
+    ]
+   },
+   "to": {
+    "quality": "7sus4"
+   },
+   "why": "先懸著再解決（G7sus4 → G7）",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-7-9",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     "7"
+    ]
+   },
+   "to": {
+    "quality": "9"
+   },
+   "why": "爵士、藍調味",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-7-13",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     "7"
+    ]
+   },
+   "to": {
+    "quality": "13"
+   },
+   "why": "更厚的屬和弦",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-m7-m9",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     "m7"
+    ]
+   },
+   "to": {
+    "quality": "m9"
+   },
+   "why": "更深",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-m7-m11",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     "m7"
+    ]
+   },
+   "to": {
+    "quality": "m11"
+   },
+   "why": "敬拜常用（Em11、Am11）",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-maj7-maj9",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     "maj7"
+    ]
+   },
+   "to": {
+    "quality": "maj9"
+   },
+   "why": "更夢幻",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "FLV-maj7-add9",
+   "kind": "by_quality",
+   "match": {
+    "quality_in": [
+     "maj7"
+    ]
+   },
+   "to": {
+    "quality": "add9"
+   },
+   "why": "回到亮一點",
+   "chromatic": false,
+   "open_only": true,
+   "source": "docs/research/chord-features.md §2.1.4 (website FLAVOR)",
+   "legacy": false
+  },
+  {
+   "id": "N1",
+   "kind": "passing",
+   "f": [
+    4,
+    "major"
+   ],
+   "t": [
+    1,
+    "major"
+   ],
+   "ins": {
+    "deg": 5,
+    "q": "",
+    "bass": 7
+   },
+   "why": "IV → V/7 → I：4 → 5/7 → 1，更想回家",
+   "min_ticks": 72,
+   "min_syllables": 2,
+   "source": "docs/research/chord-features.md §2.3",
+   "legacy": false
+  },
+  {
+   "id": "N2",
+   "kind": "passing",
+   "f": [
+    1,
+    "major"
+   ],
+   "t": [
+    2,
+    "minor"
+   ],
+   "ins": {
+    "deg": 1,
+    "acc": "#",
+    "q": "dim7"
+   },
+   "why": "I → ♯I°7 → ii：低音半音往上走（經過減七）",
+   "min_ticks": 48,
+   "min_syllables": 2,
+   "source": "docs/research/chord-features.md §2.3",
+   "legacy": false
+  },
+  {
+   "id": "N3",
+   "kind": "passing",
+   "f": [
+    1,
+    "major"
+   ],
+   "t": [
+    2,
+    "minor"
+   ],
+   "ins": {
+    "deg": 6,
+    "q": "",
+    "bass": 1,
+    "bass_acc": "#"
+   },
+   "why": "I → VI/♯1 → ii：A 是 Dm 的屬和弦，低音 1→♯1→2",
+   "min_ticks": 48,
+   "min_syllables": 2,
+   "source": "docs/research/chord-features.md §2.3",
+   "legacy": false
+  },
+  {
+   "id": "N5",
+   "kind": "passing",
+   "f": [
+    5,
+    "major"
+   ],
+   "t": [
+    6,
+    "minor"
+   ],
+   "ins": {
+    "deg": 3,
+    "q": "",
+    "bass": 5,
+    "bass_acc": "#"
+   },
+   "why": "V → III/♯5 → vi：低音 5→♯5→6 半音爬上去",
+   "min_ticks": 48,
+   "min_syllables": 2,
+   "source": "docs/research/chord-features.md §2.3",
+   "legacy": false
+  },
+  {
+   "id": "N7",
+   "kind": "passing",
+   "f": [
+    4,
+    "major"
+   ],
+   "t": [
+    5,
+    "major"
+   ],
+   "ins": {
+    "deg": 2,
+    "q": "",
+    "bass": 4,
+    "bass_acc": "#"
+   },
+   "why": "IV → II/♯4 → V：D 是 G 的屬和弦，低音 4→♯4→5",
+   "min_ticks": 48,
+   "min_syllables": 2,
+   "source": "docs/research/chord-features.md §2.3",
+   "legacy": false
+  },
+  {
+   "id": "N8",
+   "kind": "passing",
+   "f": [
+    4,
+    "major"
+   ],
+   "t": [
+    6,
+    "minor"
+   ],
+   "ins": {
+    "deg": 5,
+    "q": ""
+   },
+   "why": "IV → V → vi：低音 4→5→6 一路往上（王道進行的走法）",
+   "min_ticks": 96,
+   "min_syllables": 2,
+   "source": "docs/research/chord-features.md §2.3",
+   "legacy": false
+  },
+  {
+   "id": "N10",
+   "kind": "passing",
+   "f": [
+    1,
+    "major"
+   ],
+   "t": [
+    4,
+    "major"
+   ],
+   "ins": {
+    "deg": 1,
+    "q": "7"
+   },
+   "why": "I → I7 → IV：把 I 變成 IV 的屬和弦，更想往前走",
+   "min_ticks": 48,
+   "min_syllables": 2,
+   "source": "docs/research/chord-features.md §2.3",
+   "legacy": false
+  },
+  {
+   "id": "N17",
+   "kind": "passing",
+   "f": [
+    6,
+    "minor"
+   ],
+   "t": [
+    2,
+    "minor"
+   ],
+   "ins": {
+    "deg": 6,
+    "q": "7"
+   },
+   "why": "vi → VI7 → ii：Am 變成 A7，更想去 Dm",
+   "min_ticks": 48,
+   "min_syllables": 2,
+   "source": "docs/research/chord-features.md §2.3",
+   "legacy": false
+  },
+  {
+   "id": "SLASH-inversion",
+   "kind": "slash_type",
+   "type": "inversion",
+   "why": "低音 {Y} 是這個和弦本來就有的{tone}，和弦沒變，只是換了最低音，讓低音走得順。",
+   "source": "docs/research/chord-features.md §3.1 slash_types"
+  },
+  {
+   "id": "SLASH-iv_v",
+   "kind": "slash_type",
+   "type": "iv_v",
+   "why": "低音 {Y} 比根音高一個全音，聽起來像 {Y}7sus4／{Y}11：柔柔的張力，常放在回主和弦之前（G/A → D、F/G → C）。",
+   "source": "docs/research/chord-features.md §3.1 slash_types"
+  },
+  {
+   "id": "SLASH-added",
+   "kind": "slash_type",
+   "type": "added",
+   "why": "低音 {Y} 不在這個和弦裡，會變成新的顏色，常用在段落結尾、準備回到主和弦。",
+   "source": "docs/research/chord-features.md §3.1 slash_types"
+  },
+  {
+   "id": "SLASH-tones",
+   "kind": "tone_names",
+   "names": {
+    "0": "根音",
+    "3": "三音",
+    "4": "三音",
+    "7": "五音",
+    "6": "五音",
+    "8": "五音",
+    "10": "七音",
+    "11": "七音",
+    "9": "六音",
+    "2": "九音",
+    "5": "十一音"
+   }
+  },
+  {
+   "id": "FUNCTIONS",
+   "kind": "function_map",
+   "source": "docs/research/chord-features.md §3.1 functions",
+   "major": {
+    "1": "T",
+    "2": "S",
+    "3": "T",
+    "4": "S",
+    "5": "D",
+    "6": "T",
+    "7": "D"
+   },
+   "minor": {
+    "1": "T",
+    "2": "S",
+    "3": "T",
+    "4": "S",
+    "5": "D",
+    "6": "S",
+    "7": "D"
+   },
+   "labels": {
+    "T": "在家",
+    "S": "出門",
+    "D": "想回家",
+    "chromatic": "調外"
+   }
+  },
+  {
+   "id": "SIMPLIFY",
+   "kind": "simplify",
+   "source": "docs/research/chord-features.md §2.8",
+   "map": {
+    "maj7": {
+     "basic": "maj7",
+     "triad": ""
+    },
+    "maj9": {
+     "basic": "",
+     "triad": ""
+    },
+    "maj13": {
+     "basic": "",
+     "triad": ""
+    },
+    "maj7#11": {
+     "basic": "",
+     "triad": ""
+    },
+    "6": {
+     "basic": "",
+     "triad": ""
+    },
+    "69": {
+     "basic": "",
+     "triad": ""
+    },
+    "add9": {
+     "basic": "",
+     "triad": ""
+    },
+    "sus2": {
+     "basic": "sus2",
+     "triad": ""
+    },
+    "sus4": {
+     "basic": "sus4",
+     "triad": ""
+    },
+    "7": {
+     "basic": "7",
+     "triad": ""
+    },
+    "9": {
+     "basic": "7",
+     "triad": ""
+    },
+    "11": {
+     "basic": "7",
+     "triad": ""
+    },
+    "13": {
+     "basic": "7",
+     "triad": ""
+    },
+    "7b9": {
+     "basic": "7",
+     "triad": ""
+    },
+    "7#9": {
+     "basic": "7",
+     "triad": ""
+    },
+    "7b5": {
+     "basic": "7",
+     "triad": ""
+    },
+    "7#5": {
+     "basic": "7",
+     "triad": ""
+    },
+    "7sus4": {
+     "basic": "7",
+     "triad": ""
+    },
+    "9sus4": {
+     "basic": "7",
+     "triad": ""
+    },
+    "m7": {
+     "basic": "m7",
+     "triad": "m"
+    },
+    "m9": {
+     "basic": "m7",
+     "triad": "m"
+    },
+    "m11": {
+     "basic": "m7",
+     "triad": "m"
+    },
+    "m13": {
+     "basic": "m7",
+     "triad": "m"
+    },
+    "madd9": {
+     "basic": "m7",
+     "triad": "m"
+    },
+    "m6": {
+     "basic": "m7",
+     "triad": "m"
+    },
+    "mmaj7": {
+     "basic": "m",
+     "triad": "m"
+    },
+    "m7b5": {
+     "basic": "m7b5",
+     "triad": "@dim"
+    },
+    "dim": {
+     "basic": "dim",
+     "triad": "@dim"
+    },
+    "dim7": {
+     "basic": "dim7",
+     "triad": "@dim"
+    },
+    "aug": {
+     "basic": "",
+     "triad": ""
+    },
+    "5": {
+     "basic": "@third",
+     "triad": "@third"
+    }
+   },
+   "dim_replace": {
+    "major": {
+     "7": "57"
+    },
+    "minor": {
+     "2": "4m"
+    }
+   },
+   "keep_v7": true,
+   "slash": {
+    "inversion": "drop_bass",
+    "added": "drop_bass",
+    "iv_v": {
+     "basic": "57sus4",
+     "triad": "5"
+    }
+   },
+   "why": {
+    "strip": "拿掉延伸音，回到{to}",
+    "slash": "拿掉低音，回到基本和弦",
+    "dim": "流行歌幾乎都用 V7 代替七級",
+    "drop": "經過和弦，拿掉後時值併入前一個和弦",
+    "functional": "同功能替代（{func}），用你會的和弦",
+    "capo": "夾 capo {capo}，用 {shape} 調的手型"
+   }
+  },
+  {
+   "id": "PLAY-SUBS",
+   "kind": "playability_sub",
+   "source": "docs/research/chord-features.md §2.6.4",
+   "rules": [
+    {
+     "family": "major",
+     "try": [
+      "maj7",
+      "add9",
+      "sus2"
+     ],
+     "why": "不用橫按的近親：{to} 只要三根手指，聲音更柔"
+    },
+    {
+     "family": "minor",
+     "try": [
+      "m7"
+     ],
+     "why": "{to} 不用橫按，聽起來更柔"
+    }
+   ]
+  },
+  {
+   "id": "PLAY-COST",
+   "kind": "playability",
+   "source": "docs/research/chord-features.md §2.6.1",
+   "weights": {
+    "barre_big": 4,
+    "barre_small": 2,
+    "span_free": 3,
+    "span_each": 2,
+    "base_over_5": 1,
+    "base_over_9": 2,
+    "fingers_free": 3,
+    "finger_each": 0.5,
+    "inner_mute": 2,
+    "bass_wrong_slash": 3,
+    "bass_wrong": 1,
+    "open_string": -0.3,
+    "unknown_voicing": 8
+   },
+   "levels": [
+    {
+     "level": 1,
+     "max": 1,
+     "open": true,
+     "label": "入門"
+    },
+    {
+     "level": 2,
+     "max": 3,
+     "label": "簡單"
+    },
+    {
+     "level": 3,
+     "max": 6,
+     "label": "橫按"
+    },
+    {
+     "level": 4,
+     "max": null,
+     "label": "進階"
+    }
+   ]
+  },
+  {
+   "id": "CAPO",
+   "kind": "capo",
+   "source": "docs/research/chord-features.md §2.6.3",
+   "max_capo": 7,
+   "per_fret": 0.4,
+   "zero_bonus": -3,
+   "high_from": 5,
+   "high_each": 1,
+   "top": 3,
+   "shapes": [
+    "C",
+    "G",
+    "D",
+    "A",
+    "E"
+   ]
+  },
+  {
+   "id": "KEY-DETECT",
+   "kind": "key_detect",
+   "source": "docs/research/chord-features.md §2.9.1",
+   "fit": {
+    "diatonic": 1.0,
+    "diatonic_ext_out": 0.8,
+    "common_chromatic": 0.6,
+    "other": -0.5
+   },
+   "bonus": {
+    "first_tonic": 0.15,
+    "last_tonic": 0.25,
+    "v_i": 0.05,
+    "v_i_cap": 0.3,
+    "minor_V": 0.05,
+    "minor_V_cap": 0.2,
+    "melody_end": 0.2
+   },
+   "softmax_temp": 8,
+   "warn_margin": 0.15
+  },
+  {
+   "id": "CLASH",
+   "kind": "clash",
+   "source": "docs/research/chord-features.md §2.9.3",
+   "severity": {
+    "chord": 0,
+    "tension": 0.1,
+    "mild": 0.4,
+    "avoid": 1.0
+   },
+   "families": {
+    "major": {
+     "chord": [
+      0,
+      4,
+      7
+     ],
+     "tension": [
+      2,
+      9
+     ],
+     "mild": [
+      6,
+      10,
+      11
+     ],
+     "avoid": [
+      5,
+      1,
+      3,
+      8
+     ]
+    },
+    "minor": {
+     "chord": [
+      0,
+      3,
+      7
+     ],
+     "tension": [
+      2,
+      5,
+      10
+     ],
+     "mild": [
+      9
+     ],
+     "avoid": [
+      1,
+      4,
+      8,
+      11
+     ]
+    },
+    "dom": {
+     "chord": [
+      0,
+      4,
+      7,
+      10
+     ],
+     "tension": [
+      2,
+      9
+     ],
+     "mild": [
+      1,
+      3,
+      8
+     ],
+     "avoid": [
+      5,
+      11
+     ]
+    },
+    "dim": {
+     "chord": [
+      0,
+      3,
+      6,
+      10
+     ],
+     "tension": [
+      2,
+      5,
+      9
+     ],
+     "mild": [],
+     "avoid": [
+      4,
+      7,
+      11
+     ]
+    },
+    "sus4": {
+     "chord": [
+      0,
+      5,
+      7
+     ],
+     "tension": [
+      2,
+      10
+     ],
+     "mild": [
+      9
+     ],
+     "avoid": [
+      3,
+      4
+     ]
+    },
+    "sus2": {
+     "chord": [
+      0,
+      2,
+      7
+     ],
+     "tension": [
+      9,
+      10,
+      5
+     ],
+     "mild": [
+      11
+     ],
+     "avoid": [
+      1
+     ]
+    }
+   },
+   "beat_weight": {
+    "downbeat": 1.0,
+    "mid_bar": 0.8,
+    "beat": 0.6,
+    "offbeat": 0.3
+   },
+   "dur_cap": 2,
+   "nct_factor": 0.2,
+   "flag_sum": 1.0,
+   "fix_quality": {
+    "5": "sus4",
+    "2": "add9",
+    "11": "maj7",
+    "10": "7",
+    "9": "6"
+   },
+   "why": "旋律的 {note} 和和弦 {chord} 衝突（{interval}），建議 {fix}"
+  },
+  {
+   "id": "c_6p2",
+   "kind": "known_set",
+   "name": "C 調 6＋2",
+   "chords": [
+    "C",
+    "Dm",
+    "Em",
+    "F",
+    "G",
+    "Am",
+    "G7",
+    "E7"
+   ],
+   "source": "docs/research/chord-features.md §2.8.3"
+  },
+  {
+   "id": "g_6p2",
+   "kind": "known_set",
+   "name": "G 調 6＋2",
+   "chords": [
+    "G",
+    "Am",
+    "Bm",
+    "C",
+    "D",
+    "Em",
+    "D7",
+    "B7"
+   ],
+   "source": "docs/research/chord-features.md §2.8.3"
+  },
+  {
+   "id": "open8",
+   "kind": "known_set",
+   "name": "入門 8 個",
+   "chords": [
+    "C",
+    "G",
+    "Am",
+    "Em",
+    "D",
+    "Dm",
+    "E",
+    "A"
+   ],
+   "source": "docs/research/chord-features.md §2.8.3"
+  },
+  {
+   "id": "g_family",
+   "kind": "known_set",
+   "name": "G 家族",
+   "chords": [
+    "G",
+    "Cadd9",
+    "Em7",
+    "Dsus4",
+    "D",
+    "G/B",
+    "A7sus4",
+    "Am7"
+   ],
+   "source": "docs/research/chord-features.md §2.8.3"
+  },
+  {
+   "id": "learn_c",
+   "kind": "known_set",
+   "name": "C 調學習順序",
+   "chords": [
+    "Am",
+    "Em",
+    "C",
+    "G",
+    "Dm",
+    "F"
+   ],
+   "source": "docs/research/chord-features.md §2.8.3"
+  }
+ ]
 }
