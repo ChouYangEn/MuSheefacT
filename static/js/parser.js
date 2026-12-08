@@ -479,7 +479,7 @@
     function chordEvent(c, t, extra) {
       const info = chordTokenInfo(c.v);
       const ev = Object.assign({ name: info.name, tick: t, parsed: T.parseChord(info.name), src: { ln, a: c.a, b: c.b } }, extra || {});
-      if (info.optional) ev.optional = true;
+      if (info.optional) { ev.optional = true; ev.parsed.optional = true; } // renderers draw (G)
       return ev;
     }
     function flushChords(t, noteTicks) {
@@ -748,9 +748,13 @@
     if (km) out = out.replace(/^(\s*key\s*:\s*)(\S+)/m, '$1' + target.name);
     else out = 'key: ' + target.name + '\n' + out;
     out = out.replace(/\[([^\]\n]*)\]/g, (m, inner) => {
-      const c = T.parseChord(inner);
+      // section header with @key= (v2): transpose the section key too
+      if (/@key=/.test(inner)) return '[' + inner.replace(/@key=(\S+)/, (mm, kv) => '@key=' + T.transposeKey(T.parseKey(kv), semis).name) + ']';
+      const info = chordTokenInfo(inner.trim());
+      const c = T.parseChord(info.name);
       if (c.nc || c.unparsed || !c.root) return m;
-      return '[' + T.chordToString(T.transposeChord(c, semis, target, key)) + ']';
+      const name = T.chordToString(T.transposeChord(c, semis, target, key));
+      return '[' + (info.optional ? '(' + name + ')' : name) + ']';
     });
     // chord: definitions are voicings → drop names that no longer match? keep as is.
     return out;

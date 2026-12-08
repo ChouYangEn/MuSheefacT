@@ -23,11 +23,14 @@
   function bassOf(parsed, interval, key) { return nameOf(T.mod(parsed.pc + interval, 12), key); }
 
   /* ---------------- data ---------------- */
-  let PASS = [], ALT_RULES = [];
+  let PASS = [], ALT_RULES = [];  // ALT_RULES: chord alternatives only (typed lists also carry passing / P0 tables)
   const PROGRESSIONS = [];
   function load(substRules, progressions) {
     PASS = ((substRules && substRules.passing) || []).slice();
-    ALT_RULES = ((substRules && substRules.alternatives) || []).slice();
+    const alts = ((substRules && substRules.alternatives) || []).slice();
+    ALT_RULES = alts;
+    // typed lists (mst/subst.py) also carry extra passing rules: kind 'passing', same shape as top-level passing
+    alts.filter(r => r && r.kind === 'passing' && r.f && r.t && r.ins).forEach(r => PASS.push(r));
     PROGRESSIONS.length = 0;
     (((progressions && progressions.progressions) || [])).forEach(p => PROGRESSIONS.push(Object.assign({}, p)));
     return api;
@@ -54,8 +57,9 @@
       return nameOf(degPc(+d, ctx.key), ctx.key);
     });
   }
-  function alternativesFromRules(parsed, key) {
+  function alternativesFromRules(parsed, key, occ) {
     if (!parsed || parsed.nc || parsed.unparsed || !parsed.root) return [];
+    if (ALT_RULES.some(r => r && r.kind)) return typedAlternatives(parsed, key, occ);
     const q = T.normalizeQuality(parsed.quality || '');
     const ctx = { r: rootName(parsed), q, fam: family(q), deg: degOf(parsed.pc, key), slash: !!parsed.bass, bass: parsed.bass || '', key };
     const out = [];
@@ -68,9 +72,105 @@
     return out;
   }
 
+  /* ---- typed rule list (mst/subst.py shape): {id, kind, where:{mode,basis}, match:{…}, to:{…}, why, chromatic, exclusive, open_only, context} ---- */
+  const MINOR_STEPS = [0, 2, 3, 5, 7, 8, 10];
+  const CHORD_KINDS = ['beautify', 'functional'];
+  function degTonic(pc, key) { const steps = key.mode === 'minor' ? MINOR_STEPS : MAJOR_STEPS; const i = steps.indexOf(T.mod(pc - key.pc, 12)); return i >= 0 ? i + 1 : 0; }
+  function degPcBasis(deg, key, acc, basis) {
+    let base;
+    if (basis === 'tonic') { const steps = key.mode === 'minor' ? MINOR_STEPS : MAJOR_STEPS; base = key.pc + steps[deg - 1]; }
+    else base = key.relMajor.pc + MAJOR_STEPS[deg - 1];
+    return T.mod(base + (acc === '#' ? 1 : acc === 'b' ? -1 : 0), 12);
+  }
+  function nameOfAcc(pc, key, acc) { if (acc === '#') return T.pcToName(pc, false); if (acc === 'b') return T.pcToName(pc, true); return T.pcToName(pc, key.useFlats); }
+  /** degree token "1 5/7 6m 4maj7 #4dim" → chord name (non-matching tokens are chord names) */
+  function resolveToken(tok, key, basis) {
+    const m = /^([#b]?)([1-7])([^\/]*)(?:\/([#b]?)([1-7]))?$/.exec(tok);
+    if (!m) return tok;
+    const root = nameOfAcc(degPcBasis(+m[2], key, m[1], basis), key, m[1] || null);
+    const bass = m[5] ? '/' + nameOfAcc(degPcBasis(+m[5], key, m[4], basis), key, m[4] || null) : '';
+    return root + (m[3] || '') + bass;
+  }
+  function scalePcs(key) {
+    const out = new Set();
+    if (key.mode === 'minor') { MINOR_STEPS.forEach(s => out.add(T.mod(key.pc + s, 12))); out.add(T.mod(key.pc + 9, 12)); out.add(T.mod(key.pc + 11, 12)); }
+    else MAJOR_STEPS.forEach(s => out.add(T.mod(key.pc + s, 12)));
+    return out;
+  }
+  /** pitch classes the new chord ADDS that are outside the key */
+  function diatonicCheck(newName, old, key) {
+    const nt = T.chordTones(T.parseChord(newName)); const ot = T.chordTones(old) || { pcs: [] };
+    if (!nt) return [];
+    const pcs = new Set(nt.pcs.concat(nt.bassPc != null ? [nt.bassPc] : []));
+    const scale = scalePcs(key);
+    return Array.from(pcs).filter(p => ot.pcs.indexOf(p) < 0 && p !== ot.bassPc && !scale.has(p));
+  }
+  function typedMatch(rule, ctx) {
+    const where = rule.where || {};
+    if ((where.mode || 'any') !== 'any' && where.mode !== ctx.mode) return false;
+    const m = rule.match || {};
+    const deg = where.basis === 'tonic' ? ctx.degT : ctx.degR;
+    return ((!('slash' in m) && !ctx.slash) || m.slash === ctx.slash)
+      && (!('deg' in m) || m.deg === deg)
+      && (!('deg_not' in m) || m.deg_not.indexOf(deg) < 0)
+      && (!('family' in m) || m.family === ctx.fam)
+      && (!('family_in' in m) || m.family_in.indexOf(ctx.fam) >= 0)
+      && (!('family_not' in m) || m.family_not !== ctx.fam)
+      && (!('quality_in' in m) || m.quality_in.indexOf(ctx.q) >= 0);
+  }
+  function contextOk(rule, occ, parsed) {
+    const cx = rule.context; if (!cx) return true;
+    const needsNeighbour = Object.keys(cx).some(k => /^(next_|prev_)/.test(k));
+    if (!occ) return !needsNeighbour;
+    const nxt = occ.next, prv = occ.prev;
+    if (cx.not_first && occ.first) return false;
+    if (cx.not_last && occ.last) return false;
+    if ('next_family' in cx && !(nxt && family(nxt.quality) === cx.next_family)) return false;
+    if ('next_root_interval' in cx && !(nxt && nxt.pc != null && T.mod(nxt.pc - parsed.pc, 12) === cx.next_root_interval)) return false;
+    if (cx.prev_same_root_major && !(prv && prv.pc === parsed.pc && family(prv.quality) === 'major')) return false;
+    return true;
+  }
+  function targetName(rule, parsed, key, q) {
+    const to = rule.to || {};
+    const r = rootName(parsed);
+    const basis = (rule.where || {}).basis || 'rel';
+    if (to.drop_bass) return r + q;
+    if ('token' in to) return resolveToken(to.token, key, basis);
+    if (to.fill_third) return r + (scalePcs(key).has(T.mod(parsed.pc + 4, 12)) ? '' : 'm');
+    const name = r + (to.quality != null ? to.quality : q);
+    if (to.keep_bass && parsed.bass) return name + '/' + parsed.bass;
+    if ('bass_deg' in to) return name + '/' + nameOfAcc(degPcBasis(to.bass_deg, key, null, basis), key);
+    return name;
+  }
+  function isOpenVoicing(v) { return !!(v && v.frets.some(f => f === 0) && v.frets.every(f => f <= 4)); }
+  /** port of mst/subst.py alternatives(): exclusive rules win; by_quality flavours when nothing matched; diatonic filter */
+  function typedAlternatives(parsed, key, occ, opts) {
+    opts = opts || {};
+    const diatonic = opts.diatonic !== false;
+    const kinds = opts.kinds || CHORD_KINDS;
+    const q = T.normalizeQuality(parsed.quality || '');
+    const ctx = { q, fam: family(q), degR: degOf(parsed.pc, key), degT: degTonic(parsed.pc, key), mode: key.mode, slash: !!parsed.bass };
+    let rules = ALT_RULES.filter(r => kinds.indexOf(r.kind) >= 0 && typedMatch(r, ctx) && contextOk(r, occ, parsed));
+    if (rules.some(r => r.exclusive)) rules = rules.filter(r => r.exclusive);
+    if (!rules.length) rules = ALT_RULES.filter(r => r.kind === 'by_quality' && ((r.match || {}).quality_in || []).indexOf(q) >= 0 && !ctx.slash);
+    const orig = T.chordToString(parsed);
+    const out = [];
+    const C = global.MstChords;
+    rules.forEach(r => {
+      const name = targetName(r, parsed, key, q);
+      if (!name || name === orig || out.some(o => o.name === name)) return;
+      if (r.open_only && C && !isOpenVoicing(C.voicing(name))) return;
+      if (diatonic && !r.chromatic && diatonicCheck(name, parsed, key).length) return;
+      const item = { name, why: r.why || '', id: r.id, kind: r.kind, legacy: !!r.legacy };
+      if (r.chromatic) item.chromatic = true;
+      out.push(item);
+    });
+    return out;
+  }
+
   /** alternatives for one chord in the song's key: data rules when present, else the built-in port */
-  function alternatives(parsed, key) {
-    if (ALT_RULES.length) return alternativesFromRules(parsed, key);
+  function alternatives(parsed, key, occ) {
+    if (ALT_RULES.length) return alternativesFromRules(parsed, key, occ);
     return alternativesBuiltin(parsed, key);
   }
   /** port of the reference subst.js alternatives() — fallback while data/subst_rules.json has no "alternatives" */
@@ -190,12 +290,12 @@
   /** replace [from] → [to] in chord tokens; all=false → first only */
   function replaceChord(text, from, to, all) {
     const lines = text.split('\n');
-    const re = new RegExp('\\[\\s*' + esc(from) + '\\s*\\]', 'g');
+    const re = new RegExp('\\[\\s*(\\(\\s*)?' + esc(from) + '(\\s*\\))?\\s*\\]', 'g'); // also [(X)] optional chords
     let n = 0;
     for (let i = 0; i < lines.length; i++) {
       if (!isContentLine(lines[i])) continue;
       if (/^\s*(w\d*|wt|v[2-9]w)\s*:/.test(lines[i])) continue;
-      lines[i] = lines[i].replace(re, () => { if (!all && n) return '[' + from + ']'; n++; return '[' + to + ']'; });
+      lines[i] = lines[i].replace(re, (m0, po, pc) => { if (!all && n) return m0; n++; return '[' + (po && pc ? '(' + to + ')' : to) + ']'; });
       if (!all && n) break;
     }
     return { text: lines.join('\n'), n };
@@ -316,6 +416,6 @@
     return lines.join('\n');
   }
 
-  const api = { load, suggestions, alternatives, alternativesBuiltin, alternativesFromRules, replaceChord, applyPassing, family, degOf, PROGRESSIONS, progressionChords, sectionChords, planProgression, applyPlan, get PASS() { return PASS; }, get ALT_RULES() { return ALT_RULES; } };
+  const api = { load, suggestions, alternatives, alternativesBuiltin, alternativesFromRules, replaceChord, applyPassing, family, degOf, PROGRESSIONS, progressionChords, sectionChords, planProgression, applyPlan, resolveToken, typedAlternatives, diatonicCheck, get PASS() { return PASS; }, get ALT_RULES() { return ALT_RULES; } };
   global.MstSubst = api;
 })(typeof window !== 'undefined' ? window : globalThis);

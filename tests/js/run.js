@@ -67,7 +67,7 @@ section('data tables');
   eq(PT.PICKS.length, pt.picks.length, 'patterns: picks loaded');
   eq(PT.arpBarSteps('T1213121', [96], 192, { num: 4, den: 4 }).map(s => s.tok).join(''), 'T121T121', 'patterns: arp slice restarts at T on chord change');
   eq(SB.PROGRESSIONS.length, readJson('progressions').progressions.length, 'subst: progressions loaded');
-  eq(SB.PASS.length, readJson('subst_rules').passing.length, 'subst: passing rules loaded');
+  { const sr0 = readJson('subst_rules'); eq(SB.PASS.length, sr0.passing.length + (sr0.alternatives || []).filter(r => r.kind === 'passing' && r.f && r.t && r.ins).length, 'subst: passing rules loaded (top-level + typed extras)'); }
   eq(SB.progressionChords(T.parseKey('D'), '1 5/7 6m 4'), ['D', 'A/C#', 'Bm', 'G'], 'subst: progression in D');
   // alternatives: data rules when present, built-in port otherwise
   const sr = readJson('subst_rules');
@@ -76,8 +76,16 @@ section('data tables');
   if (sr.alternatives && sr.alternatives.length) {
     const viaData = SB.alternatives(T.parseChord('G'), T.parseKey('G')).map(a => a.name);
     ok(viaData.length > 0, 'subst: data-driven alternatives produce suggestions', JSON.stringify(viaData));
-    const same = ['C', 'F', 'G', 'Am', 'Dm', 'Em', 'G7', 'Gsus4', 'Bdim', 'G/B'].every(n => JSON.stringify(SB.alternativesFromRules(T.parseChord(n), T.parseKey('C')).map(a => a.name).sort()) === JSON.stringify(SB.alternativesBuiltin(T.parseChord(n), T.parseKey('C')).map(a => a.name).sort()));
-    if (!same) { console.log('  ! data alternatives differ from the built-in port (reconcile docs/notes/frontend.md)'); }
+    // the legacy rules (one per add() of the reference subst.js) must cover the built-in port's suggestions in major keys
+    if (sr.alternatives.some(r => r.kind)) {
+      const missing = [];
+      ['C', 'F', 'G', 'Am', 'Dm', 'Em', 'G7', 'Gsus4', 'G/B', 'C/E'].forEach(n => {
+        const dataNames = SB.typedAlternatives(T.parseChord(n), T.parseKey('C'), null, { diatonic: false, kinds: ['beautify', 'functional', 'by_quality'] }).map(a => a.name);
+        SB.alternativesBuiltin(T.parseChord(n), T.parseKey('C')).forEach(a => { if (dataNames.indexOf(a.name) < 0) missing.push(n + '→' + a.name); });
+      });
+      ok(!missing.length, 'subst: typed data rules cover the reference alternatives', missing.join(', '));
+      eq(SB.resolveToken('5/7', T.parseKey('C'), 'rel'), 'G/B', 'subst: degree token resolve');
+    }
   } else {
     eq(SB.alternatives(T.parseChord('G'), T.parseKey('G')).map(a => a.name), builtin, 'subst: alternatives falls back to built-in port (data array empty)');
   }
@@ -204,6 +212,8 @@ section('MST v2 features');
   eq(s2.sections[0].lines[0].tab.measures[0].ticks, 192, 'tab: ticks (dots, ext)');
   eq(s2.sections[1].lines[0].type, 'chordlyric', 'chord-lyric line with | bar hints');
   eq(P.parse('title: a\n| 1 2 3 4 |\n').format, 1, 'no mst: → format 1');
+  eq(P.transposeText('key: D\n[B @key=E]\n| [(G)] 1 [A/C#] 2 |\n', 2), 'key: E\n[B @key=F#]\n| [(A)] 1 [B/D#] 2 |\n', 'transposeText: optional chords + section @key');
+  eq(SB.replaceChord('| [(G)] 1 [G] 2 |', 'G', 'Gadd9', true).text, '| [(Gadd9)] 1 [Gadd9] 2 |', 'replaceChord keeps [(…)]');
   const s3 = P.parse('[V]\n[(G)]在[D]乾旱\nwt: in the dry land\n');
   eq([s3.sections[0].lines[0].segments[0].chord, s3.sections[0].lines[0].segments[0].optional, s3.sections[0].lines[0].translations[0].text], ['G', true, 'in the dry land'], 'chord-lyric: [(G)] optional + wt:');
   eq(norm(SER.serialize(s3)), norm('[V]\n[(G)]在[D]乾旱\nwt: in the dry land\n'), 'chord-lyric optional/wt round-trip');
