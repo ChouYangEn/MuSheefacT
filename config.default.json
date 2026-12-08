@@ -1,24 +1,122 @@
 {
-  "server": { "host": "127.0.0.1", "port": 5002, "open_browser": true },
-  "paths": { "data": "data", "library": "data/library", "exports": "exports", "cache": ".cache", "static": "static", "schemas": "schemas", "docs": "docs", "fixtures": "tests/fixtures" },
-  "render": { "page": "A4", "default_view": "staff", "fonts": { "sans": "Noto Sans TC", "serif": "Noto Serif TC" }, "signature": "MuSheefect ‧ 僅供個人學習使用" },
-  "vendor": { "vexflow": { "mode": "cdn", "cdn": "https://unpkg.com/vexflow@4.2.3/build/cjs/vexflow.js", "local": "static/vendor/vexflow.js" } },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 5002,
+    "open_browser": true
+  },
+  "paths": {
+    "data": "data",
+    "library": "data/library",
+    "exports": "exports",
+    "cache": ".cache",
+    "static": "static",
+    "schemas": "schemas",
+    "docs": "docs",
+    "fixtures": "tests/fixtures"
+  },
+  "render": {
+    "page": "A4",
+    "default_view": "staff",
+    "fonts": {
+      "sans": "Noto Sans TC",
+      "serif": "Noto Serif TC"
+    },
+    "signature": "MuSheefect ‧ 僅供個人學習使用"
+  },
+  "vendor": {
+    "vexflow": {
+      "mode": "cdn",
+      "cdn": "https://unpkg.com/vexflow@4.2.3/build/cjs/vexflow.js",
+      "local": "static/vendor/vexflow.js"
+    }
+  },
   "ai": {
     "provider": "claude_login",
     "timeout_s": 240,
-    "model": { "ocr": "claude-opus-5-5", "compose": "claude-sonnet-5-5", "fast": "claude-haiku-5-5" },
-    "ocr": { "mode": "whole", "max_side": 1800, "strip_min_gap_ratio": 0.012, "retry_on_invalid": 1 },
+    "model": {
+      "ocr": "claude-opus-5-5",
+      "compose": "claude-sonnet-5-5",
+      "fast": "claude-haiku-5-5"
+    },
+    "ocr": {
+      "mode": "whole",
+      "max_side": 1800,
+      "strip_min_gap_ratio": 0.012,
+      "retry_on_invalid": 1
+    },
     "providers": {
-      "claude_login": { "module": "claude_subscription", "tools": "", "max_budget_usd": 0.5 },
-      "ntu_easy_llm": { "module": "ntu_easy_llm", "backend": "anthropic", "env_key": "ANTHROPIC_API_KEY" },
-      "local_outsider": { "module": "local_llm_outsider_provider", "base_url": "http://127.0.0.1:11434", "env_key": "LLMOP_API_KEY", "default_model": "" },
-      "copilot_login": { "module": "github_copilot_login" },
-      "chatgpt_login": { "module": "chatgpt_login" },
-      "anthropic_api": { "env_key": "ANTHROPIC_API_KEY", "base_url": "https://api.anthropic.com", "api_version": "2023-06-01", "max_tokens": 8192 },
+      "claude_login": {
+        "module": "claude_subscription",
+        "tools": "",
+        "max_budget_usd": 0.5,
+        "path": "",
+        "system": "你是嚴謹的樂譜轉寫與編曲助手，只依照指示輸出。"
+      },
+      "ntu_easy_llm": {
+        "module": "ntu_easy_llm",
+        "backend": "anthropic",
+        "env_key": "ANTHROPIC_API_KEY"
+      },
+      "local_outsider": {
+        "module": "local_llm_outsider_provider",
+        "base_url": "http://127.0.0.1:11434",
+        "env_key": "LLMOP_API_KEY",
+        "default_model": "",
+        "probe_timeout_s": 0.3
+      },
+      "copilot_login": {
+        "module": "github_copilot_login"
+      },
+      "chatgpt_login": {
+        "module": "chatgpt_login"
+      },
+      "anthropic_api": {
+        "env_key": "ANTHROPIC_API_KEY",
+        "base_url": "https://api.anthropic.com",
+        "api_version": "2023-06-01",
+        "max_tokens": 8192
+      },
       "echo": {}
+    },
+    "prompt_spec_sections": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "11"
+    ],
+    "compose": {
+      "annotate_changes": true
+    },
+    "jobs": {
+      "max_jobs": 50
     }
   },
-  "practice": { "default_bpm": 80, "count_in": true },
-  "export": { "midi": { "ppq": 480, "melody_channel": 0, "chord_channel": 1, "click_channel": 9, "melody_program": 0, "chord_program": 25, "melody_velocity": 96, "chord_velocity": 64, "click_note": 76, "click_accent_note": 77, "click_velocity": 70, "chord_octave": 3 } },
-  "library": { "index_file": "index.json" }
+  "practice": {
+    "default_bpm": 80,
+    "count_in": true
+  },
+  "export": {
+    "midi": {
+      "ppq": 480,
+      "melody_channel": 0,
+      "chord_channel": 1,
+      "click_channel": 9,
+      "melody_program": 0,
+      "chord_program": 25,
+      "melody_velocity": 96,
+      "chord_velocity": 64,
+      "click_note": 76,
+      "click_accent_note": 77,
+      "click_velocity": 70,
+      "chord_octave": 3
+    }
+  },
+  "library": {
+    "index_file": "index.json"
+  }
 }

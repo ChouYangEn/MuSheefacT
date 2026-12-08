@@ -1,0 +1,12 @@
+# 選用：AI provider 套件（使用者自己的套件；之後可能整批替換）。只裝要用的那一個即可：
+#   .venv\Scripts\pip install -r requirements-ai.txt
+# claude_login  — 驅動官方 claude CLI（需先安裝 Claude Code 並登入）
+git+https://github.com/ChouYangEn/ClaudeLogin
+# ntu_easy_llm  — OpenAI / Anthropic / Gemini API（需 API key；會一併安裝 openai、anthropic、google-genai）
+# git+https://github.com/ChouYangEn/ntu_easy_llm
+# copilot_login — 驅動 GitHub Copilot CLI
+# git+https://github.com/ChouYangEn/GithubCopilotLogin
+# chatgpt_login — 驅動 codex CLI（ChatGPT 登入）
+# git+https://github.com/ChouYangEn/ChatGPTLogin
+# local_outsider 不需安裝套件：直接以 HTTP 連 llmop serve / ollama（config ai.providers.local_outsider.base_url）
+# 若要 llmop 的 client SDK：localllm-outsider-provider[sdk] @ git+https://github.com/ChouYangEn/LocalLLMOutsiderProvider
