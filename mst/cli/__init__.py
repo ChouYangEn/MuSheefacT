@@ -20,6 +20,11 @@ def _utf8_stdio() -> None:
                 pass
 
 
+# click prints --help / --version before the group callback runs, so switch the console to UTF-8 at import time
+# (Windows cp950 consoles cannot encode ✓ ♯ ♭ in the zh-Hant help text).
+_utf8_stdio()
+
+
 def read_text(path: str) -> str:
     if path == "-":
         return sys.stdin.read()
