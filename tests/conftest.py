@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from mst import config  # noqa: E402
+
+EXAMPLES = ["in-christ-staff", "in-christ-jianpu", "abide-guitar", "all-for-you"]
+
+
+def example_text(name: str) -> str:
+    return (ROOT / "data" / "examples" / f"{name}.mst").read_text(encoding="utf-8")
+
+
+def fixture_text(name: str) -> str:
+    return (ROOT / "tests" / "fixtures" / name).read_text(encoding="utf-8")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_config(tmp_path, monkeypatch):
+    """Every test gets the echo provider and temp library/exports/cache dirs."""
+    for k in list(__import__("os").environ):
+        if k.startswith("MST_") and k not in ("MST_ROOT",):
+            monkeypatch.delenv(k, raising=False)
+    config.reset({
+        "ai": {"provider": "echo"},
+        "server": {"open_browser": False},
+        "paths": {"library": str(tmp_path / "library"), "exports": str(tmp_path / "exports"), "cache": str(tmp_path / "cache")},
+    })
+    yield
+    config.reset()

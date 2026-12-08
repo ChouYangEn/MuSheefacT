@@ -1,0 +1,560 @@
+{
+ "format": 1,
+ "headerLines": [
+  {
+   "key": "title",
+   "src": 1,
+   "value": "住在祢裡面"
+  },
+  {
+   "key": "key",
+   "src": 2,
+   "value": "D"
+  },
+  {
+   "key": "time",
+   "src": 3,
+   "value": "4/4"
+  },
+  {
+   "key": "chord",
+   "src": 4,
+   "value": "G/A = x00003"
+  },
+  {
+   "key": "chord",
+   "src": 5,
+   "value": "A/G = 3x2220"
+  }
+ ],
+ "issues": [
+  {
+   "a": 0,
+   "b": 16,
+   "kind": "uncertain",
+   "line": 0,
+   "text": "原圖沒有歌名，依歌詞暫定",
+   "trailing": false
+  }
+ ],
+ "key": {
+  "acc": "",
+  "letter": "D",
+  "mode": "major",
+  "name": "D",
+  "pc": 2,
+  "relMajor": {
+   "acc": "",
+   "letter": "D",
+   "pc": 2,
+   "tonic": "D"
+  },
+  "tonic": "D",
+  "useFlats": false
+ },
+ "lineCount": 18,
+ "measureTicks": 192,
+ "meta": {
+  "capo": 0,
+  "chords": {
+   "A/G": {
+    "frets": "3x2220"
+   },
+   "G/A": {
+    "frets": "x00003"
+   }
+  },
+  "extra": {},
+  "key": "D",
+  "tempo": null,
+  "time": "4/4",
+  "title": "住在祢裡面"
+ },
+ "notesCount": 0,
+ "sections": [
+  {
+   "attrs": {},
+   "lines": [
+    {
+     "segments": [
+      {
+       "chord": null,
+       "src": null,
+       "text": "在乾",
+       "textSrc": {
+        "a": 0,
+        "b": 2
+       }
+      },
+      {
+       "chord": "D",
+       "src": {
+        "a": 2,
+        "b": 5
+       },
+       "text": "旱無水之",
+       "textSrc": {
+        "a": 5,
+        "b": 9
+       }
+      },
+      {
+       "chord": "A/C#",
+       "src": {
+        "a": 9,
+        "b": 15
+       },
+       "text": "地我渴慕",
+       "textSrc": {
+        "a": 15,
+        "b": 19
+       }
+      },
+      {
+       "chord": "G/B",
+       "src": {
+        "a": 19,
+        "b": 24
+       },
+       "text": "祢 ",
+       "textSrc": {
+        "a": 24,
+        "b": 26
+       }
+      },
+      {
+       "chord": "D/A",
+       "src": {
+        "a": 26,
+        "b": 31
+       },
+       "text": "",
+       "textSrc": {
+        "a": 31,
+        "b": 31
+       }
+      }
+     ],
+     "src": 8,
+     "type": "chordlyric",
+     "uncertain": "原圖沒有歌名，依歌詞暫定"
+    },
+    {
+     "segments": [
+      {
+       "chord": null,
+       "src": null,
+       "text": "在曠",
+       "textSrc": {
+        "a": 0,
+        "b": 2
+       }
+      },
+      {
+       "chord": "G",
+       "src": {
+        "a": 2,
+        "b": 5
+       },
+       "text": "野無人之",
+       "textSrc": {
+        "a": 5,
+        "b": 9
+       }
+      },
+      {
+       "chord": "Em",
+       "src": {
+        "a": 9,
+        "b": 13
+       },
+       "text": "處我尋求",
+       "textSrc": {
+        "a": 13,
+        "b": 17
+       }
+      },
+      {
+       "chord": "Asus4",
+       "src": {
+        "a": 17,
+        "b": 24
+       },
+       "text": " 祢 ",
+       "textSrc": {
+        "a": 24,
+        "b": 27
+       }
+      },
+      {
+       "chord": "A",
+       "src": {
+        "a": 27,
+        "b": 30
+       },
+       "text": "",
+       "textSrc": {
+        "a": 30,
+        "b": 30
+       }
+      }
+     ],
+     "src": 9,
+     "type": "chordlyric"
+    },
+    {
+     "segments": [
+      {
+       "chord": null,
+       "src": null,
+       "text": "得救",
+       "textSrc": {
+        "a": 0,
+        "b": 2
+       }
+      },
+      {
+       "chord": "G",
+       "src": {
+        "a": 2,
+        "b": 5
+       },
+       "text": "在乎歸回安",
+       "textSrc": {
+        "a": 5,
+        "b": 10
+       }
+      },
+      {
+       "chord": "A/G",
+       "src": {
+        "a": 10,
+        "b": 15
+       },
+       "text": "息，得力",
+       "textSrc": {
+        "a": 15,
+        "b": 19
+       }
+      },
+      {
+       "chord": "D",
+       "src": {
+        "a": 19,
+        "b": 22
+       },
+       "text": "在乎 ",
+       "textSrc": {
+        "a": 22,
+        "b": 25
+       }
+      },
+      {
+       "chord": "A/C#",
+       "src": {
+        "a": 25,
+        "b": 31
+       },
+       "text": "平靜安",
+       "textSrc": {
+        "a": 31,
+        "b": 34
+       }
+      },
+      {
+       "chord": "Bm",
+       "src": {
+        "a": 34,
+        "b": 38
+       },
+       "text": "穩",
+       "textSrc": {
+        "a": 38,
+        "b": 39
+       }
+      }
+     ],
+     "src": 10,
+     "type": "chordlyric"
+    },
+    {
+     "segments": [
+      {
+       "chord": null,
+       "src": null,
+       "text": "我等",
+       "textSrc": {
+        "a": 0,
+        "b": 2
+       }
+      },
+      {
+       "chord": "G",
+       "src": {
+        "a": 2,
+        "b": 5
+       },
+       "text": "候祢，如鷹",
+       "textSrc": {
+        "a": 5,
+        "b": 10
+       }
+      },
+      {
+       "chord": "A",
+       "src": {
+        "a": 10,
+        "b": 13
+       },
+       "text": "展翅上",
+       "textSrc": {
+        "a": 13,
+        "b": 16
+       }
+      },
+      {
+       "chord": "D",
+       "src": {
+        "a": 16,
+        "b": 19
+       },
+       "text": "騰",
+       "textSrc": {
+        "a": 19,
+        "b": 20
+       }
+      }
+     ],
+     "src": 11,
+     "type": "chordlyric"
+    }
+   ],
+   "name": "主歌 A",
+   "repeat": 1,
+   "src": 7
+  },
+  {
+   "attrs": {},
+   "lines": [
+    {
+     "segments": [
+      {
+       "chord": "G/A",
+       "src": {
+        "a": 0,
+        "b": 5
+       },
+       "text": "住在祢",
+       "textSrc": {
+        "a": 5,
+        "b": 8
+       }
+      },
+      {
+       "chord": "D",
+       "src": {
+        "a": 8,
+        "b": 11
+       },
+       "text": "裡面，住在祢裡",
+       "textSrc": {
+        "a": 11,
+        "b": 18
+       }
+      },
+      {
+       "chord": "A/C#",
+       "src": {
+        "a": 18,
+        "b": 24
+       },
+       "text": "面，",
+       "textSrc": {
+        "a": 24,
+        "b": 26
+       }
+      }
+     ],
+     "src": 14,
+     "type": "chordlyric"
+    },
+    {
+     "segments": [
+      {
+       "chord": "D/A",
+       "src": {
+        "a": 0,
+        "b": 5
+       },
+       "text": "如同枝",
+       "textSrc": {
+        "a": 5,
+        "b": 8
+       }
+      },
+      {
+       "chord": "G",
+       "src": {
+        "a": 8,
+        "b": 11
+       },
+       "text": "子與葡萄",
+       "textSrc": {
+        "a": 11,
+        "b": 15
+       }
+      },
+      {
+       "chord": "A7",
+       "src": {
+        "a": 15,
+        "b": 19
+       },
+       "text": "樹緊緊相",
+       "textSrc": {
+        "a": 19,
+        "b": 23
+       }
+      },
+      {
+       "chord": "D",
+       "src": {
+        "a": 23,
+        "b": 26
+       },
+       "text": "連",
+       "textSrc": {
+        "a": 26,
+        "b": 27
+       }
+      }
+     ],
+     "src": 15,
+     "type": "chordlyric"
+    },
+    {
+     "segments": [
+      {
+       "chord": null,
+       "src": null,
+       "text": "住在祢",
+       "textSrc": {
+        "a": 0,
+        "b": 3
+       }
+      },
+      {
+       "chord": "D",
+       "src": {
+        "a": 3,
+        "b": 6
+       },
+       "text": "裡面 ",
+       "textSrc": {
+        "a": 6,
+        "b": 9
+       }
+      },
+      {
+       "chord": "F#",
+       "src": {
+        "a": 9,
+        "b": 13
+       },
+       "text": " 住在祢裡面 ",
+       "textSrc": {
+        "a": 13,
+        "b": 20
+       }
+      },
+      {
+       "chord": "D/A",
+       "src": {
+        "a": 20,
+        "b": 25
+       },
+       "text": "",
+       "textSrc": {
+        "a": 25,
+        "b": 25
+       }
+      }
+     ],
+     "src": 16,
+     "type": "chordlyric"
+    },
+    {
+     "segments": [
+      {
+       "chord": null,
+       "src": null,
+       "text": "領受生",
+       "textSrc": {
+        "a": 0,
+        "b": 3
+       }
+      },
+      {
+       "chord": "Em",
+       "src": {
+        "a": 3,
+        "b": 7
+       },
+       "text": "命活水泉",
+       "textSrc": {
+        "a": 7,
+        "b": 11
+       }
+      },
+      {
+       "chord": "A7",
+       "src": {
+        "a": 11,
+        "b": 15
+       },
+       "text": "源永不枯",
+       "textSrc": {
+        "a": 15,
+        "b": 19
+       }
+      },
+      {
+       "chord": "D",
+       "src": {
+        "a": 19,
+        "b": 22
+       },
+       "text": "竭",
+       "textSrc": {
+        "a": 22,
+        "b": 23
+       }
+      }
+     ],
+     "src": 17,
+     "type": "chordlyric"
+    }
+   ],
+   "name": "副歌",
+   "repeat": 1,
+   "src": 13
+  }
+ ],
+ "time": {
+  "den": 4,
+  "num": 4
+ },
+ "trivia": {
+  "blank": [
+   6,
+   12
+  ],
+  "comments": [
+   {
+    "ln": 0,
+    "text": "# ? 原圖沒有歌名，依歌詞暫定"
+   }
+  ]
+ },
+ "warnings": []
+}

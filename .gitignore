@@ -15,3 +15,7 @@ static/vendor/*.js
 Thumbs.db
 .cache/
 exports/
+
+# MuSheefect backend
+.cache/
+exports/

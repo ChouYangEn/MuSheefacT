@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://musheefect.local/schemas/song.schema.json",
+  "title": "MST Song model (output of mst.parser.parse / static/js/parser.js)",
+  "description": "Ticks: quarter note = 48. Line numbers in src.ln / line.src are 0-based; warnings[].line is 1-based. Additional properties are allowed everywhere (forward compatible); the listed ones are the contract.",
+  "type": "object",
+  "required": ["format", "meta", "key", "time", "sections", "warnings", "issues", "notesCount"],
+  "properties": {
+    "format": { "type": "integer", "minimum": 1 },
+    "meta": { "$ref": "#/$defs/meta" },
+    "headerLines": { "type": "array", "items": { "$ref": "#/$defs/headerLine" } },
+    "key": { "$ref": "#/$defs/key" },
+    "time": { "$ref": "#/$defs/time" },
+    "sections": { "type": "array", "items": { "$ref": "#/$defs/section" } },
+    "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } },
+    "issues": { "type": "array", "items": { "$ref": "#/$defs/issue" } },
+    "notesCount": { "type": "integer", "minimum": 0 },
+    "measureTicks": { "type": "number" },
+    "lineCount": { "type": "integer" },
+    "trivia": {
+      "type": "object",
+      "properties": {
+        "comments": { "type": "array", "items": { "type": "object", "required": ["ln", "text"], "properties": { "ln": { "type": "integer" }, "text": { "type": "string" } } } },
+        "blank": { "type": "array", "items": { "type": "integer" } }
+      }
+    }
+  },
+  "$defs": {
+    "src": {
+      "type": "object",
+      "required": ["a", "b"],
+      "properties": { "ln": { "type": "integer" }, "a": { "type": "integer" }, "b": { "type": "integer" }, "bExt": { "type": "integer" }, "barB": { "type": ["integer", "null"] } }
+    },
+    "comment": { "type": "object", "required": ["raw"], "properties": { "gap": { "type": "string" }, "raw": { "type": "string" } } },
+    "meta": {
+      "type": "object",
+      "required": ["chords", "extra"],
+      "properties": {
+        "title": { "type": "string" }, "subtitle": { "type": "string" }, "key": { "type": "string" }, "time": { "type": "string" },
+        "tempo": { "type": ["integer", "null"] }, "capo": { "type": "integer" }, "mst": { "type": "string" },
+        "views": { "type": "array", "items": { "type": "string" } },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "tuning": { "type": "array", "items": { "type": "string" } },
+        "swing": { "type": ["number", "null"] },
+        "transpose-display": { "type": "integer" },
+        "capo-mode": { "enum": ["shape", "raise"] },
+        "chords": { "type": "object", "additionalProperties": { "type": "object" } },
+        "extra": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "headerLine": { "type": "object", "required": ["key", "value"], "properties": { "key": { "type": "string" }, "value": { "type": "string" }, "src": { "type": "integer" }, "comment": { "$ref": "#/$defs/comment" } } },
+    "key": {
+      "type": "object",
+      "required": ["tonic", "mode", "pc", "name", "relMajor", "useFlats"],
+      "properties": {
+        "tonic": { "type": "string" }, "mode": { "enum": ["major", "minor"] }, "pc": { "type": "integer", "minimum": 0, "maximum": 11 },
+        "letter": { "type": "string" }, "acc": { "type": "string" }, "name": { "type": "string" }, "useFlats": { "type": "boolean" },
+        "relMajor": { "type": "object", "required": ["tonic", "pc", "letter", "acc"] }
+      }
+    },
+    "time": { "type": "object", "required": ["num", "den"], "properties": { "num": { "type": "integer" }, "den": { "type": "integer" } } },
+    "chordParsed": {
+      "type": "object",
+      "required": ["raw", "root", "acc", "quality", "bass", "nc"],
+      "properties": {
+        "raw": { "type": "string" }, "root": { "type": ["string", "null"] }, "acc": { "type": "string" }, "quality": { "type": "string" },
+        "bass": { "type": ["string", "null"] }, "nc": { "type": "boolean" }, "unparsed": { "type": "boolean" },
+        "pc": { "type": "integer" }, "bassPc": { "type": "integer" },
+        "alt": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/chordParsed" }] }
+      }
+    },
+    "chordEvent": {
+      "type": "object",
+      "required": ["name", "tick", "parsed"],
+      "properties": { "name": { "type": "string" }, "tick": { "type": "number" }, "parsed": { "$ref": "#/$defs/chordParsed" }, "atEnd": { "type": "boolean" }, "optional": { "type": "boolean" }, "src": { "$ref": "#/$defs/src" } }
+    },
+    "direction": {
+      "type": "object",
+      "required": ["text", "tick", "atEnd"],
+      "properties": { "text": { "type": "string" }, "tick": { "type": "number" }, "atEnd": { "type": "boolean" }, "kind": { "enum": ["text", "dynamic", "tempo", "breath", "structure"] }, "bpm": { "type": "integer" }, "src": { "$ref": "#/$defs/src" } }
+    },
+    "pitch": { "type": "object", "required": ["degree", "acc", "oct"], "properties": { "degree": { "type": "integer", "minimum": 0, "maximum": 7 }, "acc": { "type": "string" }, "oct": { "type": "integer" }, "underscores": { "type": "integer" } } },
+    "lyric": { "oneOf": [{ "type": "null" }, { "type": "object", "required": ["text"], "properties": { "text": { "type": "string" }, "ext": { "type": "boolean" }, "empty": { "type": "boolean" }, "src": { "$ref": "#/$defs/src" } } }] },
+    "note": {
+      "type": "object",
+      "required": ["kind", "head", "tick", "ticks"],
+      "properties": {
+        "kind": { "enum": ["note", "rest", "slash", "x"] },
+        "degree": { "type": "integer", "minimum": 0, "maximum": 7 }, "acc": { "type": "string" }, "oct": { "type": "integer" },
+        "head": { "type": "number" }, "ext": { "type": "integer" }, "dots": { "type": "string" }, "underscores": { "type": "integer" },
+        "tick": { "type": "number" }, "ticks": { "type": "number" }, "id": { "type": "integer" }, "ottava": { "type": "integer" },
+        "tie": { "type": "boolean" }, "tiedFrom": { "type": "boolean" }, "tieImplied": { "type": "boolean" }, "tieOnExt": { "type": "boolean" },
+        "slurStart": { "type": "boolean" }, "slurCont": { "type": "boolean" }, "slurEnd": { "type": "boolean" },
+        "isExt": { "type": "boolean" }, "implicit": { "type": "boolean" },
+        "extTicks": { "type": "array", "items": { "type": "number" } },
+        "extSrc": { "type": "array", "items": { "$ref": "#/$defs/src" } },
+        "tuplet": { "type": "object", "required": ["num", "den", "id"], "properties": { "num": { "type": "integer" }, "den": { "type": "integer" }, "id": { "type": "integer" }, "explicit": { "type": "boolean" } } },
+        "grace": { "type": "array", "items": { "$ref": "#/$defs/pitch" } },
+        "stacked": { "type": "array", "items": { "$ref": "#/$defs/pitch" } },
+        "artic": { "type": "array", "items": { "enum": ["staccato", "accent", "fermata"] } },
+        "lyric": { "type": "array", "items": { "$ref": "#/$defs/lyric" } },
+        "src": { "$ref": "#/$defs/src" }
+      }
+    },
+    "measure": {
+      "type": "object",
+      "required": ["notes", "chords", "directions", "volta", "barStart", "barEnd", "ticks", "time"],
+      "properties": {
+        "notes": { "type": "array", "items": { "$ref": "#/$defs/note" } },
+        "chords": { "type": "array", "items": { "$ref": "#/$defs/chordEvent" } },
+        "directions": { "type": "array", "items": { "$ref": "#/$defs/direction" } },
+        "marks": { "type": "array", "items": { "type": "object", "required": ["kind", "text", "tick"], "properties": { "kind": { "enum": ["ottava", "time"] } } } },
+        "volta": { "type": ["string", "null"] },
+        "barStart": { "type": ["string", "null"] }, "barEnd": { "type": ["string", "null"] }, "barStartShared": { "type": "boolean" },
+        "ticks": { "type": "number" }, "time": { "$ref": "#/$defs/time" }, "timeChange": { "type": "boolean" },
+        "irregular": { "type": "boolean" }, "implicit": { "type": "boolean" }, "locked": { "type": "boolean" }, "uncertain": { "type": ["string", "boolean"] },
+        "src": { "$ref": "#/$defs/src" }
+      }
+    },
+    "verse": {
+      "type": "object",
+      "required": ["syl", "src"],
+      "properties": {
+        "syl": { "type": "array", "items": { "type": "object", "required": ["text", "a", "b"] } },
+        "src": { "type": "integer" }, "end": { "type": "integer" }, "base": { "type": "integer" }, "text": { "type": "string" },
+        "label": { "type": "string" }, "used": { "type": "integer" }, "extra": { "type": "array" }
+      }
+    },
+    "melodyLine": {
+      "type": "object",
+      "required": ["type", "measures", "lyrics", "src"],
+      "properties": {
+        "type": { "const": "melody" },
+        "measures": { "type": "array", "items": { "$ref": "#/$defs/measure" } },
+        "lyrics": { "type": "array", "items": { "$ref": "#/$defs/verse" } },
+        "voices": { "type": "object", "propertyNames": { "pattern": "^v[2-9]$" }, "additionalProperties": { "$ref": "#/$defs/melodyLine" } },
+        "translations": { "type": "array", "items": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string" }, "src": { "type": "integer" } } } },
+        "tab": { "$ref": "#/$defs/tabLine" },
+        "rh": { "$ref": "#/$defs/melodyLine" }, "lh": { "$ref": "#/$defs/melodyLine" }, "bass": { "$ref": "#/$defs/melodyLine" },
+        "strum": { "type": "string" }, "arp": { "type": "string" },
+        "src": { "type": "integer" }, "text": { "type": "string" }, "col0": { "type": "integer" }, "end": { "type": "integer" }, "index": { "type": "integer" },
+        "name": { "type": "string" }, "sub": { "type": "boolean" }, "standalone": { "type": "boolean" },
+        "locked": { "type": "boolean" }, "lockedMeasures": { "type": "array", "items": { "type": "integer" } },
+        "uncertain": { "type": ["string", "boolean"] }, "comment": { "$ref": "#/$defs/comment" },
+        "origin": { "type": "object" }, "ai": { "type": "object" },
+        "badTokens": { "type": "array" }
+      }
+    },
+    "tabNote": {
+      "type": "object",
+      "required": ["kind", "strings", "head", "ticks", "tick"],
+      "properties": {
+        "kind": { "enum": ["tab", "rest"] },
+        "strings": { "type": "array", "items": { "type": "object", "required": ["string"], "properties": { "string": { "type": "integer", "minimum": 1 }, "fret": { "type": "integer", "minimum": 0 }, "mute": { "type": "boolean" } } } },
+        "head": { "type": "number" }, "ticks": { "type": "number" }, "tick": { "type": "number" }, "ext": { "type": "integer" },
+        "underscores": { "type": "integer" }, "dots": { "type": "string" }, "tech": { "type": "string" }, "tie": { "type": "boolean" }, "src": { "$ref": "#/$defs/src" }
+      }
+    },
+    "tabLine": {
+      "type": "object",
+      "required": ["type", "measures"],
+      "properties": {
+        "type": { "const": "tab" }, "src": { "type": "integer" }, "text": { "type": "string" },
+        "measures": { "type": "array", "items": { "type": "object", "required": ["notes", "ticks"], "properties": { "notes": { "type": "array", "items": { "$ref": "#/$defs/tabNote" } }, "chords": { "type": "array", "items": { "$ref": "#/$defs/chordEvent" } } } } }
+      }
+    },
+    "chordLyricLine": {
+      "type": "object",
+      "required": ["type", "segments", "src"],
+      "properties": {
+        "type": { "const": "chordlyric" },
+        "segments": { "type": "array", "items": { "type": "object", "required": ["chord", "text"], "properties": { "chord": { "type": ["string", "null"] }, "text": { "type": "string" }, "optional": { "type": "boolean" }, "src": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/src" }] }, "textSrc": { "$ref": "#/$defs/src" } } } },
+        "bars": { "type": "boolean" }, "src": { "type": "integer" }, "strum": { "type": "string" }, "arp": { "type": "string" }
+      }
+    },
+    "textLine": { "type": "object", "required": ["type", "text"], "properties": { "type": { "const": "text" }, "text": { "type": "string" }, "src": { "type": "integer" } } },
+    "refLine": { "type": "object", "required": ["type", "section", "repeat"], "properties": { "type": { "const": "ref" }, "section": { "type": "string" }, "repeat": { "type": "integer", "minimum": 1 }, "src": { "type": "integer" } } },
+    "rawLine": { "type": "object", "required": ["type", "name", "text"], "properties": { "type": { "const": "raw" }, "name": { "type": "string" }, "text": { "type": "string" }, "src": { "type": "integer" } } },
+    "line": {
+      "oneOf": [
+        { "$ref": "#/$defs/melodyLine" }, { "$ref": "#/$defs/chordLyricLine" }, { "$ref": "#/$defs/textLine" },
+        { "$ref": "#/$defs/refLine" }, { "$ref": "#/$defs/rawLine" }
+      ]
+    },
+    "section": {
+      "type": "object",
+      "required": ["name", "repeat", "attrs", "lines"],
+      "properties": {
+        "name": { "type": "string" }, "repeat": { "type": "integer", "minimum": 1 },
+        "attrs": { "type": "object", "properties": { "tempo": { "type": "integer" }, "capo": { "type": "integer" }, "swing": { "type": "number" } } },
+        "lines": { "type": "array", "items": { "$ref": "#/$defs/line" } },
+        "src": { "type": "integer" }, "implicit": { "type": "boolean" }
+      }
+    },
+    "warning": { "type": "object", "required": ["line", "msg"], "properties": { "line": { "type": "integer", "minimum": 1 }, "msg": { "type": "string" }, "mi": { "type": "integer" } } },
+    "issue": { "type": "object", "required": ["line", "text", "kind"], "properties": { "line": { "type": "integer", "minimum": 0 }, "text": { "type": "string" }, "kind": { "const": "uncertain" }, "a": { "type": "integer" }, "b": { "type": "integer" }, "trailing": { "type": "boolean" } } }
+  }
+}
