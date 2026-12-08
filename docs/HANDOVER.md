@@ -49,9 +49,48 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 4. **AI provider 一檔一後端、延遲 import**：使用者說套件之後會「換一輪」。換的時候只動 `mst/ai/providers/*.py` 與 `config.ai.providers`。
 5. **CLI 每個子命令都有 `--json`，加 `mst tools-manifest`**：這是讓未來 AI agent「調用自己的 OCR 與設計」的入口。
 
-## 6. 完成度與已知缺口
+## 6. 完成度與已知缺口（2026-12-08 整合後）
 
-（本節在代理完成後由統籌者填寫；若為空，請直接讀 `docs/notes/backend.md`、`docs/notes/frontend.md`。）
+### 6.1 已驗證（統籌者本機實測）
+
+| 項目 | 結果 |
+|---|---|
+| `pytest -q` | 75 passed |
+| `node tests/js/run.js` | 96 passed（含與 Python fixtures 逐欄比對 5 份譜） |
+| Python parser vs 原 parser.js | 4 份譜例逐欄 0 差異；警告數相同（0/6/0/0） |
+| Round-trip（parse → serialize） | 4 份譜例 + v2 範例逐位元組一致（忽略行尾空白） |
+| Flask API | `/`、`/api/config`、`/api/data/*`、`/api/examples`、`/api/spec`、`/api/ai/providers`、`/api/library`、`/api/parse`、`/api/transpose`、`/config.default.json`、`/data/*` 全部 200 且內容正確 |
+| 前端 × Flask | headless Chromium 開 `http://127.0.0.1:5011/`：預設譜例畫出 2 頁、239 音符，console 無錯誤（前端代理另外在 http.server 模式下逐一手測 8 種視圖、三模式、播放、匯出） |
+| AI provider（真實呼叫） | `claude_login` 指向本機 `ClaudeLogin/` 後顯示可用；`mst --set ai.model.compose=claude-haiku-5-5 ai fix` 真的透過 claude CLI 改了和弦（`[G]`→`[G7]`，並加 `# @ai`）。**OCR 讀圖尚未用真圖測過**（流程與 fix 走同一條 provider 路） |
+| CLI | 全部子命令可列出；修了 Windows cp950 主控台印 `✓` 會炸的問題（import 時切 UTF-8） |
+
+### 6.2 後端缺口（摘自 docs/notes/backend.md）
+
+1. 除 `claude_login`（本機路徑）外，其他 provider 都還沒實際呼叫過；`copilot_login`／`chatgpt_login` 的上游套件自己也標示未對真 CLI 測試。
+2. 只有 `data/prompts/ocr_rules.md` 一個 prompt 檔；compose／fix／OCR 分步 prompt 目前是 `mst/ai/prompts.py` 內建預設，在 `data/prompts/` 放同名 `.md` 即可覆蓋。
+3. 和弦知識全部塞在 `data/subst_rules.json.alternatives`（每條有 `kind`）；research §3.1 建議拆成頂層鍵，之後改 `mst/subst.py` 的 `alt_rules()`／`table()` 即可。
+4. `mst render` 出 PNG/PDF 需 Playwright（未安裝）；WAV 只能瀏覧器匯出。
+5. `--style` 只記錄不加權；lyric reflow 沒做；uke／bass 沒有內建指法庫；OCR job 只在記憶體。
+6. 刻意差異：`insertPassing` 修了原 JS 把 `[A/C#]` 之後整行當註解砍掉的 bug（in-christ-staff 會多出 2 個過渡和弦建議）。
+
+### 6.3 前端缺口（摘自 docs/notes/frontend.md）
+
+1. 段落 `@view` 只解析不套用；`@capo` 只顯示在段名。
+2. `v3`–`v9` 只在簡譜畫；五線譜只畫 `v2`。
+3. 明寫 `rh:/lh:/bass:/tab:` 畫得出來但播放仍用和弦＋旋律合成；`<cresc>/<dim>` 無漸變；`D.S./D.C.` 播放未實作。
+4. 鋼琴分譜／明寫右手的版面以主旋律估寬，密集時會擠。
+5. PDF：config 已有 `vendor.jspdf`；若載不到 jsPDF 退回瀏覽器列印。
+
+### 6.4 待使用者決定（來自和弦研究）
+
+1. 你的吉他網站 792 筆指法資料（`CHORD_ROWS`）可否匯入 `data/chords.json`？（網站頁尾寫個人使用）
+2. 小調顯示級數：照網站 `i VI III VII`，或照簡譜習慣 `6m 4 1 5`？目前兩種 chordStyle 都有、預設關係大調。
+3. 是否在 header 加 `style:`（敬拜/流行/爵士/民謠）與 `known:`（我會的和弦）兩個鍵？研究建議加。
+4. 專案名拼法已定（§1）；若要改成 "Music Artifact Sheet" 只需改 README、spec 標題與 `docs/site/index.html`。
+
+### 6.5 commit 署名
+
+代理的 commit 結尾是 `Co-Authored-By: Claude Opus 5.5`，統籌者的是 `Claude Fable 5.1`；兩者都如實反映作者模型，不需改。
 
 ## 7. 下一步建議
 
