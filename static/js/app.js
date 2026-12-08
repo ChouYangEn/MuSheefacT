@@ -36,11 +36,11 @@
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
 
   /* ---------- key / capo selects ---------- */
-  const KEYS_MAJ = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-  const KEYS_MIN = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
+  // key choices = data/theory.json transpose_key_names (major / minor spellings)
   function fillKeySelect() {
     const minor = state.song && state.song.key.mode === 'minor';
-    const keys = minor ? KEYS_MIN : KEYS_MAJ;
+    const names = T.TRANSPOSE_KEY_NAMES || { major: [], minor: [] };
+    const keys = minor ? names.minor.map(k => k + 'm') : names.major.slice();
     const orig = state.song ? state.song.key.name : 'C';
     const cur = state.key;
     el.selKey.innerHTML = '';

@@ -2,7 +2,9 @@
 (function (global) {
   'use strict';
   const midiFreq = m => 440 * Math.pow(2, (m - 69) / 12);
-  const STRING_MIDI = [40, 45, 50, 55, 59, 64]; // 第6弦 E2 … 第1弦 E4
+  // open strings (low → high) from data/chords.json string_midi; the fallback is only used before MstChords.load()
+  const STRING_MIDI_FALLBACK = [40, 45, 50, 55, 59, 64];
+  const stringMidi = () => (global.MstChords && global.MstChords.STRING_MIDI && global.MstChords.STRING_MIDI.length ? global.MstChords.STRING_MIDI : STRING_MIDI_FALLBACK);
   let ctx = null, master = null, metroGain = null, chordGain = null, melodyGain = null;
   let BUF = {};
   const state = { vol: 0.8, metVol: 0.6, chordVol: 0.8, melodyVol: 0.7 };
@@ -90,7 +92,7 @@
     let off = 0;
     strings.forEach((s, j) => {
       if (s === undefined || s < 0 || frets[s] === null) return;
-      const midi = STRING_MIDI[s] + frets[s], freq = midiFreq(midi);
+      const midi = stringMidi()[s] + frets[s], freq = midiFreq(midi);
       const t60 = short ? (kind === 'thump' ? 0.14 : 0.07) : Math.max(1.2, 3.4 - (midi - 40) * 0.07);
       const bright = kind === 'up' ? 0.62 : kind === 'cut' ? 0.5 : (kind === 'bass' || kind === 'bass2' || kind === 'thump') ? 0.35 : kind === 'pluck' ? 0.42 : 0.48;
       const pos = kind === 'up' ? 0.11 : 0.17;
@@ -178,5 +180,5 @@
     try { return fn(); } finally { ({ ctx, master, metroGain, chordGain, melodyGain, BUF, live } = saved); }
   }
 
-  global.MstAudio = { unlock, now, setVolumes, withContext, playClick, playStrum, playPick, playTone, playBlock, stopAll, warm, pluckMap, get ctx() { return ctx; }, state, STRING_MIDI };
+  global.MstAudio = { unlock, now, setVolumes, withContext, playClick, playStrum, playPick, playTone, playBlock, stopAll, warm, pluckMap, get ctx() { return ctx; }, state, get STRING_MIDI() { return stringMidi(); } };
 })(typeof window !== 'undefined' ? window : globalThis);
