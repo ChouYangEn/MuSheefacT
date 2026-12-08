@@ -99,7 +99,8 @@
     if (instrument && instrument !== 'guitar') {
       // other instruments: custom (chord: X = .... @uke) → data.instruments.<name>; no shape generator
       const b = INSTR[instrument];
-      const cust = custom && custom['@' + instrument] && custom['@' + instrument][n];
+      const alias = { ukulele: ['@ukulele', '@uke'], bass: ['@bass'] }[instrument] || ['@' + instrument];
+      const cust = custom && alias.map(k => custom[k] && custom[k][n]).find(Boolean);
       const ns = b && b.tuning.length ? b.tuning.length : (cust ? String(cust.frets).length : 4);
       if (cust) return voicingFromSpec(cust, ns);
       if (b && b.voicings[n]) return voicingFromSpec(parseSpec(b.voicings[n]), ns);

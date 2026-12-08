@@ -17,11 +17,13 @@
     if (n.kind === 'rest') t = '0' + durTxt(n);
     else if (n.kind === 'slash') t = '/' + durTxt(n);
     else if (n.kind === 'x') t = 'x' + durTxt(n);
-    else if (n.stacked && n.stacked.length > 1) t = n.stacked.map(pitchTxt).join('+') + durTxt(n) + articTxt(n);
+    else if (n.stacked && n.stacked.length) t = [n].concat(n.stacked).map(pitchTxt).join('+') + durTxt(n) + articTxt(n);
     else t = pitchTxt(n) + durTxt(n) + articTxt(n);
     if (n.tie && !n.tieOnExt && !n.tieImplicit && n.kind !== 'rest') t += '~';
     return t;
   }
+  /** grace notes may be trimmed objects {degree, acc, oct, underscores, stacked?} (Python shape) */
+  function graceToken(g) { return [g].concat(g.stacked || []).map(pitchTxt).join('+') + '_'.repeat(g.underscores || 0); }
   function chordTxt(c) { return '[' + (c.optional ? '(' + c.name + ')' : c.name) + ']'; }
 
   /** one melody-type line (melody, v2…v9, rh, lh, bass) → body text */
@@ -43,7 +45,7 @@
         const endPos = n.extSrc && n.extSrc.length ? n.extSrc[n.extSrc.length - 1].a : a;
         if (n.slurStart) put(a == null ? null : a - 0.5, '(', n.tick, 2);
         if (n.tuplet && isFirstOfTuplet(m, n)) put(a == null ? null : a - 0.4, '{' + n.tuplet.num + (n.tuplet.explicitDen ? ':' + n.tuplet.den : ''), n.tick, 3);
-        if (n.graces && n.graces.length) put(a == null ? null : a - 0.3, '{g ' + n.graces.map(noteToken).join(' ') + '}', n.tick, 4);
+        if (n.grace && n.grace.length) put(a == null ? null : a - 0.3, '{g ' + n.grace.map(graceToken).join(' ') + '}', n.tick, 4);
         let head;
         if (n.isExt) head = '-' + (n.tie && !n.tieImplicit ? '~' : '');
         else head = noteToken(n);
@@ -58,10 +60,10 @@
       });
       if (synthetic) items.sort((x, y) => (x.tick - y.tick) || (x.prio - y.prio) || (x.seq - y.seq));
       else items.sort((x, y) => (x.pos - y.pos) || (x.seq - y.seq));
-      items.forEach(it => out.push(it.text));
+      items.forEach(it => { if (it.text === '}' && out.length) out[out.length - 1] += '}'; else out.push(it.text); });
       if (m.barEnd) out.push(m.barEnd);
     });
-    (line.danglingGraces || []).length && out.push('{g ' + line.danglingGraces.map(noteToken).join(' ') + '}');
+    (line.danglingGrace || []).length && out.push('{g ' + line.danglingGrace.map(graceToken).join(' ') + '}');
     return out.join(' ');
   }
   function isFirstOfTuplet(m, n) { const i = m.notes.indexOf(n); return i === 0 || !m.notes[i - 1].tuplet || m.notes[i - 1].tuplet.id !== n.tuplet.id; }
@@ -110,7 +112,7 @@
     let s = name + ' = ' + spec.frets;
     if (spec.fingers) s += ' f=' + spec.fingers;
     if (spec.base) s += ' b=' + spec.base;
-    if (spec.instrument) s += ' @' + (spec.instrument === 'ukulele' ? 'uke' : spec.instrument);
+    if (spec.instrument) s += ' @' + spec.instrument;
     return s;
   }
   const NUMERIC = { tempo: 1, capo: 1 };
@@ -127,12 +129,18 @@
     const v = song.meta[e.key];
     if (v == null || v === '') return e.value;
     if (NUMERIC[e.key]) return parseInt(e.value, 10) === v ? e.value : String(v);
+    if (Array.isArray(v)) {
+      const sep = e.key === 'tuning' ? ' ' : ', ';
+      const orig = e.key === 'tuning' ? e.value.trim().split(/[\s,]+/) : e.value.split(/[,，]/).map(x => x.trim()).filter(Boolean);
+      return JSON.stringify(orig) === JSON.stringify(v) ? e.value : v.join(sep);
+    }
+    if (typeof v === 'number') return parseFloat(e.value) === v ? e.value : String(v);
     return String(v);
   }
   const CANON = ['mst', 'id', 'title', 'subtitle', 'scripture', 'key', 'time', 'tempo', 'mood', 'lyricist', 'composer', 'arranger', 'source', 'album', 'copyright', 'ccli', 'lang', 'capo', 'capo-mode', 'instrument', 'tuning', 'views', 'swing', 'transpose-display', 'tags', 'strum', 'arp'];
   function headerFromMeta(song) {
     const out = [];
-    CANON.forEach(k => { const v = song.meta[k]; if (v != null && v !== '' && !(k === 'capo' && !v)) out.push({ key: k, value: String(v) }); });
+    CANON.forEach(k => { const v = song.meta[k]; if (v != null && v !== '' && !(Array.isArray(v) && !v.length) && !(k === 'capo' && !v)) out.push({ key: k, value: Array.isArray(v) ? v.join(k === 'tuning' ? ' ' : ', ') : String(v) }); });
     Object.keys(song.meta.extra || {}).forEach(k => out.push({ key: k, value: song.meta.extra[k], extra: true }));
     Object.keys(song.meta.chords || {}).forEach(k => {
       if (k[0] === '@') Object.keys(song.meta.chords[k]).forEach(n => out.push({ key: 'chord', chord: n, value: '' }));
@@ -161,21 +169,22 @@
       last = l;
       items.push({ ln: l, text: text + (comment || ''), kind: kind || 'line' });
     };
-    const header = song.header && song.header.length ? song.header : headerFromMeta(song);
+    const header = song.headerLines && song.headerLines.length ? song.headerLines : headerFromMeta(song);
     if (opts.upgrade && !header.some(e => e.key === 'mst')) add(-1, 'mst: 2', 'header');
     header.forEach(e => add(e.ln, e.key + ': ' + headerValue(song, e), 'header', e.comment));
-    (song.comments || []).forEach(c => items.push({ ln: c.ln, text: c.text, kind: 'comment' }));
+    const trivia = song.trivia || {};
+    (trivia.comments || []).forEach(c => items.push({ ln: c.ln, text: c.text, kind: 'comment' }));
     song.sections.forEach(sec => {
-      if (sec.src != null || sec.name || (sec.attrs && Object.keys(sec.attrs).length)) add(sec.src, sectionHead(sec), 'section', sec.comment);
+      if (!sec.implicit && (sec.src != null || sec.name || (sec.attrs && Object.keys(sec.attrs).length))) add(sec.src, sectionHead(sec), 'section', sec.comment);
       const al = sec.attrLines || {};
       Object.keys(al).forEach(k => items.push({ ln: al[k].ln, text: k + ': ' + sec.attrs[k] + (al[k].comment || ''), kind: 'line' }));
       sec.lines.forEach(line => emitLine(line, add, items));
     });
     // blank lines of the source (when known) are kept; otherwise one before every section
-    const keepBlanks = Array.isArray(song.blanks) && items.some(it => it.ln >= 0 && Number.isInteger(it.ln));
+    const keepBlanks = Array.isArray(trivia.blank) && items.some(it => it.ln >= 0 && Number.isInteger(it.ln));
     if (keepBlanks) {
       const lastLn = items.reduce((a, it) => Math.max(a, it.ln), -1);
-      song.blanks.forEach(ln => { if (ln < lastLn) items.push({ ln, text: '', kind: 'blank' }); });
+      trivia.blank.forEach(ln => { if (ln < lastLn) items.push({ ln, text: '', kind: 'blank' }); });
     }
     // order by source line; generated items keep their relative order
     items.sort((a, b) => a.ln - b.ln);
@@ -192,14 +201,14 @@
   function emitLine(line, add, items) {
     const cm = line.comment || '';
     if (line.type === 'melody') {
-      add(line.src, melodyText(line), 'line', cm);
-      (line.lyrics || []).forEach(v => add(v.src, (v.tag || 'w') + ': ' + lyricText(v), 'line', v.comment));
+      if (!line.standalone) add(line.src, melodyText(line), 'line', cm);
+      (line.lyrics || []).forEach(v => add(v.src, (v.label || 'w') + ': ' + lyricText(v), 'line', v.comment));
       (line.translations || []).forEach(t => add(t.src, 'wt: ' + t.text, 'line', t.comment));
       const voices = line.voices || (line.v2 ? { v2: line.v2 } : {});
       Object.keys(voices).sort().forEach(k => {
         const v = voices[k];
         add(v.src, k + ': ' + melodyText(v), 'line', v.comment);
-        (v.lyrics || []).forEach(vl => add(vl.src, (vl.tag || k + 'w') + ': ' + lyricText(vl), 'line', vl.comment));
+        (v.lyrics || []).forEach(vl => add(vl.src, (vl.label || k + 'w') + ': ' + lyricText(vl), 'line', vl.comment));
       });
       ['rh', 'lh', 'bass'].forEach(k => { if (line[k]) add(line[k].src, k + ': ' + melodyText(line[k]), 'line', line[k].comment); });
       if (line.tab) add(line.tab.src, 'tab: ' + tabText(line.tab), 'line', line.tab.comment);
@@ -207,17 +216,14 @@
       return;
     }
     if (line.type === 'chordlyric') {
-      add(line.src, line.segments.map(sg => (sg.chord != null ? '[' + sg.chord + ']' : '') + sg.text).join(''), 'line', cm);
+      add(line.src, line.segments.map(sg => (sg.chord != null ? '[' + (sg.optional ? '(' + sg.chord + ')' : sg.chord) + ']' : '') + sg.text).join(''), 'line', cm);
+      (line.translations || []).forEach(t => add(t.src, 'wt: ' + t.text, 'line', t.comment));
       ['strum', 'arp'].forEach(k => { if (line[k]) items.push({ ln: line[k + 'Src'] != null ? line[k + 'Src'] : line.src + 0.5, text: k + ': ' + line[k] + (line[k + 'Comment'] || ''), kind: 'line' }); });
       return;
     }
     if (line.type === 'text') { add(line.src, line.text, 'line', cm); return; }
     if (line.type === 'ref') { add(line.src, '>> ' + line.section + (line.repeat > 1 ? ' x' + line.repeat : ''), 'line', cm); return; }
     if (line.type === 'raw') { add(line.src, line.name + ': ' + line.text, 'line', cm); return; }
-    if (line.type === 'layer') {
-      const d = line.data;
-      add(line.src, line.layer + ': ' + (line.layer === 'tab' ? tabText(d) : melodyText(d)), 'line', d.comment);
-    }
   }
 
   /** v1 → v2: add `mst: 2` (everything else is already valid v2) */

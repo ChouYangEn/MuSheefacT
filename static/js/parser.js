@@ -128,14 +128,15 @@
     base = base || 0;
     const segs = [];
     const re = /\[([^\]]*)\]/g;
-    let last = 0, m, chord = null, csrc = null;
+    let last = 0, m, chord = null, csrc = null, opt = false;
+    const seg = (text, a, b) => { const o = { chord, text, src: csrc, textSrc: { a: base + a, b: base + b } }; if (opt) o.optional = true; return o; };
     while ((m = re.exec(s))) {
       const text = s.slice(last, m.index);
-      if (text || chord !== null) segs.push({ chord, text, src: csrc, textSrc: { a: base + last, b: base + m.index } });
-      chord = m[1].trim(); csrc = { a: base + m.index, b: base + re.lastIndex }; last = re.lastIndex;
+      if (text || chord !== null) segs.push(seg(text, last, m.index));
+      const info = chordTokenInfo(m[1].trim());
+      chord = info.name; opt = info.optional; csrc = { a: base + m.index, b: base + re.lastIndex }; last = re.lastIndex;
     }
-    const tail = s.slice(last);
-    segs.push({ chord, text: tail, src: csrc, textSrc: { a: base + last, b: base + s.length } });
+    segs.push(seg(s.slice(last), last, s.length));
     // drop a leading empty segment with no chord
     if (segs.length && segs[0].chord === null && segs[0].text === '') segs.shift();
     return segs;
@@ -147,18 +148,29 @@
   const VOICE_RE = /^(v[2-9]|rh|lh|bass)\s*:\s?(.*)$/;
   const VOICE_LYRIC_RE = /^(v[2-9])w\s*:\s?(.*)$/;
   const RAW_LINE_RE = /^(drum|uke)\s*:\s?(.*)$/;
-  const DYN_RE = /^(ppp|pp|p|mp|mf|f|ff|fff|sfz|sf|fp)$/;
-  const HAIRPIN_RE = /^(cresc\.?|crescendo|dim\.?|diminuendo|decresc\.?)$/i;
+  const DYN_RE = /^(ppp|pp|p|mp|mf|f|ff|fff|sfz|sf|fp|cresc\.?|crescendo|dim\.?|diminuendo|decresc\.?)$/i;
+  const STRUCT_RE = /^(Fine|D\.S\.|D\.C\.|D\.S\. al Fine|D\.S\. al Coda|D\.C\. al Fine|D\.C\. al Coda|To Coda|Coda|Segno)$/i;
   const VIEW_ALIASES = { chart: 'chords', chords: 'chords', guitar: 'chords' };
 
-  /** classify a <direction> token: dynamics, hairpins, breath, tempo change, or plain text */
+  /** classify a <direction>: dynamic (incl. cresc/dim), tempo (<=80>), breath, structure, text — same kinds as mst/parser.py */
   function classifyDirection(v) {
     let m;
-    if (DYN_RE.test(v)) return { kind: 'dynamic', level: v };
-    if (HAIRPIN_RE.test(v)) return { kind: 'hairpin', dir: /^cresc/i.test(v) ? 'cresc' : 'dim' };
+    if ((m = /^=\s*(\d+)$/.exec(v))) return { kind: 'tempo', bpm: +m[1] };
+    if (DYN_RE.test(v)) return { kind: 'dynamic' };
     if (/^breath$/i.test(v)) return { kind: 'breath' };
-    if ((m = /^=\s*(\d+(?:\.\d+)?)$/.exec(v))) return { kind: 'tempo', bpm: +m[1] };
-    return null;
+    if (STRUCT_RE.test(v)) return { kind: 'structure' };
+    return { kind: 'text' };
+  }
+  /** `@src image=1 line=2` / `@ai conf=0.7 model=x` in a comment → {origin:{…}} / {ai:{…}} */
+  function commentTags(text) {
+    const out = {};
+    const re = /@(src|ai)\b((?:\s+[\w.-]+=\S+)*)/g; let m;
+    while ((m = re.exec(text))) {
+      const kv = {};
+      (m[2].match(/[\w.-]+=\S+/g) || []).forEach(p => { const i = p.indexOf('='); let v = p.slice(i + 1); if (/^-?\d+$/.test(v)) v = +v; else if (/^-?\d*\.\d+$/.test(v)) v = +v; kv[p.slice(0, i)] = v; });
+      out[m[1] === 'src' ? 'origin' : 'ai'] = kv;
+    }
+    return Object.keys(out).length ? out : null;
   }
   /** parse "[Name x2 @key=E @tempo=84]" body → {name, repeat, attrs} */
   function parseSectionHead(inner) {
@@ -205,7 +217,7 @@
   function splitList(v) { return String(v || '').split(/[,，]/).map(s => s.trim()).filter(Boolean); }
 
   function parse(text) {
-    const song = { format: 1, meta: { chords: {}, extra: {} }, sections: [], warnings: [], notesCount: 0, header: [], comments: [], blanks: [] };
+    const song = { format: 1, meta: { chords: {}, extra: {} }, headerLines: [], sections: [], warnings: [], notesCount: 0, trivia: { comments: [], blank: [] } };
     const lines = text.replace(/\r/g, '').split('\n');
     let section = null;
     let state = { tiePending: false, inSlur: false, slurFirst: false, lastPitchNote: null, noteId: 0, uncertain: false, curTime: { num: 4, den: 4 }, headerTime: { num: 4, den: 4 }, pendingTimeChange: false };
@@ -214,8 +226,15 @@
 
     function warn(ln, msg, extra) { song.warnings.push(Object.assign({ line: ln + 1, msg }, extra || {})); }
     function ensureSection() {
-      if (!section) { section = { name: '', repeat: 1, attrs: {}, lines: [] }; song.sections.push(section); }
+      if (!section) { section = { name: '', repeat: 1, attrs: {}, lines: [], implicit: true }; song.sections.push(section); }
       return section;
+    }
+    /** melody-less holder for tab:/rh:/lh:/bass: lines in a section without melody (same shape as the Python parser) */
+    function standalone(ln, col0) {
+      const lm = { type: 'melody', standalone: true, measures: [], lyrics: [], voices: {}, src: ln, text: '', col0, end: col0 };
+      ensureSection().lines.push(lm);
+      lastMelody = lm; lastContent = lm;
+      return lm;
     }
     function trailing(raw0, sc) {
       // raw comment text including the whitespace before it (kept for round-trip)
@@ -227,7 +246,7 @@
     song.issues = []; // { line (0-based), text, kind: 'uncertain'|'note', a, b }
     for (let ln = 0; ln < lines.length; ln++) {
       const raw0 = lines[ln];
-      if (!raw0.trim()) { song.blanks.push(ln); continue; }
+      if (!raw0.trim()) { song.trivia.blank.push(ln); continue; }
       const sc = splitComment(raw0);
       const raw = sc.body;
       const line = raw.trim();
@@ -239,20 +258,17 @@
       const lockedMeasures = lockM && lockM[2].trim() ? lockM[2].split(/[\s,]+/).filter(Boolean).map(Number) : null;
       if (sc.comment) {
         if (sc.comment.uncertain) song.issues.push({ line: ln, text: sc.comment.text || '?', kind: 'uncertain', a: sc.comment.a, b: sc.comment.b, trailing: !!line });
-        const srcm = /@src\s+(.*)$/.exec(sc.comment.text || '');
-        const aim = /@ai\s+(.*)$/.exec(sc.comment.text || '');
+        const tags = commentTags(sc.comment.text || '');
         if (!line) {
-          song.comments.push({ ln, text: raw0.trim() });
+          song.trivia.comments.push({ ln, text: raw0.trim() });
           if (sc.comment.uncertain) state.uncertain = sc.comment.text || '?';
           continue;
         }
-        sc.srcInfo = srcm ? srcm[1].trim() : null;
-        sc.aiInfo = aim ? aim[1].trim() : null;
+        sc.tags = tags;
       }
       const decorate = (obj) => {
         if (tail) obj.comment = tail;
-        if (sc.srcInfo) obj.srcInfo = sc.srcInfo;
-        if (sc.aiInfo) obj.ai = sc.aiInfo;
+        if (sc.tags) Object.assign(obj, sc.tags);
         return obj;
       };
       let m;
@@ -282,15 +298,15 @@
       if ((m = /^(w|w\d+)\s*:\s?(.*)$/.exec(line))) {
         if (!lastMelody) { warn(ln, '歌詞行 w: 前面沒有旋律行'); continue; }
         const base = col0 + m[0].length - m[2].length;
-        lastMelody.lyrics.push(decorate({ syl: splitLyrics(m[2], base), src: ln, end: col0 + line.length, base, tag: m[1] }));
+        lastMelody.lyrics.push(decorate({ syl: splitLyrics(m[2], base), src: ln, end: col0 + line.length, base, label: m[1] }));
         if (sc.comment && sc.comment.uncertain) lastMelody.uncertain = lastMelody.uncertain || sc.comment.text || '?';
         if (lockedLine) lastMelody.locked = true;
         continue;
       }
       // translation line (v2): not aligned to notes
       if ((m = /^wt\s*:\s?(.*)$/.exec(line))) {
-        if (!lastMelody) { warn(ln, 'wt: 前面沒有旋律行'); continue; }
-        (lastMelody.translations = lastMelody.translations || []).push(decorate({ text: m[1].trim(), src: ln }));
+        if (!lastContent) { warn(ln, 'wt: 前面沒有旋律行或和弦歌詞行'); continue; }
+        (lastContent.translations = lastContent.translations || []).push(decorate({ text: m[1], src: ln }));
         continue;
       }
       // second-voice lyrics v2w: … v9w:
@@ -298,14 +314,13 @@
         const vk = m[1];
         const vl = lastMelody && lastMelody.voices && lastMelody.voices[vk];
         if (!vl) { warn(ln, `${vk}w: 前面沒有 ${vk} 行`); continue; }
-        { const base = col0 + m[0].length - m[2].length; vl.lyrics.push(decorate({ syl: splitLyrics(m[2], base), src: ln, end: col0 + line.length, base, tag: vk + 'w' })); }
+        { const base = col0 + m[0].length - m[2].length; vl.lyrics.push(decorate({ syl: splitLyrics(m[2], base), src: ln, end: col0 + line.length, base, label: vk + 'w' })); }
         continue;
       }
       // explicit TAB (v2)
       if ((m = /^tab\s*:\s?(.*)$/.exec(line))) {
         const tl = decorate(parseTabLine(m[1], ln, col0 + m[0].length - m[1].length, state.curTime, warn));
-        if (lastMelody) lastMelody.tab = tl;
-        else { ensureSection().lines.push({ type: 'layer', layer: 'tab', data: tl, src: ln }); }
+        (lastMelody || standalone(ln, col0)).tab = tl;
         continue;
       }
       // voices / piano hands / bass (v2: v2..v9, rh, lh, bass)
@@ -313,13 +328,13 @@
         const vk = m[1];
         const sub = parseMelodyLine(m[2], ln, song, { tiePending: false, inSlur: false, slurFirst: false, noteId: 0, curTime: state.curTime }, warn, true, col0 + m[0].length - m[2].length);
         sub.lyrics = [];
-        sub.voice = vk;
+        sub.name = vk;
         decorate(sub);
         if (!lastMelody) {
-          if (vk === 'rh' || vk === 'lh' || vk === 'bass') { ensureSection().lines.push({ type: 'layer', layer: vk, data: sub, src: ln }); continue; }
-          warn(ln, vk + ': 前面沒有旋律行'); continue;
+          if (/^v\d$/.test(vk)) { warn(ln, vk + ': 前面沒有旋律行'); continue; }
+          standalone(ln, col0);
         }
-        if (/^v\d$/.test(vk)) { lastMelody.voices = lastMelody.voices || {}; lastMelody.voices[vk] = sub; if (vk === 'v2') lastMelody.v2 = sub; }
+        if (/^v\d$/.test(vk)) { lastMelody.voices[vk] = sub; if (vk === 'v2') lastMelody.v2 = sub; }
         else lastMelody[vk] = sub;
         continue;
       }
@@ -341,7 +356,7 @@
         if (HEADER_KEYS.has(k)) {
           const entry = { key: k, value: v, ln };
           if (tail) entry.comment = tail;
-          song.header.push(entry);
+          song.headerLines.push(entry);
           if (k === 'chord') {
             const cm = /^([^=]+?)\s*=\s*([xX0-9\-\s]+?)(?:\s+(.*))?$/.exec(v);
             if (cm) {
@@ -350,8 +365,8 @@
               (cm[3] || '').split(/\s+/).forEach(opt => {
                 const om = /^(f|b|fingers|base)=(\S+)$/.exec(opt);
                 if (om) { if (om[1][0] === 'f') spec.fingers = om[2].toLowerCase(); else spec.base = +om[2]; }
-                const im = /^@(\w+)$/.exec(opt);
-                if (im) instr = im[1].toLowerCase() === 'uke' ? 'ukulele' : im[1].toLowerCase();
+                  const im = /^@(\S+)$/.exec(opt);
+                if (im) instr = im[1];
               });
               entry.chord = cm[1].trim();
               if (instr) { spec.instrument = instr; const bk = '@' + instr; song.meta.chords[bk] = song.meta.chords[bk] || {}; song.meta.chords[bk][cm[1].trim()] = spec; }
@@ -362,7 +377,7 @@
             if (k === 'time') { state.headerTime = parseTime(v); state.curTime = state.headerTime; }
           }
           continue;
-        } else if (!song.sections.length) { song.meta.extra[k] = v; song.header.push(Object.assign({ key: k, value: v, ln, extra: true }, tail ? { comment: tail } : {})); continue; }
+        } else if (!song.sections.length) { song.meta.extra[k] = v; song.headerLines.push(Object.assign({ key: k, value: v, ln, extra: true }, tail ? { comment: tail } : {})); continue; }
       }
       // chord-lyric line with bar hints (v2): has `|` but no note tokens
       if (line.includes('|') && isBarredChordLyric(line)) {
@@ -404,19 +419,23 @@
 
     // meta post-processing
     song.format = song.meta.mst ? (parseInt(song.meta.mst, 10) || 1) : 1;
-    if (song.format > 2) warn(0, `格式版本 mst: ${song.meta.mst} 比這個程式新，以 v2 規則嘗試解析`);
+    if (song.meta.mst && (!parseInt(song.meta.mst, 10) || song.format > 2)) warn(0, `未知的格式版本 mst: ${song.meta.mst}（以 v2 規則解析）`);
     song.key = T.parseKey(song.meta.key || 'C');
     song.time = parseTime(song.meta.time);
     song.meta.tempo = song.meta.tempo ? parseInt(song.meta.tempo, 10) : null;
     song.meta.capo = song.meta.capo ? parseInt(song.meta.capo, 10) : 0;
-    song.views = splitList(song.meta.views).map(v => VIEW_ALIASES[v.toLowerCase()] || v.toLowerCase());
+    ['views', 'tags'].forEach(k => { if (typeof song.meta[k] === 'string') song.meta[k] = splitList(song.meta[k]); });
+    if (typeof song.meta.tuning === 'string') song.meta.tuning = song.meta.tuning.trim().split(/[\s,]+/).filter(Boolean);
+    if (typeof song.meta.swing === 'string') { const sv = parseFloat(song.meta.swing); if (isNaN(sv)) warn(0, 'swing 值無法解析：' + song.meta.swing); song.meta.swing = isNaN(sv) ? null : sv; }
+    if (typeof song.meta['transpose-display'] === 'string') song.meta['transpose-display'] = parseInt(song.meta['transpose-display'], 10) || 0;
+    song.views = (song.meta.views || []).map(v => VIEW_ALIASES[v.toLowerCase()] || v.toLowerCase());
     song.instrument = (song.meta.instrument || 'guitar').toLowerCase();
     if (song.instrument === 'uke') song.instrument = 'ukulele';
-    song.tuning = song.meta.tuning ? song.meta.tuning.trim().split(/[\s,]+/).filter(Boolean) : null;
+    song.tuning = song.meta.tuning && song.meta.tuning.length ? song.meta.tuning.slice() : null;
     song.capoMode = song.meta['capo-mode'] === 'raise' ? 'raise' : 'shape';
-    song.swing = song.meta.swing != null && song.meta.swing !== '' ? parseFloat(song.meta.swing) : null;
-    song.tags = splitList(song.meta.tags);
-    song.transposeDisplay = song.meta['transpose-display'] ? parseInt(song.meta['transpose-display'], 10) || 0 : 0;
+    song.swing = song.meta.swing != null ? song.meta.swing : null;
+    song.tags = (song.meta.tags || []).slice();
+    song.transposeDisplay = song.meta['transpose-display'] || 0;
     song.sections.forEach(sec => {
       if (sec.attrs && sec.attrs.key) sec.key = T.parseKey(sec.attrs.key);
       if (sec.attrs && sec.attrs.time) sec.time = parseTime(sec.attrs.time);
@@ -441,6 +460,7 @@
   function parseMelodyLine(text, ln, song, state, warn, isSub, col0) {
     const toks = tokenizeMelody(text, col0 || 0);
     const lineObj = { type: 'melody', measures: [], lyrics: [], src: ln, text, col0: col0 || 0, end: (col0 || 0) + text.length };
+    if (!isSub) lineObj.voices = {};
     let cur = newMeasure();
     let pendingChords = [];
     let tick = 0;
@@ -491,7 +511,7 @@
       n.id = ++state.noteId;
       n.ticks = n.head + (n.ext || 0) * Q;
       n.ottava = state.ottava || 0;
-      if (pendingGrace && pendingGrace.length) { n.graces = pendingGrace; pendingGrace = null; }
+      if (pendingGrace && pendingGrace.length) { n.grace = pendingGrace; pendingGrace = null; }
       if (tuplet) { n.tuplet = tuplet; n.head = n.head * tuplet.den / tuplet.num; n.ticks = n.head; }
       if (n.kind === 'note') {
         n.tiedFrom = !!state.tiePending;
@@ -537,8 +557,7 @@
         if (tm) { state.curTime = { num: +tm[1], den: +tm[2] }; cur.time = state.curTime; cur.timeChange = true; cur.timeSrc = { ln, a: tk.a, b: tk.b }; continue; }
         const nextIsBar = (i + 1 >= toks.length) || toks[i + 1].t === 'bar';
         const d = { text: tk.v, tick, atEnd: nextIsBar, src: { ln, a: tk.a, b: tk.b } };
-        const cls = classifyDirection(tk.v);
-        if (cls) Object.assign(d, cls);
+        Object.assign(d, classifyDirection(tk.v));
         cur.directions.push(d);
         continue;
       }
@@ -585,7 +604,7 @@
       const st = parseStacked(v);
       if (st) {
         const p0 = st.pitches[0];
-        const n = { kind: 'note', degree: p0.degree, acc: p0.acc, oct: p0.oct, stacked: st.pitches, head: headTicks(st.under, st.dots), dots: st.dots, underscores: st.under.length, ext: 0, tie: st.tie };
+        const n = { kind: 'note', degree: p0.degree, acc: p0.acc, oct: p0.oct, stacked: st.pitches.slice(1), head: headTicks(st.under, st.dots), dots: st.dots, underscores: st.under.length, ext: 0, tie: st.tie };
         const artic = articList(st.artic);
         if (artic.length) n.artic = artic;
         addNote(n, tk);
@@ -603,7 +622,7 @@
       lineObj.badTokens = lineObj.badTokens || []; lineObj.badTokens.push({ v, a: tk.a, b: tk.b });
     }
     if (grace) { warn(ln, '裝飾音 {g … 沒有結尾 }'); pendingGrace = (pendingGrace || []).concat(grace); grace = null; }
-    if (pendingGrace && pendingGrace.length) { warn(ln, '裝飾音 {g …} 後面沒有音符'); lineObj.danglingGraces = pendingGrace; }
+    if (pendingGrace && pendingGrace.length) { warn(ln, '裝飾音 {g …} 後面沒有音符'); lineObj.danglingGrace = pendingGrace; }
     if (hasContent(cur) || pendingChords.length) closeMeasure(null);
     // chord-only measures → implicit slashes
     for (const mm of lineObj.measures) {
@@ -737,6 +756,6 @@
     return out;
   }
 
-  global.MstParser = { parse, splitLyrics, tokenizeMelody, splitComment, transposeText, Q, measureTicks, parseTime, headTicks, parseSectionHead, chordTokenInfo, parseStacked, parseTabLine, classifyDirection };
+  global.MstParser = { parse, splitLyrics, tokenizeMelody, splitComment, transposeText, Q, measureTicks, parseTime, headTicks, parseSectionHead, chordTokenInfo, parseStacked, parseTabLine, classifyDirection, commentTags };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.MstParser;

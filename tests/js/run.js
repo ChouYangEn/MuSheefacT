@@ -61,7 +61,7 @@ section('data tables');
   eq(Object.keys(C.DB).length, Object.keys(ch.voicings).length, 'chords: voicing DB loaded from JSON');
   eq(C.voicing('Bm7').frets, [-1, 2, 4, 2, 3, 2], 'chords: Bm7 from DB');
   ok(C.voicing('C#m9') && C.voicing('C#m9').frets.length === 6, 'chords: generated voicing for C#m9 (shape templates)');
-  eq(C.voicing('G', { '@ukulele': { G: { frets: '0232' } } }, 'ukulele').frets, [0, 2, 3, 2], 'chords: @uke custom voicing (4 strings)');
+  eq(C.voicing('G', { '@uke': { G: { frets: '0232' } } }, 'ukulele').frets, [0, 2, 3, 2], 'chords: @uke custom voicing (4 strings)');
   const pt = readJson('patterns');
   eq(PT.RHYTHMS.length, pt.strums.length, 'patterns: strums loaded');
   eq(PT.PICKS.length, pt.picks.length, 'patterns: picks loaded');
@@ -97,6 +97,9 @@ section('data tables');
 /* ---------------- examples ---------------- */
 const exampleFiles = fs.readdirSync(path.join(DATA, 'examples')).filter(f => f.endsWith('.mst')).map(f => path.join(DATA, 'examples', f));
 const fixtureFiles = fs.existsSync(path.join(__dirname, 'fixtures')) ? fs.readdirSync(path.join(__dirname, 'fixtures')).filter(f => f.endsWith('.mst')).map(f => path.join(__dirname, 'fixtures', f)) : [];
+// backend's v2 fixtures (tests/fixtures/*.mst) are parsed and round-tripped too
+const backendMst = fs.existsSync(path.join(ROOT, 'tests', 'fixtures')) ? fs.readdirSync(path.join(ROOT, 'tests', 'fixtures')).filter(f => f.endsWith('.mst')).map(f => path.join(ROOT, 'tests', 'fixtures', f)) : [];
+fixtureFiles.push(...backendMst);
 // warnings the reference artifact also reports (in-christ-jianpu has six 3.5-beat bars copied from the original)
 const EXPECTED_WARNINGS = { 'abide-guitar.mst': 0, 'all-for-you.mst': 0, 'in-christ-jianpu.mst': 6, 'in-christ-staff.mst': 0, 'v2-features.mst': 0 };
 const parsed = {};
@@ -161,14 +164,14 @@ section('MST v2 features');
     eq(s.views, ['staff', 'chords'], 'views (chart → chords alias)');
     eq(s.tuning, ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'], 'tuning');
     eq([s.capoMode, s.swing, s.tags, s.meta.id], ['shape', 0.5, ['敬拜', '慢歌'], 'in-christ-v2'], 'capo-mode / swing / tags / id');
-    eq(s.meta.chords['@ukulele'].G.frets, '0232', 'chord: … @uke');
+    eq(s.meta.chords['@uke'].G.frets, '0232', 'chord: … @uke');
     eq(s.sections.map(x => x.name), ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], 'sections');
     eq(s.sections[0].attrs, { view: 'arp' }, 'section @view');
     eq([s.sections[2].repeat, s.sections[2].tempo], [2, 78], 'section x2 @tempo');
     eq([s.sections[3].key.name, s.sections[3].attrs.strum], ['E', 'D-DU-UDU'], 'section @key @strum');
     eq(s.sections[0].lines[0].arp, 'T1213121', 'line-level arp: override');
     const verse = s.sections[1].lines[0];
-    eq(verse.srcInfo, 'image=1 line=2', '# @src comment kept');
+    eq(verse.origin, { image: 1, line: 2 }, '# @src comment → origin');
     eq(verse.translations[0].text, 'I come before Your throne, my life is in Your hands', 'wt: translation');
     eq(verse.lh.measures.map(m => m.ticks), [192, 192, 192, 192], 'lh: hand part');
     const br = s.sections[3].lines[0];
@@ -179,15 +182,15 @@ section('MST v2 features');
     const end = s.sections[4].lines[0];
     const m0 = end.measures[0];
     eq(m0.chords[0].name + (m0.chords[0].optional ? '?' : ''), 'G?', '[(G)] optional chord');
-    eq(m0.notes[0].stacked.map(p => p.degree), [1, 3, 5], '1+3+5_ stacked');
+    eq([m0.notes[0].degree].concat(m0.notes[0].stacked.map(p => p.degree)), [1, 3, 5], '1+3+5_ stacked (extra pitches in stacked)');
     eq(m0.notes[0].ticks, 24, 'stacked duration on last pitch');
-    eq(m0.notes[1].graces.map(g => g.degree), [6, 7], '{g …} grace notes attach to the next note');
+    eq(m0.notes[1].grace.map(g => g.degree), [6, 7], '{g …} grace notes attach to the next note');
     eq(m0.ticks, 192, 'grace notes take no time');
     eq([m0.notes[2].artic, m0.notes[3].artic], [['staccato'], ['accent']], '! * articulations');
-    eq(m0.directions.map(d => d.kind), ['dynamic', 'hairpin'], '<mf> <cresc> dynamics');
+    eq(m0.directions.map(d => d.kind), ['dynamic', 'dynamic'], '<mf> <cresc> dynamics');
     eq(end.measures[1].directions.map(d => d.kind + (d.bpm || '')), ['tempo80', 'breath'], '<=80> <breath>');
     eq(Object.keys(end.voices), ['v3'], 'v3 voice');
-    eq(end.rh.measures[0].notes[0].stacked.length, 3, 'rh: stacked chord');
+    eq(end.rh.measures[0].notes[0].stacked.length, 2, 'rh: stacked chord');
     eq(end.bass.measures.length, 3, 'bass: line');
     eq(end.strum, 'D-D-D-D-', 'line-level strum: override');
     eq(s.sections[4].lines.map(l => l.type), ['melody', 'raw', 'ref'], 'drum: raw line, >> ref');
@@ -197,10 +200,13 @@ section('MST v2 features');
   }
   // standalone layer + bar-hint chord-lyric line + v1 file stays v1
   const s2 = P.parse('key: G\n[Solo]\ntab: | 6:3_ 5:2_ 4:0 - 3:0_. 2:3__ |\n[V]\n[D]在乾旱 | [A/C#]無水之地\n');
-  eq(s2.sections[0].lines[0].type + ':' + s2.sections[0].lines[0].layer, 'layer:tab', 'standalone tab: layer');
-  eq(s2.sections[0].lines[0].data.measures[0].ticks, 192, 'tab: ticks (dots, ext)');
+  eq([s2.sections[0].lines[0].type, s2.sections[0].lines[0].standalone, s2.sections[0].lines[0].measures.length], ['melody', true, 0], 'standalone tab: melody-less holder line');
+  eq(s2.sections[0].lines[0].tab.measures[0].ticks, 192, 'tab: ticks (dots, ext)');
   eq(s2.sections[1].lines[0].type, 'chordlyric', 'chord-lyric line with | bar hints');
   eq(P.parse('title: a\n| 1 2 3 4 |\n').format, 1, 'no mst: → format 1');
+  const s3 = P.parse('[V]\n[(G)]在[D]乾旱\nwt: in the dry land\n');
+  eq([s3.sections[0].lines[0].segments[0].chord, s3.sections[0].lines[0].segments[0].optional, s3.sections[0].lines[0].translations[0].text], ['G', true, 'in the dry land'], 'chord-lyric: [(G)] optional + wt:');
+  eq(norm(SER.serialize(s3)), norm('[V]\n[(G)]在[D]乾旱\nwt: in the dry land\n'), 'chord-lyric optional/wt round-trip');
 }
 
 /* ---------------- practice timeline (refs, repeats, tempo map) ---------------- */
@@ -243,7 +249,7 @@ section('backend fixtures (tests/fixtures/*.expected.json)');
       if (Array.isArray(ew) && ew.length !== song.warnings.length) diffs.push(`warnings: python ${ew.length} vs js ${song.warnings.length}`);
     }
     if (diffs.length) { ok(false, base + ': matches Python parser', '\n      ' + diffs.slice(0, 12).join('\n      ') + (diffs.length > 12 ? `\n      … ${diffs.length - 12} more` : '')); }
-    else ok(true, base + ': matches Python parser');
+    else { ok(true, base + ': matches Python parser'); console.log('  ✓ ' + base + ': sections / measures / chords / note ticks match the Python parser'); }
   }
 }
 /** compare key fields with a Python-produced Song (tolerant to extra fields / camel vs snake case) */
