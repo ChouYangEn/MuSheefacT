@@ -1,4 +1,4 @@
-/* MuSheefecT renderers: staff (VexFlow), jianpu, chord chart (+ registry for chart/arp/piano/tab/bass views). Output: A4 SVG pages.
+/* MuSheetfacT renderers: staff (VexFlow), jianpu, chord chart (+ registry for chart/arp/piano/tab/bass views). Output: A4 SVG pages.
    v2: per-section @key/@time, articulations, grace notes, stacked notes, optional chords, dynamics, >> refs, wt: lines. */
 (function (global) {
   'use strict';
@@ -267,7 +267,7 @@
     pages.push({ svg, g, y: 0 });
     return pages[pages.length - 1];
   }
-  const SIGNATURE = { text: 'MuSheefecT' }; // replaced by config.render.signature at boot (MstApi.boot)
+  const SIGNATURE = { text: 'MuSheetfacT' }; // replaced by config.render.signature at boot (MstApi.boot)
   function placeBlocks(blocks) {
     const pages = [];
     let page = newPage(pages);

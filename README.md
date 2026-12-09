@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎼 MuSheefecT
+# 🎼 MuSheetfacT
 
 **Music Sheet Artifact — 樂譜工作台**
 
@@ -8,7 +8,7 @@
 
 ### 👉 [**看圖文使用說明（artifact）**](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh) 👈
 
-[![MuSheefecT 使用說明](docs/site/img/cover.jpg)](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh)
+[![MuSheetfacT 使用說明](docs/site/img/cover.jpg)](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh)
 
 [使用說明](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh) · [格式規格](docs/MST-SPEC.md) · [CLI](docs/CLI.md) · [HTTP API](docs/API.md) · [交接文件](docs/HANDOVER.md)
 

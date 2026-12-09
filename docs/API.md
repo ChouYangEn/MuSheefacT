@@ -1,4 +1,4 @@
-# MuSheefecT HTTP API
+# MuSheetfacT HTTP API
 
 > Flask 伺服器（`python app.py` 或 `mst serve`），位址與連接埠來自 `config.default.json` 的 `server`（預設 `http://127.0.0.1:5002`）。
 > 除了靜態檔、MIDI 與 HTML 匯出之外，**全部回 JSON**。錯誤一律是 `{"error": "...", "detail": "...", "hint"?: "..."}`，搭配 4xx／5xx。

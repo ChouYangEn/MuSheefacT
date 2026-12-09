@@ -9,7 +9,7 @@
 |---|---|---|---|
 | Flask（正式） | `run.bat` 或 `python app.py` | `http://127.0.0.1:5002/` | `/api/*` 全部可用：讀圖、伺服器曲庫、`/api/spec`… |
 | 靜態（不需 Python 套件） | 在**專案根目錄** `python -m http.server 8765` | `http://127.0.0.1:8765/static/index.html` | 自動退回讀 `/data/*.json`、`/config.default.json`、`/data/examples/`、`/docs/MST-SPEC.md`；曲庫改存 localStorage；讀圖停用（對話框會說明） |
-| 單檔離線 | 匯出 → MuSheefecT HTML | `file:///…/xxx.musheefect.html` | CSS / JS / VexFlow / 資料表 / config / 規格全部內嵌 |
+| 單檔離線 | 匯出 → MuSheetfacT HTML | `file:///…/xxx.musheetfact.html` | CSS / JS / VexFlow / 資料表 / config / 規格全部內嵌 |
 
 VexFlow：預設 CDN（`config.vendor.vexflow.cdn`），失敗時試 `vendor.vexflow.local`；離線請 `python scripts/fetch_vendor.py`（見 `static/vendor/README.md`）。VexFlow 載不到時，五線譜／簡易和弦五線譜／鋼琴分譜／低音（譜表）按鈕自動停用，其餘視圖照常。
 
@@ -78,14 +78,14 @@ VexFlow：預設 CDN（`config.vendor.vexflow.cdn`），失敗時試 `vendor.vex
 | 練習：Karplus-Strong 吉他、鋼琴音色、節拍器、預備拍、循環、反覆展開、刷法／分散型、Tap、游標 | ✅ |
 | v2 播放：`[X x2]` 段落重複與 `>> X xN` 展開、段落 `@tempo` 與 `<=N>` 速度表、`swing`、力度、斷奏／重音、裝飾音、疊音 | ✅ |
 | WAV 匯出（OfflineAudioContext，含速度表） | ✅ |
-| PNG（每頁／長圖）、PDF、MuSheefecT HTML（單檔離線）、.mst、複製 | ✅（PDF：有 `config.vendor.jspdf` 用 jsPDF，否則瀏覽器列印→另存 PDF） |
+| PNG（每頁／長圖）、PDF、MuSheetfacT HTML（單檔離線）、.mst、複製 | ✅（PDF：有 `config.vendor.jspdf` 用 jsPDF，否則瀏覽器列印→另存 PDF） |
 | 和弦替代對話框（替代／過渡／整段換進行試聽） | ✅（規則全來自 data） |
 | 曲庫（伺服器 `/api/library`，靜態模式 localStorage）、內建譜例（`/api/examples`） | ✅ |
 | 格式說明（`/api/spec` 或 docs/MST-SPEC.md） | ✅ |
 | 讀圖（`/api/ocr` + job 輪詢；provider 不支援圖片或無伺服器時停用並說明） | ✅（需 app.py；本機只測到「無伺服器」路徑） |
 | 設定對話框（唯讀） | ✅ |
 | 手機版（底部分頁、編輯器抽屜、浮動播放鍵） | ✅（沿用原 CSS） |
-| 品牌：MuSheefecT / Music Sheet Artifact；簽名、頁尾來自 config | ✅ |
+| 品牌：MuSheetfacT / Music Sheet Artifact；簽名、頁尾來自 config | ✅ |
 | MST v2 解析：`mst` 版本、新 header 鍵、段落 `@屬性`、`>>`、`! * ^`、`{g}`、`+` 疊音、`[(G)]`、力度、`wt:`、`v2..v9`、行內 `strum:/arp:`、`tab:`、`rh:/lh:/bass:`、`drum:/uke:` | ✅ |
 | v2 渲染：段落 `@key`（調號與級數換算）、`@time`、`@tempo/@capo` 顯示於段名、`→ Chorus ×2`、斷奏點／重音／延長記號、裝飾音小音符、疊音（五線譜和弦、簡譜直疊）、`(G)`、力度斜體粗體、`wt:` 斜體 | ✅ |
 
@@ -113,7 +113,7 @@ VexFlow：預設 CDN（`config.vendor.vexflow.cdn`），失敗時試 `vendor.vex
 3. 開 `tests/js/fixtures/v2-features.mst`（貼進編輯器）：段名「Chorus ×2 (♩=78)」「Bridge (Key E)」、`wt:` 斜體、Ending 有 mf/cresc/♩=80/換氣、疊音、裝飾音、`(G)`、「→ Chorus ×2」；TAB 視圖 Bridge 畫明寫 TAB、其他行退回自動分散；鋼琴分譜下方左手；低音視圖。
 4. 調號＋/−、Capo、換指型/升音高、級數顯示、套用到文字（含 `[(G)]` 與 `@key=` 一起移調）。
 5. 練習：▶ 有聲、游標跟著走、節拍器、預備拍、循環段落、改速度不跳拍；伴奏型切刷法／分散；Tap。
-6. 輸出音檔（WAV 長度合理）、PNG 每頁／長圖、PDF（列印對話框或 jsPDF）、MuSheefecT HTML → 用 file:// 開啟能顯示且五線譜可用。
+6. 輸出音檔（WAV 長度合理）、PNG 每頁／長圖、PDF（列印對話框或 jsPDF）、MuSheetfacT HTML → 用 file:// 開啟能顯示且五線譜可用。
 7. 和弦替代：替代清單、過渡和弦插入、整段換進行試聽／套用、復原。
 8. 編輯模式點音符／和弦／歌詞出現工具列並能改；驗證模式清單、✓ 正確、去修正。
 9. 曲庫：儲存、重新整理後開啟、刪除（靜態模式在 localStorage；Flask 模式在 data/library）。

@@ -1,17 +1,17 @@
-# MuSheefecT 交接文件
+# MuSheetfacT 交接文件
 
 > 給下一位接手的人（或下一個 AI session）。先看這份，再看 `docs/PLAN.md`（架構契約）與 `docs/MST-SPEC.md`（格式）。
 > 最後更新：2026-12-08（第一輪建置）。本輪由 Claude Fable 5.1 統籌，Opus 5.5 代理實作後端、前端與和弦研究。
 
 ## 0. 一句話
 
-把 Claude artifact「Mustisheet 樂譜工作台」（https://claude.ai/artifact/CiJsZXoJKYakBd9LpcAWFm）改寫成可維護的本機專案 **MuSheefecT**：Python 核心 + CLI + Flask API + 原生 JS 前端，格式升級為 **MST v2（Music Sheet Artifact，`.mst`）**，所有知識性資料抽到 `data/*.json`，AI 透過可替換的 provider 層接使用者自己的套件。
+把 Claude artifact「Mustisheet 樂譜工作台」（https://claude.ai/artifact/CiJsZXoJKYakBd9LpcAWFm）改寫成可維護的本機專案 **MuSheetfacT**：Python 核心 + CLI + Flask API + 原生 JS 前端，格式升級為 **MST v2（Music Sheet Artifact，`.mst`）**，所有知識性資料抽到 `data/*.json`，AI 透過可替換的 provider 層接使用者自己的套件。
 
 ## 1. 命名決定
 
-- 專案：**MuSheefecT**（使用者定；2026-12-09 由 MuSheefect 改成大寫 T，讓大寫字母 M·S·T 對上 `.mst`）。程式裡機器用的識別碼維持小寫 `musheefect`（套件名、`.musheefect.html` 匯出檔、`musheefect-standalone` meta），改了會讓舊匯出檔打不開。
+- 專案：**MuSheetfacT**（2026-12-09 定案）＝ Mu(sic) + Sheet + (arti)fact，大寫字母 M·S·T 對上 `.mst`。程式裡機器用的識別碼是小寫 `musheetfact`（套件名、`.musheetfact.html` 匯出檔、`musheetfact-standalone` meta）；舊名 `musheefect-standalone` 與更早的 `mustisheet-standalone` 仍認得，舊匯出檔照樣能開。本機資料夾仍叫 `MuSheefect`（未改）。
 - 格式全名：**Music Sheet Artifact**（不是 Music Artifact Sheet）。理由：名詞中心是「artifact（產物）」，「music sheet」是修飾它的；「Music Artifact Sheet」讀起來像「關於音樂產物的一張表」。副檔名維持 `.mst`（Music SheeT）。
-- 拼字檢查：`artifact`（美式）正確；專案名 `MuSheefecT` 取 Mu(sic)+Shee(t)+(arti)fect，與 artifact 拼法一致。原 artifact 用的 `Mustisheet` 在本專案只出現在 reference 與相容說明。
+- 拼字更正：之前用過的 `MuSheetfacT` 是拼錯的——artifact 的字尾是 **-fact** 不是 -fect，所以改成 `MuSheetfacT`。原 artifact 用的 `Mustisheet` 只出現在 reference 與相容說明。
 
 ## 2. 這一輪做了什麼（依 PLAN §9 分工）
 

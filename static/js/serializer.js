@@ -1,4 +1,4 @@
-/* MuSheefecT — Song model → .mst text (round-trip of MstParser.parse; docs/MST-SPEC.md).
+/* MuSheetfacT — Song model → .mst text (round-trip of MstParser.parse; docs/MST-SPEC.md).
    Output is generated from the model; source positions (src.a / extSrc / syllable a,b) are only used to keep the
    original token order, lyric spacing and comment placement so that parse → serialize reproduces the file. */
 (function (global) {

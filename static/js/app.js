@@ -1,4 +1,4 @@
-/* MuSheefecT app shell: UI state, import/export, library, practice bar, dialogs.
+/* MuSheetfacT app shell: UI state, import/export, library, practice bar, dialogs.
    Data, config and VexFlow come from MstApi.boot() (api.js); no artifact-platform (claude.ai) APIs are used. */
 (function () {
   'use strict';
@@ -8,7 +8,7 @@
   const PT = window.MstPatterns, A = window.MstAudio, PR = window.MstPractice, SB = window.MstSubst;
   const API = window.MstApi, SER = window.MstSerializer;
   const PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML; // before any dynamic changes
-  const STANDALONE = !!document.querySelector('meta[name="musheefect-standalone"], meta[name="mustisheet-standalone"]');
+  const STANDALONE = !!document.querySelector('meta[name="musheetfact-standalone"], meta[name="musheefect-standalone"], meta[name="mustisheet-standalone"]');
   let CFG = null, booted = false;
   const NEW_SONG = 'mst: 2\ntitle: 新歌\nkey: C\ntime: 4/4\ntempo: 80\n\n[Verse]\n| [C] 1 2 3 4 | [G] 5 - - 0 |\nw: 一二三四 五\n';
   const EMBED = document.getElementById('mst-embedded');
@@ -32,7 +32,7 @@
     m.querySelector(':scope > .btn').addEventListener('click', e => { e.stopPropagation(); $$('.menu').forEach(o => { if (o !== m) o.classList.remove('open'); }); m.classList.toggle('open'); });
   });
   document.addEventListener('click', () => $$('.menu').forEach(o => o.classList.remove('open')));
-  function safeName(s) { return (s || 'musheefect').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'musheefect'; }
+  function safeName(s) { return (s || 'musheetfact').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'musheetfact'; }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
 
@@ -88,7 +88,7 @@
     showWarnings([]); el.info.textContent = ''; el.status.textContent = '';
     el.pages.innerHTML = '';
     const box = document.createElement('div'); box.className = 'preview-empty start';
-    box.innerHTML = '<b>MuSheefecT</b><br>從圖片、檔案或空白開始一份樂譜。';
+    box.innerHTML = '<b>MuSheetfacT</b><br>從圖片、檔案或空白開始一份樂譜。';
     const row = document.createElement('div'); row.className = 'start-acts';
     const add = (text, fn, primary) => { const b = document.createElement('button'); b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = text; b.addEventListener('click', fn); row.appendChild(b); };
     if (!STANDALONE) add('📷 讀圖（PNG/JPG → 樂譜）', () => openImport(), true);
@@ -470,7 +470,7 @@
     let mst = txt;
     if (/<html/i.test(txt)) {
       const m = new RegExp(reEsc(EMB_OPEN) + '([\\s\\S]*?)' + reEsc(SCRIPT_END)).exec(txt);
-      if (!m) { toast('這個 HTML 裡沒有 MuSheefecT 樂譜資料'); return; }
+      if (!m) { toast('這個 HTML 裡沒有 MuSheetfacT 樂譜資料'); return; }
       mst = m[1].replace(/<\\\//g, '</');
     }
     openSongText(mst.trim() + '\n');
@@ -553,7 +553,7 @@
   // tag strings are assembled at runtime so that this source never contains them literally
   const EMB_OPEN = '<scr' + 'ipt id="mst-embedded" type="text/plain">';
   const SCRIPT_END = '</scr' + 'ipt>';
-  const META_STANDALONE = '<meta name="musheefect-' + 'standalone" content="1">';
+  const META_STANDALONE = '<meta name="musheetfact-' + 'standalone" content="1">';
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
   const jsonScript = (id, obj) => '<scr' + 'ipt type="application/json" id="' + id + '">' + JSON.stringify(obj).replace(/</g, '\\u003c') + SCRIPT_END;
   /** single-file offline HTML: inline CSS + scripts (VexFlow too when reachable) + data tables/config as JSON + the .mst text */
@@ -603,7 +603,7 @@
   async function exportHtml() {
     try {
       const html = await buildStandaloneHtml();
-      await saveBlob(new Blob([html], { type: 'text/html' }), safeName(state.song && state.song.meta.title) + '.musheefect.html');
+      await saveBlob(new Blob([html], { type: 'text/html' }), safeName(state.song && state.song.meta.title) + '.musheetfact.html');
     } catch (e) { toast('匯出失敗：' + e.message); }
   }
   let _jspdf = null;
@@ -691,7 +691,7 @@
     });
     try {
       const r = await API.library.list();
-      note.textContent = r.source === 'api' ? `本機曲庫（data/library）· ${r.items.length} 首` : `瀏覽器曲庫（只存在這個瀏覽器；連上 MuSheefecT 伺服器時會改存 data/library）· ${r.items.length} 首`;
+      note.textContent = r.source === 'api' ? `本機曲庫（data/library）· ${r.items.length} 首` : `瀏覽器曲庫（只存在這個瀏覽器；連上 MuSheetfacT 伺服器時會改存 data/library）· ${r.items.length} 首`;
       if (!r.items.length) list.innerHTML = '<div class="lib-item"><div class="t"><small>還沒有歌。按左上方「💾 儲存」把目前的歌存進來。</small></div></div>';
       r.items.forEach(it => {
         const d = document.createElement('div'); d.className = 'lib-item';

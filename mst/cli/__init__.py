@@ -110,7 +110,7 @@ def _parse_set(values: tuple[str, ...]) -> dict[str, Any]:
 @click.version_option(__version__, prog_name="mst")
 @click.option("--set", "sets", multiple=True, metavar="KEY=VALUE", help="覆蓋設定（可重複），例 --set ai.provider=echo")
 def main(sets: tuple[str, ...]) -> None:
-    """MuSheefecT — MST（Music Sheet Artifact，.mst）樂譜工具。"""
+    """MuSheetfacT — MST（Music Sheet Artifact，.mst）樂譜工具。"""
     _utf8_stdio()
     if sets:
         config.reset(_parse_set(sets))

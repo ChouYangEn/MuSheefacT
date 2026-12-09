@@ -1,4 +1,4 @@
-/* MuSheefecT read queue: many images → songs (ordered pages) → one OCR job per song, run in the background.
+/* MuSheetfacT read queue: many images → songs (ordered pages) → one OCR job per song, run in the background.
    groupFiles() is pure (tested in node); init() wires the #mImport dialog and the corner dock. */
 (function (global) {
   'use strict';
@@ -67,7 +67,7 @@
       const cfg = o.config() || {}, ai = cfg.ai || {};
       const vision = ai.vision !== false && ai.supports_images !== false;
       serviceOk = backend && !!ai.provider && vision;
-      if (!backend) note.textContent = '⚠️ 沒有連到 MuSheefecT 伺服器（例如用 http.server 開啟）。讀圖需要執行 run.bat / python app.py；或把圖片貼給 AI 請它「轉成 MST」，再貼回左邊編輯器。';
+      if (!backend) note.textContent = '⚠️ 沒有連到 MuSheetfacT 伺服器（例如用 http.server 開啟）。讀圖需要執行 run.bat / python app.py；或把圖片貼給 AI 請它「轉成 MST」，再貼回左邊編輯器。';
       else if (!ai.provider) note.textContent = '⚠️ 伺服器沒有設定 AI provider（config.ai.provider）。';
       else if (!vision) note.textContent = `⚠️ 目前的 provider「${ai.provider}」不支援圖片；請在 config.local.json 換一個支援圖片的 provider。`;
       else note.textContent = `✅ 讀圖服務：provider「${ai.provider}」` + (ai.model && ai.model.ocr ? `，預設模型 ${ai.model.ocr}` : '') + `；同時辨識 ${concurrency()} 首。`;
@@ -327,7 +327,7 @@
         s.status = 'done';
         if (o.autoSave()) await saveResult(s, true);
         if (s.autoOpen && isOpen()) openResult(s);
-        else if (!isOpen()) toast(`📷《${s.title}》辨識完成` + (s.info.warnings + s.info.uncertain ? `，有 ${s.info.warnings + s.info.uncertain} 處要確認` : '') + '（點左下角開啟）', 4500);
+        else if (!isOpen()) toast(`📷《${s.title}》辨識完成` + (s.info.warnings + s.info.uncertain ? `，有 ${s.info.warnings + s.info.uncertain} 處要確認` : '') + '（點角落的小條開啟）', 4500);
       } catch (e) {
         if (s.status !== 'running') return;
         console.error(e);

@@ -421,7 +421,7 @@ def _register_export(app: Flask) -> None:
         from .export_html import build_html
         b = _body()
         html = build_html(_need(b, "text"), view=_opt(b, "view"), key=_key(b), capo=_opt(b, "capo", int))
-        return Response(html, mimetype="text/html", headers={"Content-Disposition": "attachment; filename=musheefect.html"})
+        return Response(html, mimetype="text/html", headers={"Content-Disposition": "attachment; filename=musheetfact.html"})
 
 
 def _quote(s: str) -> str:
@@ -446,5 +446,5 @@ def run(open_browser: bool | None = None) -> None:
     url = f"http://{host}:{port}/"
     if want:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
-    print(f"MuSheefecT {__version__} → {url}  （Ctrl+C 結束）", flush=True)
+    print(f"MuSheetfacT {__version__} → {url}  （Ctrl+C 結束）", flush=True)
     app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)

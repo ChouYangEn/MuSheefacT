@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://musheefect.local/schemas/song.schema.json",
+  "$id": "https://musheetfact.local/schemas/song.schema.json",
   "title": "MST Song model (output of mst.parser.parse / static/js/parser.js)",
   "description": "Ticks: quarter note = 48. Line numbers in src.ln / line.src are 0-based; warnings[].line is 1-based. Additional properties are allowed everywhere (forward compatible); the listed ones are the contract.",
   "type": "object",

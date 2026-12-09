@@ -1,4 +1,4 @@
-/* MuSheefecT — frontend (UI-layer) regression tests: edit.js / practice.js / api.js / audio.js helpers.
+/* MuSheetfacT — frontend (UI-layer) regression tests: edit.js / practice.js / api.js / audio.js helpers.
    Run standalone (`node tests/js/frontend.js`) or from run.js, which passes its harness in. */
 'use strict';
 const fs = require('fs');

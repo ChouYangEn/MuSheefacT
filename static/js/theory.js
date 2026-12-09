@@ -1,4 +1,4 @@
-/* MuSheefecT — music theory helpers (keys, pitches, chords, transposition).
+/* MuSheetfacT — music theory helpers (keys, pitches, chords, transposition).
    Knowledge tables (chord intervals, quality aliases, key spellings…) come from data/theory.json via MstTheory.load(). */
 (function (global) {
   'use strict';
