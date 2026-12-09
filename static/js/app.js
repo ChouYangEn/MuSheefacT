@@ -65,7 +65,7 @@
     el.info.textContent = song.meta.title ? `· ${song.meta.title}` : '';
     updateViewAvailability(song);
     const pat = (state.view === 'chords' || state.view === 'arp') ? viewPattern() : (state.view === 'tab' || state.view === 'bass' || state.view === 'pianofull') ? null : (state.practice && state.patternOnScore ? currentPattern() : null);
-    const opts = { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor };
+    const opts = { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined };
     let pages;
     try { pages = R.render(song, opts); } catch (e) { console.error(e); el.status.textContent = '渲染錯誤：' + e.message; el.pages.innerHTML = ''; const d = document.createElement('div'); d.className = 'vf-missing'; d.textContent = '這個視圖無法顯示：' + e.message; el.pages.appendChild(d); return; }
     state.pages = pages;

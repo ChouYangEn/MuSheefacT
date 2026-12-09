@@ -23,7 +23,8 @@
       "serif": "Noto Serif TC"
     },
     "signature": "MuSheefecT ‧ 僅供個人學習使用",
-    "playwright_timeout_ms": 30000
+    "playwright_timeout_ms": 30000,
+    "tie_reach": 9
   },
   "vendor": {
     "vexflow": {

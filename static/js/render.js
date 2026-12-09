@@ -31,6 +31,7 @@
         return T.pitchToDegree(jpRef, p, soundKey.useFlats);
       },
       chordStyle: opts.chordStyle || 'name',
+      tieReach: opts.tieReach != null ? opts.tieReach : 9, // px a tie reaches into each notehead (config render.tie_reach)
       label(parsed) {
         if (!parsed) return '';
         let txt;
@@ -508,7 +509,16 @@
         const { allVf, noteVf, v2Vf } = build(staveY, vctx);
         // ties & slurs
         const ties = [];
-        const addTie = (a, b) => { if (a || b) ties.push(new VF.StaveTie({ first_note: a, last_note: b, first_indices: [0], last_indices: [0] })); };
+        // VexFlow draws a tie only across the gap between the two noteheads: on tightly spaced notes that is ~4px and
+        // invisible (readers and OCR then see two separate notes). Start/end the arc inside the noteheads instead.
+        const TIE_REACH = dc.tieReach;
+        const addTie = (a, b) => {
+          if (!a && !b) return;
+          const t = new VF.StaveTie({ first_note: a, last_note: b, first_indices: [0], last_indices: [0] });
+          if (a) t.render_options.first_x_shift = -TIE_REACH;
+          if (b) t.render_options.last_x_shift = TIE_REACH;
+          ties.push(t);
+        };
         if (state.pendingTie && allVf.length) { addTie(undefined, allVf[0]); state.pendingTie = false; }
         if (state.pendingSlur && allVf.length) {
           const endNote = state.pendingSlur;
