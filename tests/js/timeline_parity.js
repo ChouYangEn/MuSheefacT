@@ -24,9 +24,8 @@ module.exports = function timelineParity(h) {
   const r = x => Math.round(x * 1e4) / 1e4;
   for (const c of JSON.parse(fs.readFileSync(file, 'utf8'))) {
     const song = P.parse(c.text);
-    // the file's pattern as mst/patterns.py resolve_for_line picks it: arp (line > section > header) before strum
-    const pick = (m, kind) => (m.line && m.line[kind]) || (m.sec && m.sec.attrs && m.sec.attrs[kind]) || song.meta[kind] || null;
-    const patternFor = m => { const a = pick(m, 'arp'); if (a) return { kind: 'arp', seq: a }; const s = pick(m, 'strum'); return s ? { kind: 'strum', s } : null; };
+    // the file's pattern as mst/patterns.py resolve_line_pattern / app.js filePatternFor pick it: nearest scope wins, arp before strum within a scope
+    const patternFor = m => { for (const sc of [m.line || {}, (m.sec && m.sec.attrs) || {}, song.meta]) { if (sc.arp) return { kind: 'arp', seq: sc.arp }; if (sc.strum) return { kind: 'strum', s: sc.strum }; } return null; };
     const tl = PR.buildTimeline(song, { patternFor });
     const exp = c.timeline, name = c.name;
     eq(r(tl.total), exp.total, name + ': total ticks');

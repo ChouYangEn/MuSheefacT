@@ -305,3 +305,12 @@ def test_slur_round_trip_positions():
     s = parse("key: C\n| 1 2 3 4 ( |\n| 5 ) 6 7 1 |\n")
     n = s["sections"][0]["lines"][1]["measures"][0]["notes"][0]
     assert n.get("slurStart") and n.get("slurEnd")  # the slur still starts on the next line's first note
+
+
+def test_line_strum_beats_section_arp():
+    """Spec §7.4: a line strum:/arp: override wins over the section @attr and the header."""
+    from mst.parser import parse
+    from mst.timeline import build_timeline
+    song = parse("key: C\n\n[V @arp=T121]\n| [C] 1 2 3 4 |\nstrum: DDDD\n| [G] 5 6 7 1 |\n")
+    kinds = [{s["kind"] for s in pm["slots"]} for pm in build_timeline(song)["played"]]
+    assert kinds[0] == {"strum"} and kinds[1] == {"pick"}

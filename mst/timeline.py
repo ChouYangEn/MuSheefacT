@@ -310,8 +310,12 @@ def _pattern_slots(pm: dict[str, Any], m: dict[str, Any], events: list[dict[str,
                    tick: int, song: Song, strum: str | None, arp: str | None) -> None:
     sec = song["sections"][m["si"]]
     line = m["line"]
-    arp_s = arp if arp is not None else PT.resolve_for_line(song, sec, line, "arp")
-    strum_s = strum if strum is not None else PT.resolve_for_line(song, sec, line, "strum")
+    if arp is not None or strum is not None:  # pattern forced by the caller
+        arp_s, strum_s = arp, strum
+    else:  # the file's pattern: nearest scope wins (a line strum: beats a section @arp)
+        found = PT.resolve_line_pattern(song, sec, line)
+        arp_s = found[1] if found and found[0] == "arp" else None
+        strum_s = found[1] if found and found[0] == "strum" else None
 
     def chord_at(t: float) -> str | None:
         ev = [e for e in events if e["tick"] <= t + 0.5]

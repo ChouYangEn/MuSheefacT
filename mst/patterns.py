@@ -125,6 +125,17 @@ def list_patterns(time: TimeSig | None = None, kind: str = "all") -> dict[str, l
     return out
 
 
+def resolve_line_pattern(song: dict[str, Any], section: dict[str, Any], line: dict[str, Any] | None) -> tuple[str, str] | None:
+    """(kind, pattern) in effect for a line: the nearest scope wins (line > section @attr > header, spec §7.4);
+    within one scope ``arp`` beats ``strum``. Same order as static/js/app.js filePatternFor."""
+    scopes = [line or {}, (section or {}).get("attrs") or {}, song.get("meta") or {}]
+    for sc in scopes:
+        for kind in ("arp", "strum"):
+            if sc.get(kind):
+                return kind, sc[kind]
+    return None
+
+
 def resolve_for_line(song: dict[str, Any], section: dict[str, Any], line: dict[str, Any] | None, kind: str) -> str | None:
     """Pattern string in effect (line override > section @attr > header), kind = 'strum' | 'arp'."""
     if line and line.get(kind):
