@@ -40,17 +40,36 @@
   function singable(n) { return n.kind === 'note' && !n.tiedFrom && !n.slurCont; }
   function isLocked(line) { return !!(line && line.locked); }
   function isLockedM(line, m) { return isLocked(line) || !!(m && m.locked); }
+  const LOCK_HEAD_RE = /^(✓|✔|ok|done|確認|已確認)((?:[\s,]+\d+)*)(?=[\s,]|$)[\s,]*/i;
+  /** lock marker at the start of a comment text → {all, measures:[…], rest} or null (rest = whatever follows, e.g. `@src …`) */
+  function parseLockComment(text) {
+    const m = LOCK_HEAD_RE.exec(text || ''); if (!m) return null;
+    const nums = m[2].split(/[\s,]+/).filter(Boolean).map(Number);
+    return { all: !nums.length, measures: nums, rest: text.slice(m[0].length).trim() };
+  }
+  /** new trailing comment for a line whose lock marker becomes `lockTxt` ('✓', '✓ 1 3' or '' = unlock).
+   *  Keeps the rest of an existing comment (`@src image=1 line=2`, notes); an `# ? reason` is resolved, only its @src/@ai tags stay. */
+  function mergeLockComment(comment, lockTxt) {
+    let rest = '';
+    if (comment) {
+      const t = comment.text || '';
+      if (comment.uncertain) rest = (t.match(/@(src|ai)\b(?:\s+[\w.-]+=\S+)*/g) || []).join(' ');
+      else { const lk = parseLockComment(t); rest = lk ? lk.rest : t.trim(); }
+    }
+    const body = [lockTxt, rest].filter(Boolean).join('  ');
+    return body ? '# ' + body : '';
+  }
   /** lock / unlock one measure of a line (`# ✓ 1 3` lists locked measures) */
   function setLockedMeasure(line, m, on) {
     const ls = lines(); const ln = line.src; const sc = P.splitComment(ls[ln]);
     const mi = line.measures.indexOf(m) + 1;
-    let set = new Set(line.lockedMeasures || []);
-    if (isLocked(line)) set = new Set(line.measures.map((_, i) => i + 1));
+    const lk = sc.comment && !sc.comment.uncertain ? parseLockComment(sc.comment.text) : null;
+    let set = new Set(line.lockedMeasures || (lk && !lk.all ? lk.measures : []));
+    if (isLocked(line) || (lk && lk.all)) set = new Set(line.measures.map((_, i) => i + 1));
     if (on) set.add(mi); else set.delete(mi);
     const all = set.size >= line.measures.length;
-    const txt = !set.size ? '' : all ? '# ✓' : '# ✓ ' + Array.from(set).sort((a, b) => a - b).join(' ');
+    const txt = mergeLockComment(sc.comment, !set.size ? '' : all ? '✓' : '✓ ' + Array.from(set).sort((a, b) => a - b).join(' '));
     let a = sc.comment ? sc.comment.a : ls[ln].length; while (a > 0 && ls[ln][a - 1] === ' ') a--;
-    const keep = sc.comment && sc.comment.uncertain ? '' : '';
     applyEdits([{ ln, a, b: ls[ln].length, str: txt ? '   ' + txt : '' }]);
     if (ctx.onIssueChange) ctx.onIssueChange();
   }
@@ -283,15 +302,30 @@
 
   /* ---------------- note editing ---------------- */
   const DUR = [[192, '𝅝'], [96, '𝅗𝅥'], [48, '♩'], [24, '♪'], [12, '𝅘𝅥𝅯']];
+  const ARTIC_CH = { staccato: '!', accent: '*', fermata: '^' };
+  const pitchStr = (acc, deg, oct) => `${acc || ''}${deg}${oct > 0 ? "'".repeat(oct) : oct < 0 ? ','.repeat(-oct) : ''}`;
+  /** the head token of note n with fields overridden by o — keeps stacked pitches (`1+3+5`), articulations (`! * ^`),
+   *  and writes slash `/` and `x` notes in their own syntax. The tie `~` is added by the caller. */
   function noteToken(n, o) {
     const kind = o.kind || n.kind;
-    const deg = kind === 'rest' ? 0 : (o.degree != null ? o.degree : n.degree);
-    const acc = kind === 'rest' ? '' : (o.acc != null ? o.acc : (n.acc || ''));
-    const oct = kind === 'rest' ? 0 : (o.oct != null ? o.oct : n.oct);
-    const us = o.underscores != null ? o.underscores : n.underscores;
+    const us = o.underscores != null ? o.underscores : (n.underscores || 0);
     const dots = o.dots != null ? o.dots : (n.dots || '');
-    const octStr = oct > 0 ? "'".repeat(oct) : oct < 0 ? ','.repeat(-oct) : '';
-    return `${acc}${deg}${octStr}${'_'.repeat(us)}${dots}`;
+    const dur = '_'.repeat(us) + dots;
+    if (kind === 'slash') return '/' + dur;
+    if (kind === 'x') return 'x' + dur;
+    const art = (o.artic || n.artic || []).map(a => ARTIC_CH[a] || '').join('');
+    if (kind === 'rest') return '0' + dur + art;
+    const wasPitched = n.kind === 'note';
+    const deg = o.degree != null ? o.degree : (wasPitched ? n.degree : 1);
+    const acc = o.acc != null ? o.acc : (wasPitched ? (n.acc || '') : '');
+    const oct = o.oct != null ? o.oct : (wasPitched ? (n.oct || 0) : 0);
+    let head = pitchStr(acc, deg, oct);
+    if (wasPitched && n.stacked && n.stacked.length) {
+      // 8va / 8vb of the whole stack: move the upper pitches by the same number of octaves
+      const dOct = o.oct != null && o.degree == null ? o.oct - (n.oct || 0) : 0;
+      head += n.stacked.map(p => '+' + pitchStr(p.acc, p.degree, (p.oct || 0) + dOct)).join('');
+    }
+    return head + dur + art;
   }
   /** is a `~` written on this note's OWN tokens (its head or its own `-` on the same line)?
    *  n.tie can also be true because the next measure starts with a continuation `-`; that tie is not ours to rewrite. */
@@ -303,7 +337,7 @@
   function rewriteNote(o, override) {
     const n = o.n; if (!n.src) return false;
     const ln = o.line.src;
-    const tie = override.tie != null ? override.tie : ownTilde(n);
+    const tie = (override.kind || n.kind) === 'x' ? false : override.tie != null ? override.tie : ownTilde(n); // `x` has no tie syntax
     const ext = Math.max(0, override.ext != null ? override.ext : (n.ext || 0));
     const oldExt = n.extSrc || [];
     let head;
@@ -590,7 +624,8 @@
     name = name.trim();
     const ln = k === 'seg' ? o.line.src : src.ln;
     if (!name) { const l = lines()[ln]; let b = src.b; while (l[b] === ' ') b++; applyEdits([{ ln, a: src.a, b, str: '' }]); clearSel(); return; }
-    applyEdits([{ ln, a: src.a, b: src.b, str: '[' + name + ']' }], true);
+    const opt = (k === 'seg' ? o.seg : o.ch).optional && !/^\(.*\)$/.test(name); // re-naming an optional chord keeps it optional
+    applyEdits([{ ln, a: src.a, b: src.b, str: '[' + (opt ? '(' + name + ')' : name) + ']' }], true);
   }
   function moveChord(o, dir) {
     const m = o.m, ch = o.ch; if (!ch.src) return;
@@ -600,7 +635,8 @@
     const target = all[idx + dir];
     if (!target) { ctx.toast('已經在這一行的邊緣'); return; }
     const l = lines()[o.line.src]; let b = ch.src.b; while (l[b] === ' ') b++;
-    const text = '[' + ch.name + '] ';
+    const tokTxt = l.slice(ch.src.a, ch.src.b);
+    const text = (/^\[.*\]$/.test(tokTxt) ? tokTxt : '[' + (ch.optional ? '(' + ch.name + ')' : ch.name) + ']') + ' '; // keep `[(G)]` optional markers etc.
     const edits = [{ ln: o.line.src, a: ch.src.a, b, str: '' }, { ln: o.line.src, a: target.src.a, b: target.src.a, str: text }];
     applyEdits(edits);
     // reselect by name near the target
@@ -729,5 +765,6 @@
     if (e.key === '+' || e.key === '=') { e.preventDefault(); insertAfter(o); return; }
   }
 
-  global.MstEdit = { init, attach, clearSel, issues, computeIssues, resolveIssue, selectText, markLine, get sel() { return sel; }, reselect };
+  global.MstEdit = { init, attach, clearSel, issues, computeIssues, resolveIssue, selectText, markLine, get sel() { return sel; }, reselect,
+    _pure: { noteToken, parseLockComment, mergeLockComment } };
 })(typeof window !== 'undefined' ? window : globalThis);
