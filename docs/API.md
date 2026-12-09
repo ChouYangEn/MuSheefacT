@@ -120,6 +120,7 @@ GET  /api/tools-manifest?format=openai|anthropic|mcp （其他值 400，回 `for
 ```
 - `text` 有值＝修譜：`# ✓` 鎖定行被模型改掉會自動放回（`restored_locked` 計數），改過的行加 `# @ai model=...`（`config ai.compose.annotate_changes`）。
 - OCR 流程：縮圖（`ai.ocr.max_side`）→ whole 或 strips（墨水投影切行，`ai.ocr.strip_min_gap_ratio`）→ 多張圖去重 header → `sanitize` → 驗證，有 error/warning 時自動請模型修一次（`ai.ocr.retry_on_invalid`）。
+- 前端讀圖佇列（`static/js/readqueue.js`）：一首歌＝一個 `/api/ocr` job（頁面依序上傳），同時跑 `ai.ocr.concurrency` 首（預設 2，公開給前端），其餘排隊；對話框可縮小，job 在背景繼續。
 
 ## 匯出
 

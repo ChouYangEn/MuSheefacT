@@ -324,6 +324,23 @@ section('regressions');
   ['| 1 2 0^ 0_ 0_ |', '| {g 5_.} 1 2 3 4 |', '| {g 5! 6_*} 1 2 3 4 |', '[Verse]\nstrum: D-DU-UDU  # main\n| 1 2 3 4 |'].forEach(t => eq(norm(SER.serialize(P.parse(t))), t, 'round-trip ' + JSON.stringify(t)));
 }
 
+/* ---------------- read queue: grouping dropped images by file name ---------------- */
+section('readqueue.groupFiles');
+{
+  const RQ = loadModules(['readqueue.js']).MstReadQueue;
+  const names = g => g.map(x => x.title + ':' + x.files.map(f => f.name).join(','));
+  eq(names(RQ.groupFiles([{ name: '若有人 2.png' }, { name: '若有人 1.png' }, { name: 'song_p1.jpg' }, { name: 'song_p2.jpg' }])),
+    ['若有人:若有人 1.png,若有人 2.png', 'song:song_p1.jpg,song_p2.jpg'], 'same base → one song, sorted by page');
+  eq(names(RQ.groupFiles([{ name: '詩歌 第2頁.png' }, { name: '詩歌 第1頁.png' }, { name: 'Amazing(2).png' }, { name: 'Amazing(1).png' }])),
+    ['詩歌:詩歌 第1頁.png,詩歌 第2頁.png', 'Amazing:Amazing(1).png,Amazing(2).png'], '第N頁 and (N) suffixes');
+  eq(names(RQ.groupFiles([{ name: 'IMG_0012.jpg' }, { name: 'IMG_0013.jpg' }, { name: 'scan.png' }])),
+    ['IMG_0012:IMG_0012.jpg', 'IMG_0013:IMG_0013.jpg', 'scan:scan.png'], 'camera counters / unnumbered → one song each');
+  eq(names(RQ.groupFiles([{ name: 'A-page3.png' }, { name: 'B.png' }, { name: 'a-page1.png' }])),
+    ['A:a-page1.png,A-page3.png', 'B:B.png'], 'case-insensitive base, order of first appearance');
+  eq(names(RQ.groupFiles([{ name: 'Step 2.png' }, { name: 'Step 1.png' }, { name: 'hymn_02.png' }, { name: 'hymn_01.png' }])),
+    ['Step:Step 1.png,Step 2.png', 'hymn:hymn_01.png,hymn_02.png'], 'a title ending in p is not a page prefix; 01/02 are pages');
+}
+
 /* ---------------- practice.js timeline vs Python (tests/js/timeline_parity.js) ---------------- */
 try { require('./timeline_parity.js')({ ok, eq, section }); } catch (e) { ok(false, 'timeline parity tests crashed', e && e.stack); }
 

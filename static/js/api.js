@@ -154,15 +154,18 @@
     prog('上傳圖片…', 0.05);
     const r = await fetch('/api/ocr', { method: 'POST', body: fd, signal: opts.signal });
     let body = null; try { body = await r.json(); } catch (e) { body = null; }
-    if (!r.ok) throw new Error((body && (body.detail || body.error)) || ('讀圖失敗（HTTP ' + r.status + '）'));
+    if (!r.ok) { const e = new Error((body && (body.detail || body.error)) || ('讀圖失敗（HTTP ' + r.status + '）')); e.status = r.status; e.hint = (body && body.hint) || ''; if (r.status === 429) e.code = 'rate_limited'; throw e; }
     if (body && body.text != null && !body.job_id) { prog('完成', 1); return body; }
     const id = body && (body.job_id || body.id);
     if (!id) throw new Error('伺服器沒有回傳結果');
     const t0 = Date.now();
+    let fails = 0;
     for (;;) {
       if (opts.signal && opts.signal.aborted) throw new Error('已取消');
       await new Promise(res => setTimeout(res, 1200));
-      const j = await apiJson('GET', '/api/jobs/' + encodeURIComponent(id));
+      let j;
+      try { j = await apiJson('GET', '/api/jobs/' + encodeURIComponent(id)); fails = 0; }
+      catch (e) { if (e.status === 404 || ++fails > 4) throw e.status === 404 ? new Error('伺服器找不到這個工作（伺服器重新啟動過？）請重試') : e; continue; }
       const st = (j && (j.status || j.state)) || '';
       const frac = typeof j.progress === 'number' ? (j.progress > 1 ? j.progress / 100 : j.progress) : Math.min(0.9, 0.1 + (Date.now() - t0) / 120000);
       prog(j.message || j.detail || ('辨識中…（' + Math.round((Date.now() - t0) / 1000) + ' 秒）'), Math.max(0.08, frac));
@@ -171,7 +174,7 @@
         prog('完成', 1);
         return res;
       }
-      if (/^(error|failed|cancel)/i.test(st)) throw new Error(j.error || j.detail || j.message || '讀圖失敗');
+      if (/^(error|failed|cancel)/i.test(st)) { const e = new Error(j.error || j.detail || j.message || '讀圖失敗'); e.hint = j.hint || ''; throw e; }
     }
   }
 

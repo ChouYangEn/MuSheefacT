@@ -110,13 +110,22 @@
 <button class="fab" id="fabPlay" title="播放／停止">▶</button>
 <div class="sitefoot"><span id="footText">MuSheefecT（Music Sheet Artifact）— 圖片變樂譜、一份文字生成五線譜／簡譜／吉他譜／TAB，並陪你練習。</span> <b id="footSig"></b> <span id="siteVersion"></span></div>
 
-<div class="modal-bg" id="mImport"><div class="modal">
-  <button class="close" data-close>×</button>
-  <h2>讀圖：PNG / JPG → MST</h2>
+<div class="modal-bg" id="mImport"><div class="modal rq-modal">
+  <button class="close" data-close title="關閉（辨識會在背景繼續）">×</button>
+  <button class="close rq-min" id="btnRqMin" title="縮小到左下角，辨識在背景繼續；可以先去做別的事">—</button>
+  <h2>讀圖佇列：PNG / JPG → MST</h2>
   <p class="note" id="readerStatusNote">檢查讀圖服務…</p>
-  <div class="drop" id="dropZone">拖曳圖片到這裡，或點一下選擇檔案<br><small>可一次放多張（同一首歌的多頁）</small></div>
+  <div class="drop rq-drop" id="dropZone">拖曳圖片到這裡，或點一下選擇檔案（可一次放很多首、很多頁）<br><small>依檔名自動分組：「歌名 1.png、歌名 2.png」「song_p1、song_p2」視為同一首並照頁碼排序；沒有頁碼的每張各自一首。分錯可以拖曳頁面調整。</small></div>
   <input type="file" id="fileImages" accept="image/*" multiple style="display:none">
-  <div class="thumbs" id="thumbs"></div>
+  <div class="row rq-tools">
+    <label class="chk"><input type="checkbox" id="chkRqOneSong"> 這次加入的圖全部是同一首</label>
+    <span class="spacer"></span>
+    <button class="btn small" id="btnRqOne" title="把所有還沒辨識的卡片合成一首（照目前順序）">全部合成一首</button>
+    <button class="btn small" id="btnRqEach" title="每一頁都拆成獨立的一首">每張各自一首</button>
+    <button class="btn small" id="btnRqClear" title="把已完成的歌從佇列移除">清除已完成</button>
+  </div>
+  <div class="rq-list" id="rqList"></div>
+  <details class="rq-settings"><summary>辨識設定（套用到每一首）</summary>
   <div class="row">
     <label>模式
       <select class="ctl" id="selReadMode">
@@ -125,13 +134,15 @@
       </select>
     </label>
     <label>模型 <select class="ctl" id="selReadModel"><option value="">（伺服器預設）</option></select></label>
-    <label>結果 <select class="ctl" id="selReadInto"><option value="replace">取代編輯器內容</option><option value="append">接在後面</option></select></label>
+    <label>開啟時 <select class="ctl" id="selReadInto"><option value="replace">取代編輯器內容</option><option value="append">接在後面</option></select></label>
+    <label class="chk" title="每首辨識完成就自動存成曲庫裡的一首（含原稿圖片），不用一首一首按"><input type="checkbox" id="chkRqAutoSave"> 完成後自動存進曲庫</label>
   </div>
-  <div class="row"><input class="ctl" id="readHint" style="flex:1" placeholder="給 AI 的提示（可空白）例：這是 D 大調、歌詞是簡體、第一行是前奏"></div>
-  <div class="progress"><div id="readProg"></div></div>
-  <p class="note" id="readMsg"></p>
-  <div class="row"><button class="btn primary" id="btnRead" disabled>開始辨識</button><button class="btn" id="btnReadCancel" disabled>取消</button><span class="spacer"></span><span class="note">辨識結果務必對照原圖檢查：五線譜的音高/節奏最容易錯，編輯器左邊會列出拍數不合的小節。</span></div>
+  <div class="row"><input class="ctl" id="readHint" style="flex:1" placeholder="給 AI 的共同提示（可空白）例：歌詞是繁體、和弦標在歌詞上方"></div>
+  </details>
+  <div class="row rq-foot"><button class="btn primary" id="btnRead" disabled>開始辨識</button><button class="btn" id="btnReadCancel" disabled>全部取消</button><span class="note" id="rqSummary"></span><span class="spacer"></span><span class="note">可以按「—」縮小，辨識在背景繼續。結果務必對照原圖檢查：五線譜的音高／節奏最容易錯。</span></div>
+  <div class="rq-lightbox" id="rqLightbox" style="display:none"><img alt=""><div class="rq-lb-bar"><button class="btn" data-lb="prev">◀ 上一頁</button><span class="rq-lb-cap"></span><button class="btn" data-lb="next">下一頁 ▶</button><button class="btn" data-lb="close">關閉</button></div></div>
 </div></div>
+<button class="rq-dock" id="rqDock" style="display:none" title="打開讀圖佇列"><span class="rq-dock-ic">📷</span><span id="rqDockText"></span><span class="rq-dock-bar"><span id="rqDockBar"></span></span></button>
 
 <div class="modal-bg" id="mLib"><div class="modal">
   <button class="close" data-close>×</button>
@@ -203,6 +214,7 @@
 <script src="js/subst.js"></script>
 <script src="js/edit.js"></script>
 <script src="js/api.js"></script>
+<script src="js/readqueue.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

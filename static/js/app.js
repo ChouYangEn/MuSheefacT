@@ -365,77 +365,30 @@
     files[0].text().then(t => loadTextFile(t, files[0].name));
   }));
 
-  /* ---------- reader (image → mst) ---------- */
-  let readFiles = [], readAbort = null;
-  async function openImport(files) {
-    openModal('#mImport');
-    readFiles = files || [];
-    renderThumbs();
-    const note = $('#readerStatusNote');
-    note.textContent = '檢查讀圖服務…';
-    const backend = await API.hasBackend();
-    const ai = (CFG && CFG.ai) || {};
-    const vision = ai.vision !== false && ai.supports_images !== false;
-    let ok = backend && !!ai.provider;
-    if (!backend) note.textContent = '⚠️ 沒有連到 MuSheefecT 伺服器（例如用 http.server 開啟）。讀圖需要執行 run.bat / python app.py；或把圖片貼給 AI 請它「轉成 MST」，再貼回左邊編輯器。';
-    else if (!ai.provider) note.textContent = '⚠️ 伺服器沒有設定 AI provider（config.ai.provider）。';
-    else if (!vision) { note.textContent = `⚠️ 目前的 provider「${ai.provider}」不支援圖片；請在 config.local.json 換一個支援圖片的 provider。`; ok = false; }
-    else note.textContent = `✅ 讀圖服務：provider「${ai.provider}」` + (ai.model && ai.model.ocr ? `，預設模型 ${ai.model.ocr}` : '') + '。';
-    $('#btnRead').dataset.ok = ok ? '1' : '0';
-    $('#btnRead').disabled = !ok || !readFiles.length;
-  }
-  function renderThumbs() {
-    const t = $('#thumbs'); t.innerHTML = '';
-    readFiles.forEach(f => { const img = document.createElement('img'); img.src = URL.createObjectURL(f); img.title = f.name; t.appendChild(img); });
-    $('#btnRead').disabled = !readFiles.length || $('#btnRead').dataset.busy === '1' || $('#btnRead').dataset.ok === '0';
-  }
-  const drop = $('#dropZone');
-  drop.addEventListener('click', () => $('#fileImages').click());
-  drop.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); drop.classList.add('over'); });
-  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); drop.classList.remove('over'); readFiles = Array.from(e.dataTransfer.files).filter(f => /^image\//.test(f.type)); renderThumbs(); });
-  $('#fileImages').addEventListener('change', e => { readFiles = Array.from(e.target.files); renderThumbs(); e.target.value = ''; });
+  /* ---------- reader (image → mst): queue of songs, see readqueue.js ---------- */
+  const RQ = window.MstReadQueue.init({
+    API, toast,
+    config: () => CFG,
+    autoSave: () => $('#chkRqAutoSave').checked,
+    async openResult(r) {
+      const append = r.append && el.editor.value.trim();
+      if (append) el.editor.value = el.editor.value.replace(/\s+$/, '') + '\n\n' + r.text;
+      else { el.editor.value = r.text; resetSongUndo(); }
+      state.libId = append ? null : r.libId;
+      state.sourceImages = append ? state.sourceImages.concat(r.images) : r.images;
+      renderNow();
+      const nIss = (state.song.issues || []).length + state.song.warnings.length;
+      toast(`已開啟辨識結果：${state.song.notesCount} 個音符` + (nIss ? `，${nIss} 個地方請在「驗證」確認` : '') + (r.model ? `（${r.model}）` : ''), 4000);
+      setMode('verify');
+    },
+  });
+  function openImport(files) { RQ.open(files); }
   document.addEventListener('paste', e => {
     const items = Array.from(e.clipboardData && e.clipboardData.items || []).filter(i => i.type.startsWith('image/'));
     if (!items.length) return;
     if (document.activeElement === el.editor) return;
-    readFiles = items.map(i => i.getAsFile()).filter(Boolean);
-    openImport(readFiles);
+    openImport(items.map(i => i.getAsFile()).filter(Boolean));
   });
-  $('#btnRead').addEventListener('click', async () => {
-    if (!readFiles.length) return;
-    const btn = $('#btnRead'); btn.disabled = true; btn.dataset.busy = '1'; $('#btnReadCancel').disabled = false;
-    readAbort = new AbortController();
-    const prog = $('#readProg'), msg = $('#readMsg');
-    try {
-      const res = await API.ocr(readFiles, { mode: $('#selReadMode').value, model: $('#selReadModel').value || undefined, hint: $('#readHint').value.trim(), signal: readAbort.signal },
-        (m, f) => { msg.textContent = m; prog.style.width = Math.round(f * 100) + '%'; });
-      const mst = String((res && res.text) || '').trim() + '\n';
-      if (res && res.model) { const n = $('#readerStatusNote'); if (n) n.textContent = '實際使用模型：' + res.model; }
-      const append = $('#selReadInto').value === 'append' && el.editor.value.trim();
-      if (append) el.editor.value = el.editor.value.replace(/\s+$/, '') + '\n\n' + mst;
-      else { el.editor.value = mst; resetSongUndo(); }
-      state.libId = null;
-      const urls = await Promise.all(readFiles.map(fileToDataUrl));
-      state.sourceImages = append ? state.sourceImages.concat(urls) : urls;
-      renderNow();
-      closeModal('#mImport');
-      const nIss = (state.song.issues || []).length + state.song.warnings.length;
-      toast(`辨識完成：${state.song.notesCount} 個音符` + (nIss ? `，${nIss} 個地方請在「驗證」確認` : ''), 4000);
-      setMode('verify');
-    } catch (e) {
-      console.error(e);
-      msg.textContent = '失敗：' + (e && e.message ? e.message : e) + (e && e.code === 'rate_limited' ? '（請稍後再試）' : '');
-    } finally { btn.disabled = false; btn.dataset.busy = '0'; $('#btnReadCancel').disabled = true; readAbort = null; }
-  });
-  $('#btnReadCancel').addEventListener('click', () => { if (readAbort) readAbort.abort(); });
-  function fileToDataUrl(f) {
-    return new Promise(res => {
-      const img = new Image(); const url = URL.createObjectURL(f);
-      img.onload = () => { const max = 1600; const sc = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.82)); };
-      img.onerror = () => res(null); img.src = url;
-    }).then(u => u).catch(() => null);
-  }
   $('#btnVerifyRecheck').addEventListener('click', () => renderNow());
 
   /* ---------- export ---------- */
