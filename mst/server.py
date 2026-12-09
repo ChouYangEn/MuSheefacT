@@ -306,8 +306,7 @@ def _register_library(app: Flask) -> None:
             abort(404, description=f"曲庫沒有 {sid}")
         return jsonify(_lib_out(e))
 
-    @app.put("/api/library/<sid>")
-    def lib_put(sid: str):  # type: ignore[no-untyped-def]
+    def _lib_save(sid: str | None):  # type: ignore[no-untyped-def]
         b = _body()
         text = _opt(b, "mst") or _opt(b, "text")
         if not text:
@@ -318,6 +317,15 @@ def _register_library(app: Flask) -> None:
         except ValueError as exc:  # bad id / not an image
             abort(400, description=str(exc))
         return jsonify(_lib_out(e))
+
+    @app.post("/api/library")
+    def lib_create():  # type: ignore[no-untyped-def]
+        """New song: the server picks a free id (library.new_id), so a same-titled song is never overwritten."""
+        return _lib_save(None)
+
+    @app.put("/api/library/<sid>")
+    def lib_put(sid: str):  # type: ignore[no-untyped-def]
+        return _lib_save(sid)
 
     @app.get("/api/library/<sid>/images/<name>")
     def lib_image(sid: str, name: str):  # type: ignore[no-untyped-def]

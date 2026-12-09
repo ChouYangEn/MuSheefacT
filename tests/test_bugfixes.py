@@ -427,3 +427,15 @@ def test_put_resent_names_keep_images(client):
     # no images field: unchanged
     r = client.put("/api/library/k-song", json={"mst": "title: K4\n"}).get_json()
     assert r["source_images"] == ["02-image2.png", "03-new.png"]
+
+
+# ---- POST /api/library: create without an id, server de-duplicates (frontend saves new songs this way)
+
+def test_library_post_never_overwrites_same_title(client):
+    a = client.post("/api/library", json={"mst": "title: 新歌\nkey: C\n"}).get_json()
+    b = client.post("/api/library", json={"mst": "title: 新歌\nkey: G\n"}).get_json()
+    assert a["id"] != b["id"]
+    assert "key: C" in client.get(f"/api/library/{a['id']}").get_json()["mst"]
+    ids = {r["id"] for r in client.get("/api/library").get_json()["items"]}
+    assert {a["id"], b["id"]} <= ids
+    assert client.post("/api/library", json={}).status_code == 400
