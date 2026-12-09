@@ -1,4 +1,4 @@
-# MuSheetfacT core (pip install -r requirements.txt) — AI provider packages are in requirements-ai.txt
+# MuSheefacT core (pip install -r requirements.txt) — AI provider packages are in requirements-ai.txt
 flask==3.1.3
 click==8.5.1
 pillow==13.0.0

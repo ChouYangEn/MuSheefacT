@@ -1,4 +1,4 @@
-/* MuSheetfacT — strum & arpeggio patterns. Pattern lists come from data/patterns.json (MstPatterns.load). */
+/* MuSheefacT — strum & arpeggio patterns. Pattern lists come from data/patterns.json (MstPatterns.load). */
 (function (global) {
   'use strict';
   // strum tokens: D=下刷 U=上刷 B=根音 b=第二低音 X=切音 -=空

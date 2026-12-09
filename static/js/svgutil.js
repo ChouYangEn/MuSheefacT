@@ -1,4 +1,4 @@
-/* MuSheetfacT — SVG helpers, text measurement, SVG→canvas rasterizer */
+/* MuSheefacT — SVG helpers, text measurement, SVG→canvas rasterizer */
 (function (global) {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';

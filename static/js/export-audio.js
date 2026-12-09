@@ -1,4 +1,4 @@
-/* MuSheetfacT — render the practice playback offline (OfflineAudioContext) and encode it as an audio file (WAV for now) */
+/* MuSheefacT — render the practice playback offline (OfflineAudioContext) and encode it as an audio file (WAV for now) */
 (function (global) {
   'use strict';
   const A = global.MstAudio, PR = global.MstPractice;

@@ -16,7 +16,7 @@ from .serializer import set_header
 
 SCRIPT_END = "</scr" + "ipt>"
 EMB_OPEN = '<scr' + 'ipt id="mst-embedded" type="text/plain">'
-META_STANDALONE = '<meta name="musheetfact-standalone" content="1">'
+META_STANDALONE = '<meta name="musheefact-standalone" content="1">'
 
 
 def _esc_script(s: str) -> str:

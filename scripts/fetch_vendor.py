@@ -54,7 +54,7 @@ def fetch(name: str, spec: dict, force: bool) -> bool:
         return True
     dest.parent.mkdir(parents=True, exist_ok=True)
     print(f"[get]  {name}: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "MuSheetfacT-fetch-vendor"})
+    req = urllib.request.Request(url, headers={"User-Agent": "MuSheefacT-fetch-vendor"})
     with urllib.request.urlopen(req, timeout=60) as r:
         data = r.read()
     if not data or data.lstrip()[:1] == b"<":

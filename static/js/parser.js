@@ -1,4 +1,4 @@
-/* MuSheetfacT parser: .mst text (MST v1/v2, docs/MST-SPEC.md) → Song model (§9) */
+/* MuSheefacT parser: .mst text (MST v1/v2, docs/MST-SPEC.md) → Song model (§9) */
 (function (global) {
   'use strict';
   const T = global.MstTheory;

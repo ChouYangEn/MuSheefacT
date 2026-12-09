@@ -1,6 +1,6 @@
 ---
 name: mst-ocr
-description: 把樂譜圖片（五線譜、簡譜、吉他和弦譜、TAB、鋼琴譜的照片或掃描）轉寫成 MuSheetfacT 的 MST（.mst）格式，並用 mst validate / mst inspect 逐小節驗證拍子、歌詞、和弦。使用者說「把圖片轉成 mst」「讀這張譜」「把譜轉成文字」「OCR 樂譜」或丟樂譜圖片給你時使用。
+description: 把樂譜圖片（五線譜、簡譜、吉他和弦譜、TAB、鋼琴譜的照片或掃描）轉寫成 MuSheefacT 的 MST（.mst）格式，並用 mst validate / mst inspect 逐小節驗證拍子、歌詞、和弦。使用者說「把圖片轉成 mst」「讀這張譜」「把譜轉成文字」「OCR 樂譜」或丟樂譜圖片給你時使用。
 ---
 
 # 樂譜圖片 → MST（.mst）

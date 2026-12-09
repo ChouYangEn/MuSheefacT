@@ -1,4 +1,4 @@
-/* MuSheetfacT — chord voicings (data/chords.json via MstChords.load) + diagram drawing */
+/* MuSheefacT — chord voicings (data/chords.json via MstChords.load) + diagram drawing */
 (function (global) {
   'use strict';
   const T = global.MstTheory;

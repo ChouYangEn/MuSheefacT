@@ -87,6 +87,6 @@ def manifest(fmt: str = "openai") -> Any:
     if fmt == "mcp":
         return {"tools": [{"name": t["name"], "description": t["description"], "inputSchema": t["params"], "x-mst": route(t)}
                           for t in TOOLS],
-                "serverInfo": {"name": "musheetfact", "version": __version__}}
+                "serverInfo": {"name": "musheefact", "version": __version__}}
     return [{"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["params"]},
              "x-mst": route(t)} for t in TOOLS]

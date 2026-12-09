@@ -1,4 +1,4 @@
-/* MuSheetfacT — explicit TAB view ("tab", MST v2 `tab:` lines) and the bass view ("bass").
+/* MuSheefacT — explicit TAB view ("tab", MST v2 `tab:` lines) and the bass view ("bass").
    tab: N-line staff (N = tuning strings, default from data/chords.json), fret numbers on their beats,
         techniques h p / \ b v, ties, a small rhythm stem row, chords above and lyrics below (shared beat grid of chart.js).
    bass: bass clef staff (piano.js) or a 4-string TAB when `instrument: bass`; from the `bass:` line, else chord roots. */

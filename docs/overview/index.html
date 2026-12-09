@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MuSheetfacT 說明首頁</title>
-<meta name="claude:search" content="MuSheetfacT 樂譜工作台的使用說明：用真實的介面截圖一步步介紹開始畫面、讀圖佇列（圖片轉 .mst）、驗證、練習、移調與 Capo、和弦替代、曲庫與匯出，最後附 MST 格式速查、CLI 指令與架構。外觀是左側目錄、右側長頁的手冊風格，截圖上有編號標記、點圖可放大。別名：使用手冊、操作教學、mst 格式說明。">
+<title>MuSheefacT 說明首頁</title>
+<meta name="claude:search" content="MuSheefacT 樂譜工作台的使用說明：用真實的介面截圖一步步介紹開始畫面、讀圖佇列（圖片轉 .mst）、驗證、練習、移調與 Capo、和弦替代、曲庫與匯出，最後附 MST 格式速查、CLI 指令與架構。外觀是左側目錄、右側長頁的手冊風格，截圖上有編號標記、點圖可放大。別名：使用手冊、操作教學、mst 格式說明。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -103,7 +103,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 <body>
 <div class="wrap">
 <nav class="toc" aria-label="目錄">
-  <div class="brand">MuSheetfacT</div>
+  <div class="brand">MuSheefacT</div>
   <div class="sub">Music Sheet Artifact · <code>.mst</code></div>
   <ol>
     <li><a href="#quick">快速上手</a></li>
@@ -132,7 +132,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 </nav>
 <main>
   <h1>把一張譜拍下來，變成一份能移調、能播放、能印好幾種版本的文字。</h1>
-  <p class="lede">MuSheetfacT 是在你自己電腦上執行的樂譜工作台。核心是 <b>MST</b> 純文字格式：同一份 <code>.mst</code> 可以畫成五線譜、簡譜、吉他和弦譜、分散和弦 TAB 等譜型，也可以交給 AI 從圖片讀出來，再由你逐小節確認。這一頁用真實的介面截圖說明每個地方怎麼用；截圖上的編號對應下面的說明，點圖可以放大。</p>
+  <p class="lede">MuSheefacT 是在你自己電腦上執行的樂譜工作台。核心是 <b>MST</b> 純文字格式：同一份 <code>.mst</code> 可以畫成五線譜、簡譜、吉他和弦譜、分散和弦 TAB 等譜型，也可以交給 AI 從圖片讀出來，再由你逐小節確認。這一頁用真實的介面截圖說明每個地方怎麼用；截圖上的編號對應下面的說明，點圖可以放大。</p>
   <p class="note">怎麼啟動：雙擊專案裡的 <code>run.bat</code>（第一次會自動建立環境），瀏覽器會打開 <code>http://127.0.0.1:5002</code>。截圖裡的歌是內建譜例，讀圖佇列裡的頁面是示意圖。</p>
 
   <h2 id="quick">快速上手：從圖片到能練習的譜</h2>
@@ -151,7 +151,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
       <span class="mk" style="left:45.6%;top:50%">1</span><span class="mk" style="left:61%;top:50%">2</span><span class="mk" style="left:68.9%;top:50%">3</span><span class="mk" style="left:78.9%;top:50%">4</span><span class="mk" style="left:57.6%;top:57.2%">5</span></div></div></figure>
   <ol class="legend">
     <li><b class="n">1</b><span><b>讀圖</b>：打開讀圖佇列，把 PNG／JPG 樂譜交給 AI 轉成 <code>.mst</code>。</span></li>
-    <li><b class="n">2</b><span><b>開啟 .mst</b>：讀進電腦裡的 <code>.mst</code> 或之前匯出的 <code>.musheetfact.html</code>。</span></li>
+    <li><b class="n">2</b><span><b>開啟 .mst</b>：讀進電腦裡的 <code>.mst</code> 或之前匯出的 <code>.musheefact.html</code>。</span></li>
     <li><b class="n">3</b><span><b>新的空白樂譜</b>：從範本開始自己寫。</span></li>
     <li><b class="n">4</b><span><b>曲庫</b>：打開存過的歌和內建譜例。</span></li>
     <li><b class="n">5</b><span><b>還原上次草稿</b>：只有瀏覽器裡留有草稿時才出現，按鈕上會寫歌名。</span></li>
@@ -306,7 +306,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
   <div class="two">
     <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/library.jpg" alt="曲庫視窗：上面是自己存的歌，有開啟與刪除；下面是內建譜例" width="975" height="734" loading="lazy"></button></div><figcaption>截圖裡的曲庫清單是示意資料。</figcaption></figure>
     <div>
-      <p>編輯器右上角的「💾 儲存」把目前的歌存進曲庫。連著 MuSheetfacT 伺服器時存在專案的 <code>data/library/</code>；用讀圖開啟的歌會連原稿圖片一起存（圖片太大時只存文字）。</p>
+      <p>編輯器右上角的「💾 儲存」把目前的歌存進曲庫。連著 MuSheefacT 伺服器時存在專案的 <code>data/library/</code>；用讀圖開啟的歌會連原稿圖片一起存（圖片太大時只存文字）。</p>
       <p>讀圖佇列勾「完成後自動存進曲庫」，每首辨識完就自動存，不用一首一首按。</p>
       <p>下半部是內建譜例，開啟後可以改，也可以另存進曲庫。</p>
     </div>
@@ -314,15 +314,15 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 
   <h2 id="export">匯入與匯出</h2>
   <div class="two even">
-    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/import-menu.jpg" alt="匯入選單：讀圖、開啟檔案、內建譜例四首、新的空白樂譜" width="495" height="551" loading="lazy"></button></div><figcaption><b>匯入 ▾</b>：讀圖、開啟 <code>.mst</code>／<code>.musheetfact.html</code>、內建譜例、新的空白樂譜。</figcaption></figure>
-    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/export-menu.jpg" alt="匯出選單：PNG 每頁一張、PNG 長圖、PDF、MuSheetfacT HTML、.mst、複製到剪貼簿" width="545" height="415" loading="lazy"></button></div><figcaption><b>匯出 ▾</b>：照目前的譜型、調和 Capo 輸出。</figcaption></figure>
+    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/import-menu.jpg" alt="匯入選單：讀圖、開啟檔案、內建譜例四首、新的空白樂譜" width="495" height="551" loading="lazy"></button></div><figcaption><b>匯入 ▾</b>：讀圖、開啟 <code>.mst</code>／<code>.musheefact.html</code>、內建譜例、新的空白樂譜。</figcaption></figure>
+    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/export-menu.jpg" alt="匯出選單：PNG 每頁一張、PNG 長圖、PDF、MuSheefacT HTML、.mst、複製到剪貼簿" width="545" height="415" loading="lazy"></button></div><figcaption><b>匯出 ▾</b>：照目前的譜型、調和 Capo 輸出。</figcaption></figure>
   </div>
   <div class="scroll"><table>
     <thead><tr><th>格式</th><th>用途</th></tr></thead>
     <tbody>
       <tr><td>PNG（每頁一張／合併長圖）</td><td>傳到手機、貼到投影片</td></tr>
       <tr><td>PDF（A4）</td><td>列印</td></tr>
-      <tr><td>MuSheetfacT HTML（單檔）</td><td>寄給別人，用瀏覽器打開就能看、能移調、能播放，不用安裝</td></tr>
+      <tr><td>MuSheefacT HTML（單檔）</td><td>寄給別人，用瀏覽器打開就能看、能移調、能播放，不用安裝</td></tr>
       <tr><td><code>.mst</code> 純文字／複製到剪貼簿</td><td>存檔、版控、交給 AI 修改</td></tr>
     </tbody>
   </table></div>
@@ -410,7 +410,7 @@ mst tools-manifest --format anthropic   <span class="cm"># 給 agent 的工具�
       <tr><td><code>docs/research/chord-features.md</code></td><td>要做和弦調整功能的人</td></tr>
     </tbody>
   </table></div>
-  <footer>MuSheetfacT · Music Sheet Artifact。僅供個人學習使用。截圖取自本機執行的 MuSheetfacT 0.2.0（1440×900 與 390×844）；讀圖佇列的頁面與辨識結果是示意，沒有真的呼叫 AI。</footer>
+  <footer>MuSheefacT · Music Sheet Artifact。僅供個人學習使用。截圖取自本機執行的 MuSheefacT 0.2.0（1440×900 與 390×844）；讀圖佇列的頁面與辨識結果是示意，沒有真的呼叫 AI。</footer>
 </main>
 </div>
 <dialog class="lb" id="lb"><img alt=""><p></p></dialog>

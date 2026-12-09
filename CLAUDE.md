@@ -1,4 +1,4 @@
-# MuSheetfacT — 給 Claude 的專案說明
+# MuSheefacT — 給 Claude 的專案說明
 
 MST（Music Sheet Artifact，`.mst`）純文字樂譜工具：Python 核心 `mst/` + CLI `mst` + Flask `app.py` + 原生 JS `static/`。
 交接與現況看 `docs/HANDOVER.md`；格式規格看 `docs/MST-SPEC.md`。

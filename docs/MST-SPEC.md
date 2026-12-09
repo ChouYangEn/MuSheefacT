@@ -1,6 +1,6 @@
 # MST 格式規格 v2（Music Sheet Artifact，副檔名 `.mst`）
 
-> MuSheetfacT 的核心檔案格式。**v2 向下相容 v1**：所有 v1 檔案（原 Mustisheet artifact 產出的 `.mst`）不改一字即可被 v2 解析器讀取；v1 規格原文保留在 `reference/artifact-src/spec/MUSTISHEET-SPEC-v1.md`。
+> MuSheefacT 的核心檔案格式。**v2 向下相容 v1**：所有 v1 檔案（原 Mustisheet artifact 產出的 `.mst`）不改一字即可被 v2 解析器讀取；v1 規格原文保留在 `reference/artifact-src/spec/MUSTISHEET-SPEC-v1.md`。
 >
 > 本文件同時是：(1) 人寫譜的手冊；(2) 解析器／渲染器的契約；(3) AI 讀圖（OCR）與 AI 寫譜的 prompt 來源（`data/prompts/` 會直接引用本文件的章節）。
 

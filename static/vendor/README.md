@@ -32,6 +32,6 @@ loader strips the leading `static/`.
 
 ## Standalone HTML export
 
-匯出 → MuSheetfacT HTML inlines the VexFlow source that was actually loaded (fetched again from the same URL),
+匯出 → MuSheefacT HTML inlines the VexFlow source that was actually loaded (fetched again from the same URL),
 plus all `static/js/*.js`, `css/style.css`, the data tables (`<script type="application/json" id="mst-data-*">`),
 the public config and the format spec — the file then works offline from `file://`.

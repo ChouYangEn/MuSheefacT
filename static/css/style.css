@@ -1,4 +1,4 @@
-/* MuSheetfacT — UI styles (ported from the reference artifact; zh-Hant UI) */
+/* MuSheefacT — UI styles (ported from the reference artifact; zh-Hant UI) */
 :root{
   --bg:#e9e6df; --panel:#ffffff; --panel-2:#f6f4ee; --ink:#1f1d1a; --ink-soft:#6b655b; --line:#d9d3c6; --line-strong:#b8b0a0;
   --accent:#8a2a1a; --accent-ink:#fff; --accent-2:#2f5d50; --warn:#b4541a; --danger:#a23b3b; --radius:10px;
@@ -233,7 +233,7 @@ body.mode-practice .hits{display:none}
 .pass-row b,#expChords b{font-family:'MST Accidental','Times New Roman',serif;color:#1a4f8a}
 @media print{ header.top,.opts,.practice,.pane-editor,.resizer,.mobile-tabs,.toast{display:none !important} main{display:block} .pane-preview{overflow:visible;padding:0} #pages{transform:none !important;margin:0 !important;width:auto !important} .mst-page{page-break-after:always;box-shadow:none;margin:0} @page{size:A4;margin:0} }
 
-/* ---- MuSheetfacT additions ---- */
+/* ---- MuSheefacT additions ---- */
 .fab{display:none}
 .cfg-table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}
 .cfg-table th,.cfg-table td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}

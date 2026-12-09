@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* MuSheetfacT — frontend core tests (node, no framework).
+/* MuSheefacT — frontend core tests (node, no framework).
    Loads static/js/{theory,parser,serializer,patterns,chords,subst}.js into a vm context (tiny module shim),
    feeds them data/*.json, parses every data/examples/*.mst (+ tests/js/fixtures/*.mst) and checks:
    tick totals per measure, warning counts, serializer round-trip, v2 features, data-driven tables,
