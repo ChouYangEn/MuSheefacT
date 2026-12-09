@@ -696,27 +696,27 @@
   }
 
   function finalize(song, warn) {
-    let first = true;
     let lineIdx = 0;
     song.allNotes = [];
+    // only the song's first (pickup) and last measure may be short (spec §4.2); an overfull measure is always wrong
+    const allMs = [];
+    song.sections.forEach(sec => sec.lines.forEach(l => { if (l.type === 'melody' && !l.standalone) allMs.push(...l.measures); }));
+    const edges = new Set(allMs.length ? [allMs[0], allMs[allMs.length - 1]] : []);
     for (const sec of song.sections) {
       for (const line of sec.lines) {
         if (line.type !== 'melody') continue;
         line.index = lineIdx++;
         // beat check
         line.measures.forEach((mm, mi) => {
-          const isLast = (mi === line.measures.length - 1);
           const tsig = mm.time || song.time;
           const mt = measureTicks(tsig);
-          if (mm.ticks !== mt && !(first && mi === 0) && !isLast && mm.notes.length) {
-            warn(line.src, `這行第 ${mi + 1} 小節只有 ${fmtBeats(mm.ticks)} 拍（拍號 ${tsig.num}/${tsig.den}）`, { mi });
-          }
-          if (mm.ticks !== mt && mm.notes.length && (isLast || (first && mi === 0))) {
-            mm.irregular = true;
+          if (mm.ticks !== mt && mm.notes.length) {
+            if (mm.ticks > mt) warn(line.src, `這行第 ${mi + 1} 小節有 ${fmtBeats(mm.ticks)} 拍，超過拍號 ${tsig.num}/${tsig.den}`, { mi });
+            else if (!edges.has(mm)) warn(line.src, `這行第 ${mi + 1} 小節只有 ${fmtBeats(mm.ticks)} 拍（拍號 ${tsig.num}/${tsig.den}）`, { mi });
+            if (edges.has(mm)) mm.irregular = true;
           }
           for (const n of mm.notes) song.allNotes.push(n);
         });
-        first = false;
         assignLyrics(line, warn);
         if (line.voices) Object.keys(line.voices).forEach(k => assignLyrics(line.voices[k], warn));
         else if (line.v2) assignLyrics(line.v2, warn);

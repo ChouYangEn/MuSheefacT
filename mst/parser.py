@@ -1111,28 +1111,30 @@ def _tab_note(v: str) -> dict[str, Any] | None:
 # ---------------------------------------------------------------- finalize
 
 def finalize(song: Song, warn: Warn) -> None:
-    first = True
     idx = 0
-    for sec in song["sections"]:
-        for line in sec["lines"]:
-            if line["type"] != "melody" or line.get("standalone"):
+    mlines = [ln for sec in song["sections"] for ln in sec["lines"] if ln["type"] == "melody" and not ln.get("standalone")]
+    all_ms = [mm for ln in mlines for mm in ln["measures"]]
+    # only the song's first (pickup) and last measure may be short (spec §4.2); an overfull measure is always wrong
+    edges = {id(all_ms[0]), id(all_ms[-1])} if all_ms else set()
+    for line in mlines:
+        line["index"] = idx
+        idx += 1
+        for mi, mm in enumerate(line["measures"]):
+            tsig = mm.get("time") or song["time"]
+            mt = measure_ticks(tsig)
+            if mm["ticks"] == mt or not mm["notes"]:
                 continue
-            line["index"] = idx
-            idx += 1
-            ms = line["measures"]
-            for mi, mm in enumerate(ms):
-                is_last = mi == len(ms) - 1
-                tsig = mm.get("time") or song["time"]
-                mt = measure_ticks(tsig)
-                if mm["ticks"] != mt and not (first and mi == 0) and not is_last and mm["notes"]:
-                    warn(line["src"], f"這行第 {mi + 1} 小節只有 {fmt_beats(mm['ticks'])} 拍（拍號 {tsig['num']}/{tsig['den']}）",
-                         {"mi": mi})
-                if mm["ticks"] != mt and mm["notes"] and (is_last or (first and mi == 0)):
-                    mm["irregular"] = True
-            first = False
-            assign_lyrics(line, warn)
-            for v in line.get("voices", {}).values():
-                assign_lyrics(v, warn)
+            if mm["ticks"] > mt:
+                warn(line["src"], f"這行第 {mi + 1} 小節有 {fmt_beats(mm['ticks'])} 拍，超過拍號 {tsig['num']}/{tsig['den']}",
+                     {"mi": mi})
+            elif id(mm) not in edges:
+                warn(line["src"], f"這行第 {mi + 1} 小節只有 {fmt_beats(mm['ticks'])} 拍（拍號 {tsig['num']}/{tsig['den']}）",
+                     {"mi": mi})
+            if id(mm) in edges:
+                mm["irregular"] = True
+        assign_lyrics(line, warn)
+        for v in line.get("voices", {}).values():
+            assign_lyrics(v, warn)
     song["measureTicks"] = measure_ticks(song["time"])
 
 

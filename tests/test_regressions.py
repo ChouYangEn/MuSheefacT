@@ -53,3 +53,15 @@ def test_lyrics_standalone_punctuation():
     assert lyr("| 1 2 3 4 |\nw: 我來 ， 了 啊\n") == (["我", "來，", "了", "啊"], [])
     assert lyr("| 1 2 3 4 |\nw: love , joy peace hope\n") == (["love,", "joy", "peace", "hope"], [])
     assert lyr("| 1 2 3 4 |\nw: 「我 來 了 啊\n") == (["「我", "來", "了", "啊"], [])
+
+
+# -- 13. beat check: only the song's first / last measure may be short; overfull always flagged
+def test_beat_check_line_ends_and_overfull():
+    from mst.validate import validate
+    t = "title: x\n| 1 2 | 1 2 3 4 5 6 |\n| 1 2 3 4 | 1 2 3 |\n| 1 2 3 4 | 1 2 |\n"
+    ws = parse(t)["warnings"]
+    assert [(w["line"], w["mi"]) for w in ws] == [(2, 1), (3, 1)]
+    assert "超過" in ws[0]["msg"]
+    assert [i["code"] for i in validate(t)["issues"] if i["severity"] == "error"] == ["beats", "beats"]
+    s = parse("| 1 2 3 4 5 |\n")
+    assert len(s["warnings"]) == 1  # a single (first == last) measure: overfull still flagged
