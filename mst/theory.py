@@ -44,6 +44,11 @@ def _signed(v: int) -> int:
 _KEY_RE = re.compile(r"^([A-Ga-g])([#b]*)(m|min|minor|M|maj|major)?$")
 
 
+def is_valid_key(s: str | None) -> bool:
+    """True when :func:`parse_key` understands ``s`` (``D``, ``Bb``, ``F#m``, ``Cmajor``, ``CM``, ``Amin``)."""
+    return bool(_KEY_RE.match((s or "").strip()))
+
+
 def parse_key(s: str | None) -> Key:
     """'D', 'Bb', 'F#m' -> {tonic, mode, pc, letter, acc, name, relMajor, useFlats}."""
     m = _KEY_RE.match((s or "C").strip())
@@ -105,7 +110,7 @@ def pitch_to_degree(ref_key: Key, pitch: dict[str, Any], prefer_flats: bool = Fa
 
 _NC_RE = re.compile(r"^n\.?c\.?$", re.I)
 _ALT_RE = re.compile(r"^(.*?)\(([^()]*)\)\s*$")
-_CHORD_RE = re.compile(r"^([A-G])([#b]*)([^/]*)(?:/([A-G][#b]*))?$")
+_CHORD_RE = re.compile(r"^([A-G])([#b]*)((?:[^/]|/(?![A-G]))*)(?:/([A-G][#b]*))?$")  # "/" is a bass only before A-G (C6/9)
 
 
 def parse_chord(sym: str | None) -> Chord:
@@ -184,8 +189,13 @@ def _deg_of(pc: int, tonic_pc: int, steps: list[int]) -> tuple[int, str]:
     iv = mod(pc - tonic_pc, 12)
     if iv in steps:
         return steps.index(iv) + 1, ""
+    if steps == MINOR_STEPS:
+        # minor: raised 3 / 6 / 7 (harmonic & melodic minor: C# F# G# in Am) are written #III #vi #vii
+        for i in (2, 5, 6):
+            if mod(steps[i] + 1, 12) == iv:
+                return i + 1, "#"
     for i, s in enumerate(steps):
-        if mod(s - 1, 12) == iv:
+        if i and mod(s - 1, 12) == iv:  # never "b1"
             return i + 1, "b"
     for i, s in enumerate(steps):
         if mod(s + 1, 12) == iv:

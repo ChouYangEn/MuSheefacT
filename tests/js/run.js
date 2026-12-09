@@ -290,6 +290,36 @@ function compareSong(js, py) {
   return d;
 }
 
+/* ---------------- regressions (bugs fixed in both parsers) ---------------- */
+section('regressions');
+{
+  eq(P.transposeText('key: C\n[Chorus]\n[C]hi\n[Bridge x2 @key=D] # b\n| [F] 1 |\n[A]\n', 2), 'key: D\n[Chorus]\n[D]hi\n[Bridge x2 @key=E] # b\n| [G] 1 |\n[A]\n', 'transposeText skips section header lines');
+  eq(SB.replaceChord('[A]\n| [A] 1 - - - |', 'A', 'Am', true).text, '[A]\n| [Am] 1 - - - |', 'replaceChord skips section header [A]');
+  { const s = P.parse('title: X\nkey: C\n[Verse]\n| 1 2 3 4 |\nkey: G\ncapo: 3\n| 5 6 7 1\' |\n');
+    eq([s.meta.key, s.key.name, s.meta.capo, s.sections[0].lines.map(l => l.type)], ['C', 'C', 0, ['melody', 'text', 'text', 'melody']], 'header keys ignored after first section'); }
+  eq(P.parse('[Sax 2]\n| 1 2 3 4 |\n[Chorus x2]\n| 1 2 3 4 |\n>> Sax 2\n').sections.map(x => [x.name, x.repeat]).concat([P.parse('[A]\n>> Sax 2\n').sections[0].lines[0].section]), [['Sax 2', 1], ['Chorus', 2], 'Sax 2'], '[Sax 2] is a name, not Sa x2');
+  eq(['| 1 2 3 0 | - 5 5 5 |', '| 1 2 3 / | - 5 5 5 |', '| 1 2 3 4 | - 5 5 5 |'].map(t => P.parse(t).sections[0].lines[0].measures[1].notes[0].kind), ['rest', 'rest', 'note'], 'bar-initial - after a rest/slash is a rest');
+  eq([P.splitLyrics('我來 ， 了 啊').map(s => s.text), P.splitLyrics('love , joy').map(s => s.text)], [['我', '來，', '了', '啊'], ['love,', 'joy']], 'lyrics: standalone punctuation attaches to previous syllable');
+  eq(P.parse('title: x\n| 1 2 | 1 2 3 4 5 6 |\n| 1 2 3 4 | 1 2 3 |\n| 1 2 3 4 | 1 2 |\n').warnings.map(w => [w.line, w.mi]), [[2, 1], [3, 1]], 'beat check: line ends checked, overfull flagged, song first/last exempt');
+  eq(P.parse('| 1 2 3 4 | <loco> | 5 6 7 1 |').sections[0].lines[0].measures.length, 3, 'a measure with only <loco> is kept (as in Python)');
+  eq(P.classifyDirection('To Chorus').kind, 'structure', '<To Chorus> is a structure direction');
+  eq(P.parse('| {g 5_ 6_ |').warnings.length, 1, 'unclosed {g: one warning (as in Python)');
+  eq(P.parse('[A @tempo=84 @capo=2 @swing=0.67 @key=E]\n| 1 2 3 4 |').sections[0].attrs, { tempo: 84, capo: 2, swing: 0.67, key: 'E' }, 'section numeric attrs are numbers');
+  ['time: 4/0\n| [G] | 1 2 3 4 |', '[A @time=0/0]\n| 1 2 3 4 |', '| 1 2 3 4 | <4/0> 1 2 3 4 |', 'time: 3/5\n| 1 2 3 4 |'].forEach(t => {
+    const s = P.parse(t);
+    ok(s.warnings.length === 1 && s.sections.every(sec => sec.lines.every(l => (l.measures || []).every(m => m.time.num === 4 && m.time.den === 4))) && norm(SER.serialize(s)) === norm(t), 'bad time signature → 4/4 + warning: ' + JSON.stringify(t), JSON.stringify(s.warnings));
+  });
+  { const t = 'key: C\n[V]\n| [(C)] 1 2 3 4 | [G] 1 2 3 4 |';
+    const s = P.parse(t); const plan = SB.planProgression(SB.sectionChords(s, 0), ['F', 'G']);
+    eq(SB.applyPlan(t, plan), 'key: C\n[V]\n| [(F)] 1 2 3 4 | [G] 1 2 3 4 |', 'applyPlan keeps [(…)] optional marker'); }
+  eq([PT.strumBarSteps('D-DU-UDU', 72, { num: 4, den: 4 }, true, 192).map(s => s.tok + '@' + s.tick).join(' '), PT.strumBarSteps('D-DU-UDU', 192, { num: 4, den: 4 }).map(s => s.tok).join('')], ['U@0 D@24 U@48', 'D-DU-UDU'], 'patterns: pickup bar strums the pattern tail');
+  eq(['G#dim', 'F#m7b5', 'C#', 'E', 'G', 'Bb', 'Eb'].map(n => T.chordToNumeral(T.parseChord(n), T.parseKey('Am'), 'roman')), ['#viidim', '#vi7b5', '#III', 'V', 'VII', 'bII', 'bV'], 'theory: minor-key chromatic numerals');
+  eq(['# ✓', '# ✓ 1 2', '# ✓ 1  @src image=1 line=2', '# ✓  checked by ear', '# ok, done', '# okay then', '# ? ✓'].map(c => { const ml = P.parse('| 1 2 3 4 | 5 6 7 1 | ' + c).sections[0].lines[0]; return [!!ml.locked, ml.lockedMeasures || null]; }),
+    [[true, null], [false, [1, 2]], [false, [1]], [true, null], [true, null], [false, null], [false, null]], 'lock comments with trailing text');
+  eq([T.parseChord('C6/9').quality, T.parseChord('C6/9').bass, T.parseChord('C6/9/E').bass, P.transposeText('key: C\n| [C6/9] 1 |', 2)], ['6/9', null, 'E', 'key: D\n| [D6/9] 1 |'], 'theory: C6/9 is a quality, not a bass');
+  ['| 1 2 0^ 0_ 0_ |', '| {g 5_.} 1 2 3 4 |', '| {g 5! 6_*} 1 2 3 4 |', '[Verse]\nstrum: D-DU-UDU  # main\n| 1 2 3 4 |'].forEach(t => eq(norm(SER.serialize(P.parse(t))), t, 'round-trip ' + JSON.stringify(t)));
+}
+
 /* ---------------- frontend UI-layer tests (tests/js/frontend.js) + summary ---------------- */
 require('./frontend.js')({ ok, eq, section }).catch(e => ok(false, 'frontend tests crashed', e && e.stack)).then(() => {
 console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped`);

@@ -86,6 +86,24 @@ def arp_bar_steps(pattern: Pattern | str, chord_ticks: list[float], bar_ticks: f
     return out
 
 
+def strum_bar_steps(pattern: Pattern | str, bar_ticks: float, time: TimeSig | None, pickup: bool = False,
+                    full_ticks: float | None = None) -> list[dict[str, Any]]:
+    """Strum steps of one bar (the pattern cycles per bar). A pickup bar (spec §8) plays the TAIL of
+    the pattern: the steps of a full bar of ``full_ticks`` that fall in its last ``bar_ticks``."""
+    pp = parse_pattern(pattern, time) if isinstance(pattern, str) else pattern
+    toks = (pp or {}).get("tokens") or []
+    if not toks or not bar_ticks > 0:
+        return []
+    st = step_ticks(pp, time)
+    off = max(0.0, (full_ticks or bar_ticks) - bar_ticks) if pickup else 0.0
+    out: list[dict[str, Any]] = []
+    k = math.ceil((off - 0.5) / st) if off else 0
+    while k * st - off < bar_ticks - 0.5:
+        out.append({"tick": _num(k * st - off), "tok": toks[k % len(toks)], "i": k})
+        k += 1
+    return out
+
+
 def fits(p: dict[str, Any], time: TimeSig) -> bool:
     """Meter-compatible pattern for a time signature."""
     m = p.get("meter")

@@ -107,7 +107,7 @@
     let main = s, alt = null;
     const pm = /^(.*?)\(([^()]*)\)\s*$/.exec(s);
     if (pm && /^[A-G]/.test(pm[2])) { main = pm[1]; alt = pm[2]; }
-    const m = /^([A-G])([#b]*)([^/]*)(?:\/([A-G][#b]*))?$/.exec(main);
+    const m = /^([A-G])([#b]*)((?:[^/]|\/(?![A-G]))*)(?:\/([A-G][#b]*))?$/.exec(main); // "/" is a bass only before A-G (C6/9)
     if (!m) { out.unparsed = true; return out; }
     out.root = m[1]; out.acc = m[2] || ''; out.quality = m[3] || ''; out.bass = m[4] || null;
     out.pc = mod(LETTER_PC[out.root] + accValue(out.acc), 12);
@@ -169,8 +169,10 @@
       const iv = mod(pc - tonicPc, 12);
       let idx = steps.indexOf(iv);
       if (idx >= 0) return { deg: idx + 1, acc: '' };
-      // chromatic: prefer flat of the next degree, except #4
-      for (let i = 0; i < 7; i++) {
+      // minor: raised 3 / 6 / 7 (harmonic & melodic minor: C# F# G# in Am) are written #III #vi #vii
+      if (useMinorMap) for (const i of [2, 5, 6]) { if (mod(steps[i] + 1, 12) === iv) return { deg: i + 1, acc: '#' }; }
+      // chromatic: prefer flat of the next degree (never "b1")
+      for (let i = 1; i < 7; i++) {
         if (mod(steps[i] - 1, 12) === iv) return { deg: i + 1, acc: 'b' };
       }
       for (let i = 0; i < 7; i++) {

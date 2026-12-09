@@ -14,7 +14,7 @@ from . import chords as C
 from . import datafiles
 from . import theory as T
 from .grammar import Q
-from .parser import Song, is_note_token, parse, tokenize_melody
+from .parser import Song, is_note_token, is_section_header, parse, tokenize_melody
 
 MAJOR_STEPS = T.MAJOR_STEPS
 MINOR_STEPS = T.MINOR_STEPS
@@ -346,6 +346,9 @@ def _esc(s: str) -> str:
 
 
 def is_content_line(line: str) -> bool:
+    """Lines whose ``[...]`` are chords: not header / comment / section-header lines."""
+    if is_section_header(line):
+        return False
     return not re.match(r"^\s*(#|[a-zA-Z]+\s*:)", line) or bool(re.match(r"^\s*(v[2-9]|rh|lh|bass|tab)\s*:", line))
 
 
@@ -480,7 +483,8 @@ def apply_plan(text: str, plan: list[dict[str, Any]]) -> str:
     for p in todo:
         s = p["occ"]["src"]
         ln = lines[s["ln"]]
-        lines[s["ln"]] = ln[: s["a"]] + "[" + p["name"] + "]" + ln[s["b"]:]
+        opt = re.match(r"^\[\s*\(.*\)\s*\]$", ln[s["a"]:s["b"]])  # keep the optional-chord marker [(G)]
+        lines[s["ln"]] = ln[: s["a"]] + ("[(" + p["name"] + ")]" if opt else "[" + p["name"] + "]") + ln[s["b"]:]
     return "\n".join(lines)
 
 
@@ -676,7 +680,8 @@ def detect_key(song: Song) -> list[dict[str, Any]]:
     results = []
     for tonic in range(12):
         for mode in ("major", "minor"):
-            key = T.parse_key(T.pc_to_name(tonic) + ("m" if mode == "minor" else ""))
+            # conventional (flat-aware) names: Bb, Ebm … not A#, D#m
+            key = T.transpose_key(T.parse_key("Cm" if mode == "minor" else "C"), tonic)
             sc, wsum = 0.0, 0.0
             vi = vm = 0.0
             for i, o in enumerate(occ):
@@ -693,7 +698,7 @@ def detect_key(song: Song) -> list[dict[str, Any]]:
                 sc += bonus.get("first_tonic", 0.15)
             if _is_tonic(occ[-1]["parsed"], key):
                 sc += bonus.get("last_tonic", 0.25)
-            results.append({"key": key["name"], "score": round(sc, 4)})
+            results.append({"key": key["name"], "pc": key["pc"], "mode": key["mode"], "score": round(sc, 4)})
     temp = cfg.get("softmax_temp", 8)
     mx = max(r["score"] for r in results)
     z = sum(math.exp((r["score"] - mx) * temp) for r in results)
@@ -786,8 +791,11 @@ def analyze(song: Song) -> dict[str, Any]:
     detected = detect_key(song)
     cfg = table("key_detect")
     note = None
-    if detected and detected[0]["key"] != key["name"]:
-        mine = next((d for d in detected if d["key"] == key["name"]), None)
+    def same(d: dict[str, Any]) -> bool:  # compare by pitch class + mode (Bb == A#)
+        return d["pc"] == key["pc"] and d["mode"] == key["mode"]
+
+    if detected and not same(detected[0]):
+        mine = next((d for d in detected if same(d)), None)
         if mine is None or detected[0]["score"] - mine["score"] > cfg.get("warn_margin", 0.15):
             note = f"和弦看起來比較像 {detected[0]['key']} 調（key: 寫的是 {key['name']}）"
     return {"key": key["name"], "chords": rows, "detected_keys": detected, "key_note": note, "clashes": clashes(song)}

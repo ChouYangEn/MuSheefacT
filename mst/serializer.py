@@ -37,14 +37,14 @@ def note_text(n: dict[str, Any]) -> str:
     kind = n["kind"]
     if n.get("isExt"):
         return "-" + _tok_tilde(n)
+    artic = "".join(ARTIC_CHAR.get(a, "") for a in n.get("artic") or [])
     if kind == "rest":
-        return "0" + _dur(n)
+        return "0" + _dur(n) + artic  # a rest may carry a fermata: 0^
     if kind == "slash":
         return "/" + _dur(n) + _tok_tilde(n)
     if kind == "x":
         return "x" + _dur(n)
     pitches = [n] + list(n.get("stacked") or [])
-    artic = "".join(ARTIC_CHAR.get(a, "") for a in n.get("artic") or [])
     return "+".join(pitch_text(p) for p in pitches) + _dur(n) + artic + _tok_tilde(n)
 
 
@@ -52,7 +52,8 @@ def _grace_text(gs: list[dict[str, Any]]) -> str:
     parts = []
     for g in gs:
         pitches = [g] + list(g.get("stacked") or [])
-        parts.append("+".join(pitch_text(p) for p in pitches) + "_" * int(g.get("underscores") or 0))
+        artic = "".join(ARTIC_CHAR.get(a, "") for a in g.get("artic") or [])
+        parts.append("+".join(pitch_text(p) for p in pitches) + _dur(g) + artic)
     return "{g " + " ".join(parts) + "}"
 
 
@@ -282,7 +283,7 @@ def _section_frags(sec: dict[str, Any]) -> list[Frag]:
     if not sec.get("implicit"):
         frags.append((sec.get("src"), _with_comment(section_header_text(sec), sec)))
     for k, ln in (sec.get("attrLines") or {}).items():
-        frags.append((ln, f"{k}: {sec['attrs'][k]}"))
+        frags.append((ln, _with_comment(f"{k}: {sec['attrs'][k]}", {"comment": (sec.get("attrComments") or {}).get(k)})))
     for line in sec.get("lines") or []:
         frags.extend(_line_frags(line))
     return frags

@@ -8,6 +8,7 @@
     'mst', 'id', 'views', 'instrument', 'tuning', 'capo-mode', 'swing', 'transpose-display', 'tags']);
   const CJK = /[⺀-⿟　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
   const PUNCT = /^[，。、！？；：,.!?;:…「」『』()（）～~\-—–"'’”]+$/;
+  const isLyricPunct = c => PUNCT.test(c) || (/[　-〿＀-￯]/.test(c) && !/[０-９Ａ-Ｚａ-ｚ]/.test(c));
 
   /** tokens carry a/b = char range in the string (so edits can be made in the text) */
   function tokenizeMelody(s, base) {
@@ -48,6 +49,9 @@
     return toks;
   }
   /** split a trailing comment off a line: `... # note` / `... # ? doubt`. `#4` (accidental) is not a comment. */
+  // `# ✓` locks a line, `# ✓ 1 3` measures 1 and 3; free text may follow (`# ✓ 1  @src image=1`, `# ✓  note`).
+  // [2] = measure numbers ('' = whole line), [3] = the rest. Same pattern as mst/grammar.py LOCK_RE.
+  const LOCK_RE = /^(✓|✔|ok|done|確認|已確認)(?![A-Za-z_])\s*((?:\d[\d,]*(?:[\s,]+\d[\d,]*)*(?=\s|$))?)(.*)$/i;
   const COMMENT_RE = /(^|\s)#(?=\s|\?|$)/;
   function splitComment(raw) {
     const m = COMMENT_RE.exec(raw);
@@ -72,9 +76,14 @@
 
   function parseTime(str) {
     const m = /^(\d+)\s*\/\s*(\d+)$/.exec((str || '4/4').trim());
-    if (!m) return { num: 4, den: 4 };
+    if (!m || !timeValid(+m[1], +m[2])) return { num: 4, den: 4 };
     return { num: +m[1], den: +m[2] };
   }
+  /** a usable time signature: at least one beat, denominator a power of two (`4/0` would divide by zero) */
+  function timeValid(num, den) { return num >= 1 && den >= 1 && (den & (den - 1)) === 0; }
+  /** `n/d` written with numbers timeValid rejects (parseTime falls back to 4/4) */
+  function badTime(str) { const m = /^(\d+)\s*\/\s*(\d+)$/.exec(String(str || '').trim()); return !!m && !timeValid(+m[1], +m[2]); }
+  const badTimeMsg = v => `拍號 ${v} 不合理（拍數至少 1、分母要是 2 的次方），當作 4/4`;
 
   function measureTicks(time) { return time.num * (Q * 4 / time.den); }
 
@@ -88,6 +97,9 @@
       const w = wm[0], off = base + wm.index;
       if (w === '-') { out.push({ text: '', ext: true, a: off, b: off + 1 }); continue; }
       if (w === '_') { out.push({ text: '', empty: true, a: off, b: off + 1 }); continue; }
+      // standalone punctuation (`我來 ， 了`, `love , joy`) belongs to the previous syllable
+      const prev = out[out.length - 1];
+      if (prev && !prev.ext && !prev.empty && Array.from(w).every(isLyricPunct) && !/[(（「『“‘\[]/.test(w)) { prev.text += w; prev.b = off + w.length; continue; }
       if (w.includes('+') && w.length > 1) { out.push({ text: w.replace(/\+/g, ''), raw: w, a: off, b: off + w.length, force: w.startsWith('=') }); continue; } // 放+手 = two characters on one note
       if (w.startsWith('=') && w.length > 1) { out.push({ text: w.slice(1), raw: w, a: off, b: off + w.length, force: true }); continue; }   // =字 = sing this on a tied / slurred note too
       // hyphenated latin syllables: Ho-ly → Ho- , ly
@@ -149,7 +161,7 @@
   const VOICE_LYRIC_RE = /^(v[2-9])w\s*:\s?(.*)$/;
   const RAW_LINE_RE = /^(drum|uke)\s*:\s?(.*)$/;
   const DYN_RE = /^(ppp|pp|p|mp|mf|f|ff|fff|sfz|sf|fp|cresc\.?|crescendo|dim\.?|diminuendo|decresc\.?)$/i;
-  const STRUCT_RE = /^(Fine|D\.S\.|D\.C\.|D\.S\. al Fine|D\.S\. al Coda|D\.C\. al Fine|D\.C\. al Coda|To Coda|Coda|Segno)$/i;
+  const STRUCT_RE = /^(Fine|D\.S\.|D\.C\.|D\.S\. al Fine|D\.S\. al Coda|D\.C\. al Fine|D\.C\. al Coda|To Coda|Coda|Segno|To Chorus)$/i;
   const VIEW_ALIASES = { chart: 'chords', chords: 'chords', guitar: 'chords' };
 
   /** classify a <direction>: dynamic (incl. cresc/dim), tempo (<=80>), breath, structure, text — same kinds as mst/parser.py */
@@ -178,11 +190,15 @@
     const rest = [];
     inner.trim().split(/\s+/).forEach(tok => {
       const am = /^@([A-Za-z][\w-]*)=(.*)$/.exec(tok);
-      if (am) attrs[am[1].toLowerCase()] = am[2];
+      if (am) {
+        // numeric attributes are numbers, as in mst/parser.py (INT_ATTRS / FLOAT_ATTRS)
+        const k = am[1].toLowerCase(), v = am[2];
+        attrs[k] = (k === 'tempo' || k === 'capo') && /^-?\d+$/.test(v) ? +v : (k === 'swing' && /^-?\d*\.?\d+$/.test(v) ? +v : v);
+      }
       else rest.push(tok);
     });
     let name = rest.join(' ').trim(), repeat = 1;
-    const rm = /^(.*?)\s*[xX×]\s*(\d+)$/.exec(name);
+    const rm = /^(.*?)\s+[xX×]\s*(\d+)$/.exec(name);
     if (rm) { name = rm[1].trim(); repeat = +rm[2]; }
     return { name, repeat, attrs };
   }
@@ -253,7 +269,7 @@
       const col0 = raw.indexOf(line);
       const tail = trailing(raw0, sc);
       // `# ✓` locks the whole line; `# ✓ 1 3` locks measures 1 and 3 of this line (1-based)
-      const lockM = sc.comment && !sc.comment.uncertain ? /^(✓|✔|ok|done|確認|已確認)\s*([\d\s,]*)$/i.exec(sc.comment.text) : null;
+      const lockM = sc.comment && !sc.comment.uncertain ? LOCK_RE.exec(sc.comment.text) : null;
       const lockedLine = !!(lockM && !lockM[2].trim());
       const lockedMeasures = lockM && lockM[2].trim() ? lockM[2].split(/[\s,]+/).filter(Boolean).map(Number) : null;
       if (sc.comment) {
@@ -279,6 +295,7 @@
         Object.keys(head.attrs).forEach(k => { if (!SECTION_ATTRS.has(k)) warn(ln, `段落屬性 @${k} 不認得（可用：key time tempo strum arp capo view swing）`); });
         song.sections.push(section);
         // section-local time signature; otherwise back to the header's
+        if (head.attrs.time && badTime(head.attrs.time)) warn(ln, badTimeMsg(head.attrs.time));
         const newTime = head.attrs.time ? parseTime(head.attrs.time) : state.headerTime;
         if (newTime.num !== state.curTime.num || newTime.den !== state.curTime.den) state.pendingTimeChange = true;
         state.curTime = newTime;
@@ -288,7 +305,7 @@
       // section reference  >> Chorus x2
       if ((m = /^>>\s*(.+?)\s*$/.exec(line))) {
         let name = m[1], repeat = 1;
-        const rm = /^(.*?)\s*[xX×]\s*(\d+)$/.exec(name);
+        const rm = /^(.*?)\s+[xX×]\s*(\d+)$/.exec(name);
         if (rm) { name = rm[1].trim(); repeat = +rm[2]; }
         ensureSection().lines.push(decorate({ type: 'ref', section: name, repeat, src: ln }));
         lastMelody = null; lastContent = null;
@@ -353,7 +370,8 @@
       // header key: value
       if ((m = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(line)) && !/\|/.test(line) && !/^\[/.test(line)) {
         const k = m[1].toLowerCase(), v = m[2].trim();
-        if (HEADER_KEYS.has(k)) {
+        if (song.sections.length) { /* header keys only before the first section (spec §1) → text line */ }
+        else if (HEADER_KEYS.has(k)) {
           const entry = { key: k, value: v, ln };
           if (tail) entry.comment = tail;
           song.headerLines.push(entry);
@@ -374,7 +392,7 @@
             } else warn(ln, 'chord: 格式錯誤（例 chord: Bm7 = x24232）');
           } else {
             song.meta[k] = v;
-            if (k === 'time') { state.headerTime = parseTime(v); state.curTime = state.headerTime; }
+            if (k === 'time') { if (badTime(v)) warn(ln, badTimeMsg(v)); state.headerTime = parseTime(v); state.curTime = state.headerTime; }
           }
           continue;
         } else if (!song.sections.length) { song.meta.extra[k] = v; song.headerLines.push(Object.assign({ key: k, value: v, ln, extra: true }, tail ? { comment: tail } : {})); continue; }
@@ -475,7 +493,7 @@
       if (state.pendingTimeChange && !isSub) { mm.timeChange = true; mm.sectionTime = true; state.pendingTimeChange = false; }
       return mm;
     }
-    function hasContent(mm) { return mm.notes.length > 0 || mm.chords.length > 0 || mm.directions.length > 0 || mm.volta; }
+    function hasContent(mm) { return mm.notes.length > 0 || mm.chords.length > 0 || mm.directions.length > 0 || mm.volta || !!(mm.marks && mm.marks.length) || !!mm.timeSrc; }
     function chordEvent(c, t, extra) {
       const info = chordTokenInfo(c.v);
       const ev = Object.assign({ name: info.name, tick: t, parsed: T.parseChord(info.name), src: { ln, a: c.a, b: c.b } }, extra || {});
@@ -525,6 +543,8 @@
         // rest clears tie expectation
         state.tiePending = false;
       }
+      // a bar-initial `-` only continues the previous note when nothing (rest / slash / x) came after it
+      state.extendable = n.kind === 'note';
       flushChords(tick, n.ticks);
       cur.notes.push(n);
       tick += n.ticks;
@@ -554,7 +574,7 @@
         if (ov) { state.ottava = ov[2] ? 0 : (ov[1].toLowerCase() === 'a' ? 1 : -1); (cur.marks = cur.marks || []).push({ text: tk.v, tick, src: { ln, a: tk.a, b: tk.b } }); continue; }
         if (/^loco$/i.test(tk.v)) { state.ottava = 0; (cur.marks = cur.marks || []).push({ text: tk.v, tick, src: { ln, a: tk.a, b: tk.b } }); continue; }
         const tm = /^(\d+)\s*\/\s*(\d+)$/.exec(tk.v);
-        if (tm) { state.curTime = { num: +tm[1], den: +tm[2] }; cur.time = state.curTime; cur.timeChange = true; cur.timeSrc = { ln, a: tk.a, b: tk.b }; continue; }
+        if (tm) { if (badTime(tk.v)) warn(ln, badTimeMsg(tk.v)); state.curTime = parseTime(tk.v); cur.timeText = tk.v; cur.time = state.curTime; cur.timeChange = true; cur.timeSrc = { ln, a: tk.a, b: tk.b }; continue; }
         const nextIsBar = (i + 1 >= toks.length) || toks[i + 1].t === 'bar';
         const d = { text: tk.v, tick, atEnd: nextIsBar, src: { ln, a: tk.a, b: tk.b } };
         Object.assign(d, classifyDirection(tk.v));
@@ -573,7 +593,7 @@
         if (grace) { warn(ln, '裝飾音 {g …} 裡不能用延長 -'); continue; }
         if (!lastNote) {
           // extension at measure/line start: continuation of previous note (tied)
-          const base = state.lastPitchNote;
+          const base = state.extendable ? state.lastPitchNote : null;
           const n = base ? { kind: 'note', degree: base.degree, acc: base.acc, oct: base.oct, head: Q, ext: 0, dots: '', underscores: 0, tie: !!m[1], isExt: true } : { kind: 'rest', head: Q, ext: 0, dots: '', underscores: 0, isExt: true };
           if (base && base.stacked) n.stacked = base.stacked.map(p => Object.assign({}, p));
           if (base) { if (!base.tie) base.tieImplicit = true; base.tie = true; state.tiePending = true; }
@@ -621,7 +641,7 @@
       warn(ln, '看不懂的記號：' + v);
       lineObj.badTokens = lineObj.badTokens || []; lineObj.badTokens.push({ v, a: tk.a, b: tk.b });
     }
-    if (grace) { warn(ln, '裝飾音 {g … 沒有結尾 }'); pendingGrace = (pendingGrace || []).concat(grace); grace = null; }
+    if (grace) { /* unclosed {g …: reported once below, like the Python parser */ pendingGrace = (pendingGrace || []).concat(grace); grace = null; }
     if (pendingGrace && pendingGrace.length) { warn(ln, '裝飾音 {g …} 後面沒有音符'); lineObj.danglingGrace = pendingGrace; }
     if (hasContent(cur) || pendingChords.length) closeMeasure(null);
     // chord-only measures → implicit slashes
@@ -689,27 +709,27 @@
   }
 
   function finalize(song, warn) {
-    let first = true;
     let lineIdx = 0;
     song.allNotes = [];
+    // only the song's first (pickup) and last measure may be short (spec §4.2); an overfull measure is always wrong
+    const allMs = [];
+    song.sections.forEach(sec => sec.lines.forEach(l => { if (l.type === 'melody' && !l.standalone) allMs.push(...l.measures); }));
+    const edges = new Set(allMs.length ? [allMs[0], allMs[allMs.length - 1]] : []);
     for (const sec of song.sections) {
       for (const line of sec.lines) {
         if (line.type !== 'melody') continue;
         line.index = lineIdx++;
         // beat check
         line.measures.forEach((mm, mi) => {
-          const isLast = (mi === line.measures.length - 1);
           const tsig = mm.time || song.time;
           const mt = measureTicks(tsig);
-          if (mm.ticks !== mt && !(first && mi === 0) && !isLast && mm.notes.length) {
-            warn(line.src, `這行第 ${mi + 1} 小節只有 ${fmtBeats(mm.ticks)} 拍（拍號 ${tsig.num}/${tsig.den}）`, { mi });
-          }
-          if (mm.ticks !== mt && mm.notes.length && (isLast || (first && mi === 0))) {
-            mm.irregular = true;
+          if (mm.ticks !== mt && mm.notes.length) {
+            if (mm.ticks > mt) warn(line.src, `這行第 ${mi + 1} 小節有 ${fmtBeats(mm.ticks)} 拍，超過拍號 ${tsig.num}/${tsig.den}`, { mi });
+            else if (!edges.has(mm)) warn(line.src, `這行第 ${mi + 1} 小節只有 ${fmtBeats(mm.ticks)} 拍（拍號 ${tsig.num}/${tsig.den}）`, { mi });
+            if (edges.has(mm)) mm.irregular = true;
           }
           for (const n of mm.notes) song.allNotes.push(n);
         });
-        first = false;
         assignLyrics(line, warn);
         if (line.voices) Object.keys(line.voices).forEach(k => assignLyrics(line.voices[k], warn));
         else if (line.v2) assignLyrics(line.v2, warn);
@@ -747,19 +767,23 @@
     let out = text;
     if (km) out = out.replace(/^(\s*key\s*:\s*)(\S+)/m, '$1' + target.name);
     else out = 'key: ' + target.name + '\n' + out;
-    out = out.replace(/\[([^\]\n]*)\]/g, (m, inner) => {
-      // section header with @key= (v2): transpose the section key too
-      if (/@key=/.test(inner)) return '[' + inner.replace(/@key=(\S+)/, (mm, kv) => '@key=' + T.transposeKey(T.parseKey(kv), semis).name) + ']';
-      const info = chordTokenInfo(inner.trim());
-      const c = T.parseChord(info.name);
-      if (c.nc || c.unparsed || !c.root) return m;
-      const name = T.chordToString(T.transposeChord(c, semis, target, key));
-      return '[' + (info.optional ? '(' + name + ')' : name) + ']';
-    });
+    out = out.split('\n').map(ln => {
+      // section header line [Chorus x2 @key=E]: not chords; only its @key= is transposed (v2)
+      if (isSectionHeader(ln)) return ln.replace(/@key=([^\s\]]+)/, (mm, kv) => '@key=' + T.transposeKey(T.parseKey(kv), semis).name);
+      return ln.replace(/\[([^\]\n]*)\]/g, (m, inner) => {
+        const info = chordTokenInfo(inner.trim());
+        const c = T.parseChord(info.name);
+        if (c.nc || c.unparsed || !c.root) return m;
+        const name = T.chordToString(T.transposeChord(c, semis, target, key));
+        return '[' + (info.optional ? '(' + name + ')' : name) + ']';
+      });
+    }).join('\n');
     // chord: definitions are voicings → drop names that no longer match? keep as is.
     return out;
   }
+  /** `[Chorus x2 @key=E]` alone on a line (a trailing `# comment` is ignored) — same rule as the parser */
+  function isSectionHeader(line) { return /^\s*\[[^\[\]|]+\]\s*$/.test(splitComment(line).body); }
 
-  global.MstParser = { parse, splitLyrics, tokenizeMelody, splitComment, transposeText, Q, measureTicks, parseTime, headTicks, parseSectionHead, chordTokenInfo, parseStacked, parseTabLine, classifyDirection, commentTags };
+  global.MstParser = { parse, splitLyrics, tokenizeMelody, splitComment, transposeText, isSectionHeader, Q, measureTicks, parseTime, headTicks, parseSectionHead, chordTokenInfo, parseStacked, parseTabLine, classifyDirection, commentTags };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.MstParser;

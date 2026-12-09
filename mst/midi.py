@@ -4,6 +4,7 @@ Channels / programs / velocities come from config ``export.midi``.
 """
 from __future__ import annotations
 
+import math
 import struct
 from typing import Any
 
@@ -31,15 +32,22 @@ def _track(events: list[tuple[int, int, bytes]]) -> bytes:
     body = bytearray()
     last = 0
     for t, _o, data in events:
+        t = _round(t)
         body += vlq(t - last) + data
         last = t
     body += vlq(0) + b"\xff\x2f\x00"
     return b"MTrk" + struct.pack(">I", len(body)) + bytes(body)
 
 
-def _note(t: int, dur: int, ch: int, note: int, vel: int) -> list[tuple[int, int, bytes]]:
+def _round(x: float) -> int:
+    return int(math.floor(x + 0.5))
+
+
+def _note(t: float, dur: float, ch: int, note: int, vel: int) -> list[tuple[int, int, bytes]]:
+    """Note on/off at ABSOLUTE ticks rounded once (tuplet / swing ticks are fractional), so deltas never drift."""
     note = max(0, min(127, note))
-    return [(t, 1, bytes([0x90 | ch, note, vel])), (t + max(1, dur), 0, bytes([0x80 | ch, note, 0]))]
+    on, off = _round(t), _round(t + dur)
+    return [(on, 1, bytes([0x90 | ch, note, vel])), (max(on + 1, off), 0, bytes([0x80 | ch, note, 0]))]
 
 
 def _meta_track(song: Song, scale: int, bpm: int, tl: dict[str, Any]) -> bytes:
@@ -48,13 +56,21 @@ def _meta_track(song: Song, scale: int, bpm: int, tl: dict[str, Any]) -> bytes:
     ev.append((0, 0, b"\xff\x03" + vlq(len(title)) + title))
     mpq = int(60_000_000 / max(1, bpm))
     ev.append((0, 0, b"\xff\x51\x03" + mpq.to_bytes(3, "big")))
-    t = song["time"]
-    den_pow = max(0, (t["den"]).bit_length() - 1)
-    ev.append((0, 0, bytes([0xFF, 0x58, 0x04, t["num"], den_pow, 24, 8])))
+    prev = None
+    for pm in tl["played"] or [{"start": 0, "time": song["time"]}]:
+        t = pm.get("time") or song["time"]
+        if t != prev:  # time signature at the start and wherever it changes (<3/4>, section @time=)
+            ev.append((pm["start"] * scale, 0, _time_sig(t)))
+            prev = t
     for pm in tl["played"]:
         for d in pm.get("tempo_changes", []):
             ev.append((d["tick"] * scale, 0, b"\xff\x51\x03" + int(60_000_000 / d["bpm"]).to_bytes(3, "big")))
     return _track(ev)
+
+
+def _time_sig(t: dict[str, int]) -> bytes:
+    den_pow = max(0, int(t["den"]).bit_length() - 1)
+    return bytes([0xFF, 0x58, 0x04, max(1, min(255, int(t["num"]))), den_pow, 24, 8])
 
 
 def _chord_pitches(name: str, octave: int) -> list[int]:
@@ -76,7 +92,7 @@ def song_to_midi(song: Song, key: str | None = None, bpm: int | None = None, cli
     scale = max(1, ppq // Q)
     bpm = int(bpm or song["meta"].get("tempo") or config.get().get("practice", {}).get("default_bpm", 80))
     tl = build_timeline(song, key=key, repeats=repeats)
-    _tempo_changes(song, tl)
+    _tempo_changes(song, tl, bpm)
     mel_ch, ch_ch, cl_ch = int(cfg.get("melody_channel", 0)), int(cfg.get("chord_channel", 1)), int(cfg.get("click_channel", 9))
     mel: list[tuple[int, int, bytes]] = [(0, 0, bytes([0xC0 | mel_ch, int(cfg.get("melody_program", 0))]))]
     chd: list[tuple[int, int, bytes]] = [(0, 0, bytes([0xC0 | ch_ch, int(cfg.get("chord_program", 25))]))]
@@ -99,17 +115,32 @@ def song_to_midi(song: Song, key: str | None = None, bpm: int | None = None, cli
     return header + b"".join(tracks)
 
 
-def _tempo_changes(song: Song, tl: dict[str, Any]) -> None:
-    """Attach v2 ``<=80>`` tempo directions to the played measures (absolute ticks)."""
+def _tempo_changes(song: Song, tl: dict[str, Any], bpm: int | None = None) -> None:
+    """Attach tempo changes to the played measures (absolute ticks).
+
+    A section's ``@tempo`` applies from the first played measure of each run of that section;
+    a section without ``@tempo`` goes back to the base tempo. ``<=80>`` lasts until the next
+    section starts. Only real changes are emitted.
+    """
+    base = int(bpm or song["meta"].get("tempo") or config.get().get("practice", {}).get("default_bpm", 80))
+    cur = base
     for pm in tl["played"]:
         sec = song["sections"][pm["si"]]
-        changes = []
-        if pm["mi"] == 0 and (sec.get("attrs") or {}).get("tempo"):
-            changes.append({"tick": pm["start"], "bpm": int(sec["attrs"]["tempo"])})
+        changes: list[dict[str, int]] = []
+
+        def change(t: int, b: int) -> None:
+            nonlocal cur
+            if b > 0 and b != cur:
+                changes.append({"tick": t, "bpm": b})
+                cur = b
+
+        if pm.get("secStart"):
+            sec_tempo = (sec.get("attrs") or {}).get("tempo")
+            change(pm["start"], int(sec_tempo) if isinstance(sec_tempo, int) else base)
         line = next((ln for ln in sec["lines"] if ln.get("src") == pm["line"]), None)
         if line and pm.get("mi") is not None and line.get("measures"):
             m = line["measures"][pm["mi"]]
-            for d in m.get("directions") or []:
+            for d in sorted(m.get("directions") or [], key=lambda d: d["tick"]):
                 if d.get("kind") == "tempo":
-                    changes.append({"tick": pm["start"] + d["tick"], "bpm": d["bpm"]})
+                    change(pm["start"] + d["tick"], d["bpm"])
         pm["tempo_changes"] = changes

@@ -116,9 +116,23 @@ def head_ticks(underscores: str, dots: str) -> float:
 
 def parse_time(s: str | None) -> dict[str, int]:
     m = re.match(r"^(\d+)\s*/\s*(\d+)$", (s or "4/4").strip())
-    if not m:
+    if not m or not time_valid(int(m.group(1)), int(m.group(2))):
         return {"num": 4, "den": 4}
     return {"num": int(m.group(1)), "den": int(m.group(2))}
+
+
+def time_valid(num: int, den: int) -> bool:
+    """A usable time signature: at least one beat, denominator a power of two (``4/0`` would divide by zero)."""
+    return num >= 1 and den >= 1 and den & (den - 1) == 0
+
+
+def bad_time(s: Any) -> bool:
+    """``n/d`` written with numbers that :func:`time_valid` rejects (parse_time falls back to 4/4)."""
+    m = re.match(r"^(\d+)\s*/\s*(\d+)$", str(s or "").strip())
+    return bool(m) and not time_valid(int(m.group(1)), int(m.group(2)))
+
+
+_BAD_TIME_MSG = "拍號 {} 不合理（拍數至少 1、分母要是 2 的次方），當作 4/4"
 
 
 def measure_ticks(time: dict[str, int]) -> float:
@@ -146,6 +160,12 @@ def split_lyrics(s: str, base: int = 0) -> list[dict[str, Any]]:
             continue
         if w == "_":
             out.append({"text": "", "empty": True, "a": off, "b": off + 1})
+            continue
+        if (out and not out[-1].get("ext") and not out[-1].get("empty") and all(_is_punct(c) for c in w)
+                and not OPEN_RE.search(w)):
+            # standalone punctuation (`我來 ， 了`, `love , joy`) belongs to the previous syllable
+            out[-1]["text"] += w
+            out[-1]["b"] = off + len(w)
             continue
         if "+" in w and len(w) > 1:
             out.append({"text": w.replace("+", ""), "raw": w, "a": off, "b": off + len(w), "force": w.startswith("=")})
@@ -280,7 +300,8 @@ class _Ctx:
         self.last_melody: dict[str, Any] | None = None
         self.last_line: dict[str, Any] | None = None
         self.state: dict[str, Any] = {"tiePending": False, "inSlur": False, "slurFirst": False, "lastPitchNote": None,
-                                      "noteId": 0, "uncertain": False, "curTime": {"num": 4, "den": 4}, "ottava": 0}
+                                      "noteId": 0, "uncertain": False, "curTime": {"num": 4, "den": 4}, "ottava": 0,
+                                      "headerTime": {"num": 4, "den": 4}, "pendingTimeChange": False}
 
     def warn(self, ln: int, msg: str, extra: dict[str, Any] | None = None) -> None:
         w = {"line": ln + 1, "msg": msg}
@@ -368,11 +389,19 @@ def _h_section(ctx: _Ctx, info: dict[str, Any]) -> bool:
         return False
     name, attrs = _parse_section_attrs(m.group(1).strip())
     repeat = 1
-    rm = re.match(r"^(.*?)\s*[xX×]\s*(\d+)$", name)
+    rm = re.match(r"^(.*?)\s+[xX×]\s*(\d+)$", name)
     if rm:
         name, repeat = rm.group(1).strip(), int(rm.group(2))
     sec = {"name": name, "repeat": repeat, "attrs": attrs, "lines": [], "src": info["ln"]}
     _attach_meta(sec, info)
+    # section-local time signature (@time=); a section without one goes back to the header's
+    st = ctx.state
+    if attrs.get("time") and bad_time(attrs["time"]):
+        ctx.warn(info["ln"], _BAD_TIME_MSG.format(attrs["time"]))
+    new_time = parse_time(str(attrs["time"])) if attrs.get("time") else st["headerTime"]
+    if new_time != st["curTime"]:
+        st["pendingTimeChange"] = True
+    st["curTime"] = new_time
     ctx.section = sec
     ctx.song["sections"].append(sec)
     ctx.last_melody = ctx.last_line = None
@@ -533,6 +562,8 @@ def _h_override(ctx: _Ctx, info: dict[str, Any]) -> bool:
         sec = ctx.ensure_section(info["ln"])
         sec["attrs"][k] = v
         sec.setdefault("attrLines", {})[k] = info["ln"]
+        if info["trailing"]:
+            sec.setdefault("attrComments", {})[k] = info["trailing"]
     return True
 
 
@@ -545,6 +576,8 @@ def _h_header(ctx: _Ctx, info: dict[str, Any]) -> bool:
     entry: dict[str, Any] = {"key": m.group(1), "value": v, "src": info["ln"]}
     if info["trailing"]:
         entry["comment"] = info["trailing"]
+    if song["sections"]:
+        return False  # header keys only before the first section (spec §1); later it is a text line
     if k in HEADER_KEYS:
         song["headerLines"].append(entry)
         if k == "chord":
@@ -552,13 +585,13 @@ def _h_header(ctx: _Ctx, info: dict[str, Any]) -> bool:
         else:
             song["meta"][k] = v
             if k == "time":
-                ctx.state["curTime"] = parse_time(v)
+                if bad_time(v):
+                    ctx.warn(info["ln"], _BAD_TIME_MSG.format(v))
+                ctx.state["curTime"] = ctx.state["headerTime"] = parse_time(v)
         return True
-    if not song["sections"]:
-        song["headerLines"].append(entry)
-        song["meta"]["extra"][k] = v
-        return True
-    return False
+    song["headerLines"].append(entry)
+    song["meta"]["extra"][k] = v
+    return True
 
 
 def _header_chord(ctx: _Ctx, ln: int, v: str) -> None:
@@ -724,8 +757,12 @@ class _LineParser:
         self.slur_open_a: int | None = None
 
     def new_measure(self) -> dict[str, Any]:
-        return {"notes": [], "chords": [], "directions": [], "volta": None, "barStart": None, "barEnd": None,
-                "ticks": 0, "time": self.state["curTime"]}
+        mm = {"notes": [], "chords": [], "directions": [], "volta": None, "barStart": None, "barEnd": None,
+              "ticks": 0, "time": self.state["curTime"]}
+        if self.state.get("pendingTimeChange") and not self.line.get("sub"):
+            mm["timeChange"] = mm["sectionTime"] = True  # first measure after a section @time= switch
+            self.state["pendingTimeChange"] = False
+        return mm
 
     @staticmethod
     def has_content(mm: dict[str, Any]) -> bool:
@@ -798,6 +835,8 @@ class _LineParser:
                 st["lastPitchNote"] = n
         else:
             st["tiePending"] = False
+        # a bar-initial `-` only continues the previous note when nothing (rest / slash / x) came after it
+        st["extendable"] = kind == "note"
         self.flush_chords(self.tick, n["ticks"])
         self.cur["notes"].append(n)
         self.tick = num(self.tick + n["ticks"])
@@ -835,7 +874,9 @@ class _LineParser:
             return
         tm = TIMESIG_RE.match(v)
         if tm:
-            st["curTime"] = {"num": int(tm.group(1)), "den": int(tm.group(2))}
+            if bad_time(v):
+                self.warn(self.ln, _BAD_TIME_MSG.format(v))
+            st["curTime"] = parse_time(v)
             cur["time"], cur["timeChange"] = st["curTime"], True
             cur.setdefault("marks", []).append({"kind": "time", "text": v, "tick": num(self.tick), "src": src})
             return
@@ -847,7 +888,7 @@ class _LineParser:
         st = self.state
         last = self.last_note
         if not last:
-            base = st.get("lastPitchNote")
+            base = st.get("lastPitchNote") if st.get("extendable") else None
             if base:
                 n: dict[str, Any] = {"kind": "note", "degree": base["degree"], "acc": base["acc"], "oct": base["oct"],
                                      "head": Q, "ext": 0, "dots": "", "underscores": 0, "tie": tilde, "isExt": True}
@@ -910,6 +951,10 @@ class _LineParser:
                              "src": {"ln": self.ln, "a": tk["a"], "b": tk["b"]}}
         if n.get("stacked"):
             g["stacked"] = n["stacked"]
+        if n.get("dots"):
+            g["dots"] = n["dots"]
+        if n.get("artic"):
+            g["artic"] = n["artic"]
         self.pending_grace.append(g)
 
     def run(self) -> dict[str, Any]:
@@ -1103,28 +1148,30 @@ def _tab_note(v: str) -> dict[str, Any] | None:
 # ---------------------------------------------------------------- finalize
 
 def finalize(song: Song, warn: Warn) -> None:
-    first = True
     idx = 0
-    for sec in song["sections"]:
-        for line in sec["lines"]:
-            if line["type"] != "melody" or line.get("standalone"):
+    mlines = [ln for sec in song["sections"] for ln in sec["lines"] if ln["type"] == "melody" and not ln.get("standalone")]
+    all_ms = [mm for ln in mlines for mm in ln["measures"]]
+    # only the song's first (pickup) and last measure may be short (spec §4.2); an overfull measure is always wrong
+    edges = {id(all_ms[0]), id(all_ms[-1])} if all_ms else set()
+    for line in mlines:
+        line["index"] = idx
+        idx += 1
+        for mi, mm in enumerate(line["measures"]):
+            tsig = mm.get("time") or song["time"]
+            mt = measure_ticks(tsig)
+            if mm["ticks"] == mt or not mm["notes"]:
                 continue
-            line["index"] = idx
-            idx += 1
-            ms = line["measures"]
-            for mi, mm in enumerate(ms):
-                is_last = mi == len(ms) - 1
-                tsig = mm.get("time") or song["time"]
-                mt = measure_ticks(tsig)
-                if mm["ticks"] != mt and not (first and mi == 0) and not is_last and mm["notes"]:
-                    warn(line["src"], f"這行第 {mi + 1} 小節只有 {fmt_beats(mm['ticks'])} 拍（拍號 {tsig['num']}/{tsig['den']}）",
-                         {"mi": mi})
-                if mm["ticks"] != mt and mm["notes"] and (is_last or (first and mi == 0)):
-                    mm["irregular"] = True
-            first = False
-            assign_lyrics(line, warn)
-            for v in line.get("voices", {}).values():
-                assign_lyrics(v, warn)
+            if mm["ticks"] > mt:
+                warn(line["src"], f"這行第 {mi + 1} 小節有 {fmt_beats(mm['ticks'])} 拍，超過拍號 {tsig['num']}/{tsig['den']}",
+                     {"mi": mi})
+            elif id(mm) not in edges:
+                warn(line["src"], f"這行第 {mi + 1} 小節只有 {fmt_beats(mm['ticks'])} 拍（拍號 {tsig['num']}/{tsig['den']}）",
+                     {"mi": mi})
+            if id(mm) in edges:
+                mm["irregular"] = True
+        assign_lyrics(line, warn)
+        for v in line.get("voices", {}).values():
+            assign_lyrics(v, warn)
     song["measureTicks"] = measure_ticks(song["time"])
 
 
@@ -1184,10 +1231,17 @@ def _clean_numbers(obj: Any) -> None:
 # ---------------------------------------------------------------- text-level transforms
 
 _KEY_LINE = re.compile(r"^(\s*key\s*:\s*)(\S+)", re.M)
+SECTION_LINE_RE = re.compile(r"^\s*\[[^\[\]|]+\]\s*$")
+_SEC_KEY_RE = re.compile(r"(@key=)([^\s\]]+)")
+
+
+def is_section_header(line: str) -> bool:
+    """``[Chorus x2 @key=E]`` alone on a line (a trailing ``# comment`` is ignored)."""
+    return bool(SECTION_LINE_RE.match(split_comment(line)["body"]))
 
 
 def transpose_text(text: str, semis: int) -> str:
-    """Transpose the MST text itself (``key:`` line and every ``[chord]``)."""
+    """Transpose the MST text itself (``key:`` line, section ``@key=`` and every ``[chord]``)."""
     km = _KEY_LINE.search(text)
     key = T.parse_key(km.group(2) if km else "C")
     target = T.transpose_key(key, semis)
@@ -1207,4 +1261,13 @@ def transpose_text(text: str, semis: int) -> str:
         new = T.chord_to_string(T.transpose_chord(c, semis, target, key))
         return "[(" + new + ")]" if opt else "[" + new + "]"
 
-    return re.sub(r"\[([^\]\n]*)\]", rep, out)
+    def sec_key(m: re.Match[str]) -> str:
+        return m.group(1) + T.transpose_key(T.parse_key(m.group(2)), semis)["name"]
+
+    lines = out.split("\n")
+    for i, ln in enumerate(lines):
+        if is_section_header(ln):
+            lines[i] = _SEC_KEY_RE.sub(sec_key, ln, count=1)
+        else:
+            lines[i] = re.sub(r"\[([^\]\n]*)\]", rep, ln)
+    return "\n".join(lines)

@@ -52,6 +52,19 @@
     starts.forEach((s, si) => sliceForChord(pattern, s, (si + 1 < starts.length ? starts[si + 1] : barTicks) - s, timeSig).forEach(x => { x.seg = si; out.push(x); }));
     return out;
   }
+  /** Strum steps of one bar (the pattern cycles per bar) → [{tick, tok, i}]. A pickup bar (spec §8) plays the
+   *  TAIL of the pattern: the steps of a full bar of fullTicks that fall in its last barTicks. Same as
+   *  mst/patterns.py strum_bar_steps. */
+  function strumBarSteps(pattern, barTicks, timeSig, pickup, fullTicks) {
+    const pp = typeof pattern === 'string' ? parsePattern(pattern, timeSig) : pattern;
+    const toks = (pp && pp.tokens) || [];
+    if (!toks.length || !(barTicks > 0)) return [];
+    const st = stepTicksOf(pp, timeSig);
+    const off = pickup ? Math.max(0, (fullTicks || barTicks) - barTicks) : 0;
+    const out = [];
+    for (let k = off ? Math.ceil((off - 0.5) / st) : 0; k * st - off < barTicks - 0.5; k++) out.push({ tick: k * st - off, tok: toks[k % toks.length], i: k });
+    return out;
+  }
   function strumById(id) { return RHYTHMS.find(r => r.id === id) || null; }
   function pickById(id) { return PICKS.find(p => p.id === id) || null; }
   /** meter-compatible patterns for a time signature */
@@ -65,6 +78,6 @@
   const STRUM_SYM = { D: '↓', U: '↑', B: 'X', b: 'x', X: '切', '-': '·' };
   function strumSymbol(t, tw) { if (tw) { if (t === 'D') return '↑'; if (t === 'U') return '↓'; } return STRUM_SYM[t] || t; }
 
-  const api = { load, RHYTHMS, PICKS, parsePattern, stepTicksOf, sliceForChord, arpBarSteps, strumById, pickById, fits, strumSymbol };
+  const api = { load, RHYTHMS, PICKS, parsePattern, stepTicksOf, sliceForChord, arpBarSteps, strumBarSteps, strumById, pickById, fits, strumSymbol };
   global.MstPatterns = api;
 })(typeof window !== 'undefined' ? window : globalThis);
