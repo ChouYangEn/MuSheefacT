@@ -129,7 +129,7 @@ def check_header(song: Song) -> list[dict[str, Any]]:
     if not meta.get("title"):
         out.append(_issue(1, "info", "no_title", "沒有 title:"))
     key_raw = meta.get("key")
-    if key_raw and T.parse_key(key_raw)["name"].lower() != re.sub(r"(min|minor)$", "m", key_raw.strip()).lower().replace("maj", "").replace("major", ""):
+    if key_raw and not T.is_valid_key(key_raw):
         out.append(_issue(1, "warning", "key_invalid", f"key: {key_raw} 看不懂，當作 C"))
     if meta.get("time") and not re.match(r"^\s*\d+\s*/\s*\d+\s*$", meta["time"]):
         out.append(_issue(1, "warning", "time_invalid", f"time: {meta['time']} 看不懂，當作 4/4"))

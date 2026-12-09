@@ -258,6 +258,18 @@ def test_detect_key_flat_keys_no_false_note():
     assert a["key_note"] is None
 
 
+# -- 12. key spellings parse_key accepts are not "key_invalid"
+def test_validate_key_spellings():
+    from mst.validate import validate
+
+    def codes(k):
+        return [i["code"] for i in validate(f"key: {k}\ntitle: x\n| 1 2 3 4 |\n")["issues"]]
+    for k in ("Cmajor", "CM", "Ebmajor", "Cmaj", "Amin", "Aminor", "F#m", "Bb"):
+        assert "key_invalid" not in codes(k), k
+    for k in ("H", "garbage", "A minor"):
+        assert "key_invalid" in codes(k), k
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline

@@ -44,6 +44,11 @@ def _signed(v: int) -> int:
 _KEY_RE = re.compile(r"^([A-Ga-g])([#b]*)(m|min|minor|M|maj|major)?$")
 
 
+def is_valid_key(s: str | None) -> bool:
+    """True when :func:`parse_key` understands ``s`` (``D``, ``Bb``, ``F#m``, ``Cmajor``, ``CM``, ``Amin``)."""
+    return bool(_KEY_RE.match((s or "").strip()))
+
+
 def parse_key(s: str | None) -> Key:
     """'D', 'Bb', 'F#m' -> {tonic, mode, pc, letter, acc, name, relMajor, useFlats}."""
     m = _KEY_RE.match((s or "C").strip())
