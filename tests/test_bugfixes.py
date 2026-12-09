@@ -184,3 +184,41 @@ def test_ocr_text_only_provider_server(monkeypatch, client):
                                           "sync": sync}, content_type="multipart/form-data")
         assert r.status_code == 503 and "不支援圖片" in r.get_json()["detail"]
     assert calls == []
+
+
+# ---- E: claude_login makes exactly one call and wraps every error
+
+def _claude(monkeypatch, ask):
+    _fake_module(monkeypatch, "fake_claude_mod", ask=ask)
+    over = config.current_overrides()
+    over["ai"]["providers"] = {"claude_login": {"module": "fake_claude_mod", "max_budget_usd": 0.5}}
+    config.reset(over)
+
+
+def test_claude_login_old_signature_single_call(monkeypatch):
+    calls = []
+
+    def ask(prompt, *, model=None, system=None, tools="", timeout=None):  # ClaudeLogin v0.2: no max_budget_usd
+        calls.append(prompt)
+        return types.SimpleNamespace(text="```mst\nkey: C\n```", model="m")
+
+    _claude(monkeypatch, ask)
+    from mst.ai import registry
+    assert registry.get("claude_login").complete("hi").text.startswith("```mst")
+    assert len(calls) == 1
+
+
+def test_claude_login_type_error_not_retried(monkeypatch, client):
+    calls = []
+
+    def ask(prompt, **kw):
+        calls.append(kw)
+        raise TypeError("internal bug inside ask")
+
+    _claude(monkeypatch, ask)
+    r = cli("ai", "compose", "x", "--provider", "claude_login", "--json")
+    assert r.exit_code == 4 and "claude_login" in json.loads(r.output)["error"]
+    assert len(calls) == 1 and "max_budget_usd" in calls[0]
+    r = client.post("/api/ai/compose", json={"prompt": "x", "provider": "claude_login"})
+    assert r.status_code == 502 and r.get_json()["error"] == "ProviderError"
+    assert len(calls) == 2
