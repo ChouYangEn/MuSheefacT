@@ -483,7 +483,8 @@ def apply_plan(text: str, plan: list[dict[str, Any]]) -> str:
     for p in todo:
         s = p["occ"]["src"]
         ln = lines[s["ln"]]
-        lines[s["ln"]] = ln[: s["a"]] + "[" + p["name"] + "]" + ln[s["b"]:]
+        opt = re.match(r"^\[\s*\(.*\)\s*\]$", ln[s["a"]:s["b"]])  # keep the optional-chord marker [(G)]
+        lines[s["ln"]] = ln[: s["a"]] + ("[(" + p["name"] + ")]" if opt else "[" + p["name"] + "]") + ln[s["b"]:]
     return "\n".join(lines)
 
 

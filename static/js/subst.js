@@ -411,7 +411,8 @@
   function applyPlan(text, plan) {
     const lines = text.split('\n');
     plan.filter(p => p.occ.src && p.name !== p.occ.name).sort((x, y) => (y.occ.src.ln - x.occ.src.ln) || (y.occ.src.a - x.occ.src.a)).forEach(p => {
-      const l = lines[p.occ.src.ln]; lines[p.occ.src.ln] = l.slice(0, p.occ.src.a) + '[' + p.name + ']' + l.slice(p.occ.src.b);
+      const l = lines[p.occ.src.ln]; const opt = /^\[\s*\(.*\)\s*\]$/.test(l.slice(p.occ.src.a, p.occ.src.b)); // keep the optional-chord marker [(G)]
+      lines[p.occ.src.ln] = l.slice(0, p.occ.src.a) + (opt ? '[(' + p.name + ')]' : '[' + p.name + ']') + l.slice(p.occ.src.b);
     });
     return lines.join('\n');
   }
