@@ -22,6 +22,8 @@ TOOLS: list[dict[str, Any]] = [
      "params": _obj({"text": _TEXT}, ["text"]), "cli": "mst parse FILE --json", "http": "POST /api/parse"},
     {"name": "mst_validate", "description": "檢查拍數、歌詞對音、反覆配對、和弦可解析；回傳 issues（error/warning/info）。",
      "params": _obj({"text": _TEXT}, ["text"]), "cli": "mst validate FILE --json", "http": "POST /api/validate"},
+    {"name": "mst_inspect", "description": "逐行校對報表：每小節拍數 vs 拍號、每個音配到的歌詞字、每個和弦落在第幾拍哪個音。讀圖轉譜後拿來對照原圖。",
+     "params": _obj({"text": _TEXT}, ["text"]), "cli": "mst inspect FILE --json", "http": "POST /api/inspect"},
     {"name": "mst_transpose", "description": "移調整份譜（key: 與所有 [和弦]），可加 capo。",
      "params": _obj({"text": _TEXT, "semis": {"type": "integer", "description": "半音數，-11..11"},
                      "key": {"type": "string", "description": "目標調（例 E、F#m）；給了就忽略 semis"},

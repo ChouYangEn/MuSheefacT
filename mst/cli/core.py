@@ -73,6 +73,16 @@ def validate_cmd(file: str, as_json: bool) -> None:
     raise SystemExit(0 if res["ok"] else 1)
 
 
+@main.command("inspect")
+@click.argument("file")
+@json_opt
+def inspect_cmd(file: str, as_json: bool) -> None:
+    """逐行校對報表：每小節拍數、每個音配到的字、和弦落在第幾拍哪個字（拿來對照原圖）。"""
+    from ..inspect import human, inspect_text
+    rep = inspect_text(read_text(file))
+    emit(rep, as_json, human)
+
+
 @main.command("fmt")
 @click.argument("file")
 @click.option("--upgrade", is_flag=True, help="升級成 v2（加 mst: 2）")

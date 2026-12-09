@@ -136,3 +136,4 @@ curl -s -X POST localhost:5002/api/validate -H "content-type: application/json" 
 curl -s -F "images[]=@page1.jpg" -F "images[]=@page2.jpg" -F mode=whole localhost:5002/api/ocr
 curl -s -X POST localhost:5002/api/export/midi -H "content-type: application/json" -d "{\"text\":\"key: C\n| [C] 1 2 3 4 |\"}" -o song.mid
 ```
+| `POST /api/inspect` | body `{text}` → 逐行校對報表（每小節拍數、音↔字配對、和弦落點；同 `mst inspect --json`） |

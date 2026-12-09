@@ -11,6 +11,7 @@
 ```text
 mst parse FILE [--json] [--schema]
 mst validate FILE [--json]                    有 error 時 exit 1
+mst inspect FILE [--json]                     逐行校對報表：每小節拍數、音↔字配對、和弦落在第幾拍（對照原圖用；見 .claude/skills/mst-ocr）
 mst fmt FILE [--upgrade] [-i] [-o OUT] [--json]
 mst transpose FILE (-k KEY | -s N) [--capo N] [--mode shape|raise] [-o OUT] [--json]
 ```

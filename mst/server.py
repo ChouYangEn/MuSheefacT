@@ -176,6 +176,11 @@ def _register_core(app: Flask) -> None:
         res = validate(_need(_body(), "text"))
         return jsonify({"issues": res["issues"], "counts": res["counts"], "ok": res["ok"]})
 
+    @app.post("/api/inspect")
+    def api_inspect():  # type: ignore[no-untyped-def]
+        from .inspect import inspect_text
+        return jsonify(inspect_text(_need(_body(), "text")))
+
     @app.post("/api/fmt")
     def api_fmt():  # type: ignore[no-untyped-def]
         b = _body()
