@@ -10,11 +10,17 @@ sys.path.insert(0, str(ROOT))
 
 from mst import config  # noqa: E402
 
-EXAMPLES = ["in-christ-staff", "in-christ-jianpu", "abide-guitar", "all-for-you"]
+# original test songs (tests/fixtures/songs/*.mst) — the public repo ships no copyrighted songs
+SONGS_DIR = ROOT / "tests" / "fixtures" / "songs"
+EXAMPLES = ["morning-path-staff", "little-river-jianpu", "vineyard-guitar", "counting-stars"]
+
+
+def song_path(name: str) -> str:
+    return str(SONGS_DIR / f"{name}.mst")
 
 
 def example_text(name: str) -> str:
-    return (ROOT / "data" / "examples" / f"{name}.mst").read_text(encoding="utf-8")
+    return (SONGS_DIR / f"{name}.mst").read_text(encoding="utf-8")
 
 
 def fixture_text(name: str) -> str:

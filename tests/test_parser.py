@@ -7,12 +7,13 @@ from conftest import EXAMPLES, ROOT, example_text, fixture_text
 from mst.parser import parse, split_lyrics, transpose_text
 from mst.serializer import fmt, normalize_ws, roundtrip, serialize, upgrade_v1_to_v2
 
-# JS reference parser (reference/artifact-src/js/parser.js) results for the four examples
+# expected parse counts of the four original test songs (tests/fixtures/songs); the JS parser is checked
+# against the same files by tests/js/run.js
 JS_REFERENCE = {
-    "in-christ-staff": {"warnings": 0, "notes": 239, "issues": 0},
-    "in-christ-jianpu": {"warnings": 6, "notes": 195, "issues": 1},
-    "abide-guitar": {"warnings": 0, "notes": 0, "issues": 1},
-    "all-for-you": {"warnings": 0, "notes": 145, "issues": 2},
+    "morning-path-staff": {"warnings": 0, "notes": 102, "issues": 0},
+    "little-river-jianpu": {"warnings": 2, "notes": 137, "issues": 1},
+    "vineyard-guitar": {"warnings": 0, "notes": 0, "issues": 1},
+    "counting-stars": {"warnings": 0, "notes": 69, "issues": 1},
 }
 
 
@@ -52,16 +53,20 @@ def test_fixture_up_to_date(name):
 
 
 def test_ticks_and_measures():
-    song = parse(example_text("in-christ-staff"))
-    intro = song["sections"][0]["lines"][0]
-    assert [m["ticks"] for m in intro["measures"]] == [192, 192, 192, 192]
-    assert intro["measures"][0]["barStart"] == "|:"
-    first = intro["measures"][0]["notes"][0]
-    assert first["src"]["ln"] == 12 and first["degree"] == 5 and first["oct"] == 1 and first["ticks"] == 36
+    song = parse(example_text("morning-path-staff"))
+    verse = song["sections"][0]["lines"][0]
+    assert [m["ticks"] for m in verse["measures"]] == [48, 192, 192, 192, 192]  # pickup bar first
+    first = verse["measures"][0]["notes"][0]
+    assert first["src"]["ln"] == 10 and first["degree"] == 5 and first["oct"] == -1 and first["ticks"] == 24
+    chorus = song["sections"][1]["lines"][0]
+    assert [m["ticks"] for m in chorus["measures"]] == [192, 192, 192, 192]
+    assert chorus["measures"][0]["barStart"] == "|:"
+    dotted = chorus["measures"][0]["notes"][2]
+    assert dotted["ticks"] == 12 and dotted["src"]["ln"] == 19
 
 
 def test_src_on_every_token():
-    song = parse(example_text("all-for-you"))
+    song = parse(example_text("counting-stars"))
     for sec in song["sections"]:
         for line in sec["lines"]:
             for m in line["measures"]:
@@ -88,7 +93,7 @@ def test_v2_features():
     assert bridge[0]["tab"]["measures"][0]["notes"][0]["strings"] == [{"string": 6, "fret": 3}]
     assert bridge[1] == {"type": "ref", "section": "Chorus", "repeat": 2, "src": bridge[1]["src"]}
     verse = secs["Verse"]["lines"][0]
-    assert verse["translations"][0]["text"].startswith("I come")
+    assert verse["translations"][0]["text"].startswith("Morning wind")
     assert verse["origin"] == {"image": 1, "line": 2}
     assert verse["lh"]["measures"][0]["notes"][0]["oct"] == -2
     coda = secs["Coda"]
@@ -105,9 +110,9 @@ def test_v2_features():
 
 
 def test_lyrics_split_cjk_and_latin():
-    syl = split_lyrics("我來到主座前， Ho-ly 放+手 =心 - _")
+    syl = split_lyrics("清晨的風吹過， Ho-ly 放+手 =心 - _")
     texts = [s["text"] for s in syl]
-    assert texts[:6] == ["我", "來", "到", "主", "座", "前，"]
+    assert texts[:6] == ["清", "晨", "的", "風", "吹", "過，"]
     assert texts[6:8] == ["Ho-", "ly"] and texts[8] == "放手" and syl[9]["force"]
 
 
@@ -120,13 +125,13 @@ def test_locks_and_uncertain():
 
 
 def test_transpose_text():
-    out = transpose_text(example_text("abide-guitar"), 2)
+    out = transpose_text(example_text("vineyard-guitar"), 2)
     assert "key: E" in out and "[B/D#]" in out and "[(" not in out
     assert transpose_text("key: C\n| [(G)] 1 |", 2).endswith("[(A)] 1 |")
 
 
 def test_upgrade_and_fmt():
-    t = example_text("abide-guitar")
+    t = example_text("vineyard-guitar")
     up = upgrade_v1_to_v2(t)
     assert up.startswith("mst: 2\n") and parse(up)["format"] == 2
     assert upgrade_v1_to_v2(up) == up

@@ -4,7 +4,7 @@
   'use strict';
 
   /* ---------------- grouping by file name ---------------- */
-  // "若有人 1.png", "song_p2.jpg", "song-page3", "詩歌 第2頁", "song(2)" → base + page number.
+  // "晨光 1.png", "song_p2.jpg", "song-page3", "詩歌 第2頁", "song(2)" → base + page number.
   // Only a short number (≤ 2 digits, not the tail of a longer one like the camera counter IMG_0012) counts as a page number.
   const PAGE_RE = /^(.+?)(?:[\s_\-.]*第|[\s_\-.]+(?:p|pg|page)\.?|[\s_\-.]*)\s*(?<!\d)\(?(\d{1,2})\)?\s*(?:頁|页)?$/i;
   function splitName(name) {

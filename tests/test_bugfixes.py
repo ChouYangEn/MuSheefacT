@@ -9,13 +9,13 @@ import types
 import pytest
 from click.testing import CliRunner
 
-from conftest import ROOT
+from conftest import ROOT, song_path
 from mst import config
 from mst import library as L
 from mst.cli import main
 from mst.server import create_app
 
-AB = str(ROOT / "data" / "examples" / "abide-guitar.mst")
+AB = song_path("vineyard-guitar")
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 16
 
 
@@ -96,7 +96,7 @@ def test_new_id_still_falls_back():
 
 def _copy(tmp_path, name="s.mst"):
     p = tmp_path / name
-    p.write_text((ROOT / "data" / "examples" / "abide-guitar.mst").read_text(encoding="utf-8"), encoding="utf-8")
+    p.write_text(open(AB, encoding="utf-8").read(), encoding="utf-8")
     return p
 
 

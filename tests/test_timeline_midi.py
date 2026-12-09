@@ -16,11 +16,12 @@ def test_repeat_with_voltas():
 
 
 def test_example_bridge_voltas():
-    song = parse(example_text("in-christ-staff"))
+    # Bridge: |: m13 m14 m15 <1.> m16 :| <2.> m17 ||
+    song = parse(example_text("morning-path-staff"))
     tl = build_timeline(song)
-    tail = [(p["idx"], p["pass"]) for p in tl["played"]][-9:]
-    assert (35, 1) in [(p["idx"], p["pass"]) for p in tl["played"]]
-    assert tail[-1] == (36, 2) and (35, 2) not in tail
+    played = [(p["idx"], p["pass"]) for p in tl["played"]]
+    assert played[-8:] == [(13, 1), (14, 1), (15, 1), (16, 1), (13, 2), (14, 2), (15, 2), (17, 2)]
+    assert (16, 2) not in played
 
 
 def test_ref_and_dc_fine():
@@ -37,7 +38,7 @@ def test_tie_merging_and_chords():
 
 
 def test_midi_header_and_tracks():
-    data = song_to_midi(parse(example_text("in-christ-staff")))
+    data = song_to_midi(parse(example_text("morning-path-staff")))
     assert data[:4] == b"MThd"
     length, fmt, ntracks, ppq = struct.unpack(">IHHH", data[4:14])
     assert (length, fmt, ntracks) == (6, 1, 4) and ppq == 480

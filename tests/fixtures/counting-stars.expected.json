@@ -1,0 +1,3247 @@
+{
+ "format": 1,
+ "headerLines": [
+  {
+   "key": "title",
+   "src": 0,
+   "value": "數星星"
+  },
+  {
+   "key": "subtitle",
+   "src": 1,
+   "value": "Counting Stars"
+  },
+  {
+   "key": "key",
+   "src": 2,
+   "value": "F"
+  },
+  {
+   "key": "time",
+   "src": 3,
+   "value": "4/4"
+  },
+  {
+   "key": "tempo",
+   "src": 4,
+   "value": "96"
+  },
+  {
+   "key": "lyricist",
+   "src": 5,
+   "value": "MuSheefecT 測試曲（原創）"
+  },
+  {
+   "key": "composer",
+   "src": 6,
+   "value": "MuSheefecT 測試曲（原創）"
+  }
+ ],
+ "issues": [
+  {
+   "a": 80,
+   "b": 98,
+   "kind": "uncertain",
+   "line": 17,
+   "text": "第 14 小節的延音線照原稿",
+   "trailing": true
+  }
+ ],
+ "key": {
+  "acc": "",
+  "letter": "F",
+  "mode": "major",
+  "name": "F",
+  "pc": 5,
+  "relMajor": {
+   "acc": "",
+   "letter": "F",
+   "pc": 5,
+   "tonic": "F"
+  },
+  "tonic": "F",
+  "useFlats": true
+ },
+ "lineCount": 19,
+ "measureTicks": 192,
+ "meta": {
+  "capo": 0,
+  "chords": {},
+  "composer": "MuSheefecT 測試曲（原創）",
+  "extra": {},
+  "key": "F",
+  "lyricist": "MuSheefecT 測試曲（原創）",
+  "subtitle": "Counting Stars",
+  "tempo": 96,
+  "time": "4/4",
+  "title": "數星星"
+ },
+ "notesCount": 69,
+ "sections": [
+  {
+   "attrs": {},
+   "lines": [
+    {
+     "col0": 0,
+     "end": 84,
+     "index": 0,
+     "lyrics": [
+      {
+       "base": 3,
+       "end": 24,
+       "label": "w",
+       "src": 10,
+       "syl": [
+        {
+         "a": 3,
+         "b": 4,
+         "text": "抬"
+        },
+        {
+         "a": 4,
+         "b": 5,
+         "text": "頭"
+        },
+        {
+         "a": 5,
+         "b": 6,
+         "text": "看"
+        },
+        {
+         "a": 7,
+         "b": 8,
+         "text": "滿"
+        },
+        {
+         "a": 8,
+         "b": 9,
+         "text": "天"
+        },
+        {
+         "a": 9,
+         "b": 10,
+         "text": "星"
+        },
+        {
+         "a": 10,
+         "b": 12,
+         "text": "星，"
+        },
+        {
+         "a": 13,
+         "b": 14,
+         "text": "一"
+        },
+        {
+         "a": 14,
+         "b": 15,
+         "text": "閃"
+        },
+        {
+         "a": 15,
+         "b": 16,
+         "text": "一"
+        },
+        {
+         "a": 16,
+         "b": 18,
+         "text": "閃，"
+        },
+        {
+         "a": 19,
+         "b": 20,
+         "text": "對"
+        },
+        {
+         "a": 20,
+         "b": 21,
+         "text": "我"
+        },
+        {
+         "a": 21,
+         "b": 22,
+         "text": "微"
+        },
+        {
+         "a": 22,
+         "b": 24,
+         "text": "笑，"
+        }
+       ],
+       "text": "抬頭看 滿天星星， 一閃一閃， 對我微笑，",
+       "used": 15
+      }
+     ],
+     "measures": [
+      {
+       "barEnd": "|",
+       "barStart": "|",
+       "chords": [],
+       "directions": [],
+       "irregular": true,
+       "notes": [
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 1,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 3,
+            "b": 4,
+            "ln": 10
+           },
+           "text": "抬"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 2,
+          "b": 4,
+          "ln": 9
+         },
+         "tick": 0,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 2,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 4,
+            "b": 5,
+            "ln": 10
+           },
+           "text": "頭"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 5,
+          "b": 7,
+          "ln": 9
+         },
+         "tick": 24,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 3,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 5,
+            "b": 6,
+            "ln": 10
+           },
+           "text": "看"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 8,
+          "b": 11,
+          "ln": 9
+         },
+         "tick": 48,
+         "ticks": 24,
+         "tie": true,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 4,
+         "kind": "note",
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 12,
+          "b": 14,
+          "ln": 9
+         },
+         "tick": 72,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": true,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 1,
+        "b": 15,
+        "barB": 16,
+        "ln": 9
+       },
+       "ticks": 96,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [
+        {
+         "name": "F",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 5,
+          "quality": "",
+          "raw": "F",
+          "root": "F"
+         },
+         "src": {
+          "a": 17,
+          "b": 20,
+          "ln": 9
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 5,
+         "dots": "",
+         "ext": 1,
+         "extSrc": [
+          {
+           "a": 23,
+           "b": 24
+          }
+         ],
+         "extTicks": [
+          48
+         ],
+         "head": 48,
+         "id": 5,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 7,
+            "b": 8,
+            "ln": 10
+           },
+           "text": "滿"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 21,
+          "b": 22,
+          "bExt": 24,
+          "ln": 9
+         },
+         "tick": 0,
+         "ticks": 96,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 6,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 8,
+            "b": 9,
+            "ln": 10
+           },
+           "text": "天"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 25,
+          "b": 26,
+          "ln": 9
+         },
+         "tick": 96,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 7,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 9,
+            "b": 10,
+            "ln": 10
+           },
+           "text": "星"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 27,
+          "b": 29,
+          "ln": 9
+         },
+         "tick": 144,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 8,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 10,
+            "b": 12,
+            "ln": 10
+           },
+           "text": "星，"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 30,
+          "b": 33,
+          "ln": 9
+         },
+         "tick": 168,
+         "ticks": 24,
+         "tie": true,
+         "tiedFrom": false,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 16,
+        "b": 34,
+        "barB": 35,
+        "ln": 9
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 1,
+         "extSrc": [
+          {
+           "a": 38,
+           "b": 39
+          }
+         ],
+         "extTicks": [
+          48
+         ],
+         "head": 48,
+         "id": 9,
+         "kind": "note",
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 36,
+          "b": 37,
+          "bExt": 39,
+          "ln": 9
+         },
+         "tick": 0,
+         "ticks": 96,
+         "tie": false,
+         "tiedFrom": true,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 6,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 10,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 13,
+            "b": 14,
+            "ln": 10
+           },
+           "text": "一"
+          }
+         ],
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 40,
+          "b": 43,
+          "ln": 9
+         },
+         "tick": 96,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 11,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 14,
+            "b": 15,
+            "ln": 10
+           },
+           "text": "閃"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 44,
+          "b": 46,
+          "ln": 9
+         },
+         "tick": 120,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 12,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 15,
+            "b": 16,
+            "ln": 10
+           },
+           "text": "一"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 47,
+          "b": 49,
+          "ln": 9
+         },
+         "tick": 144,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 13,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 16,
+            "b": 18,
+            "ln": 10
+           },
+           "text": "閃，"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 50,
+          "b": 52,
+          "ln": 9
+         },
+         "tick": 168,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 35,
+        "b": 53,
+        "barB": 54,
+        "ln": 9
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [
+        {
+         "name": "Dm",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 2,
+          "quality": "m",
+          "raw": "Dm",
+          "root": "D"
+         },
+         "src": {
+          "a": 55,
+          "b": 59,
+          "ln": 9
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 14,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 19,
+            "b": 20,
+            "ln": 10
+           },
+           "text": "對"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "slurSrcA": 60,
+         "slurStart": true,
+         "src": {
+          "a": 62,
+          "b": 64,
+          "ln": 9
+         },
+         "tick": 0,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 15,
+         "kind": "note",
+         "oct": 0,
+         "ottava": 0,
+         "slurCont": true,
+         "slurEnd": true,
+         "slurEndA": 69,
+         "src": {
+          "a": 65,
+          "b": 68,
+          "ln": 9
+         },
+         "tick": 24,
+         "ticks": 24,
+         "tie": true,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 16,
+         "kind": "note",
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 71,
+          "b": 72,
+          "ln": 9
+         },
+         "tick": 48,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": true,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 17,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 20,
+            "b": 21,
+            "ln": 10
+           },
+           "text": "我"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 73,
+          "b": 74,
+          "ln": 9
+         },
+         "tick": 96,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 18,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 21,
+            "b": 22,
+            "ln": 10
+           },
+           "text": "微"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 75,
+          "b": 77,
+          "ln": 9
+         },
+         "tick": 144,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 6,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 19,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 22,
+            "b": 24,
+            "ln": 10
+           },
+           "text": "笑，"
+          }
+         ],
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 78,
+          "b": 82,
+          "ln": 9
+         },
+         "tick": 168,
+         "ticks": 24,
+         "tie": true,
+         "tiedFrom": false,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 54,
+        "b": 83,
+        "barB": 84,
+        "ln": 9
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      }
+     ],
+     "src": 9,
+     "text": "| 1_ 2_ 3_~ 3_ | [F] 5 - 3 2_ 1_~ | 1 - 6,_ 1_ 2_ 3_ | [Dm] ( 2_ 3_~ ) 3 2 1_ 6,_~ |",
+     "type": "melody",
+     "voices": {}
+    },
+    {
+     "col0": 0,
+     "end": 73,
+     "index": 1,
+     "lyrics": [
+      {
+       "base": 3,
+       "end": 23,
+       "label": "w",
+       "src": 12,
+       "syl": [
+        {
+         "a": 3,
+         "b": 4,
+         "text": "我"
+        },
+        {
+         "a": 4,
+         "b": 5,
+         "text": "想"
+        },
+        {
+         "a": 5,
+         "b": 6,
+         "text": "問"
+        },
+        {
+         "a": 6,
+         "b": 8,
+         "text": "問，"
+        },
+        {
+         "a": 9,
+         "b": 10,
+         "text": "星"
+        },
+        {
+         "a": 10,
+         "b": 11,
+         "text": "星"
+        },
+        {
+         "a": 11,
+         "b": 12,
+         "text": "從"
+        },
+        {
+         "a": 12,
+         "b": 13,
+         "text": "哪"
+        },
+        {
+         "a": 13,
+         "b": 15,
+         "text": "來，"
+        },
+        {
+         "a": 16,
+         "b": 17,
+         "text": "會"
+        },
+        {
+         "a": 17,
+         "b": 18,
+         "text": "不"
+        },
+        {
+         "a": 18,
+         "b": 19,
+         "text": "會"
+        },
+        {
+         "a": 19,
+         "b": 20,
+         "text": "想"
+        },
+        {
+         "a": 21,
+         "b": 23,
+         "text": "家？"
+        }
+       ],
+       "text": "我想問問， 星星從哪來， 會不會想 家？",
+       "used": 14
+      }
+     ],
+     "measures": [
+      {
+       "barEnd": "|",
+       "barStart": "|",
+       "chords": [],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 6,
+         "dots": "",
+         "ext": 1,
+         "extSrc": [
+          {
+           "a": 5,
+           "b": 6
+          }
+         ],
+         "extTicks": [
+          48
+         ],
+         "head": 48,
+         "id": 20,
+         "kind": "note",
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 2,
+          "b": 4,
+          "bExt": 6,
+          "ln": 11
+         },
+         "tick": 0,
+         "ticks": 96,
+         "tie": false,
+         "tiedFrom": true,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 21,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 3,
+            "b": 4,
+            "ln": 12
+           },
+           "text": "我"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 7,
+          "b": 9,
+          "ln": 11
+         },
+         "tick": 96,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 22,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 4,
+            "b": 5,
+            "ln": 12
+           },
+           "text": "想"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 10,
+          "b": 12,
+          "ln": 11
+         },
+         "tick": 120,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 23,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 5,
+            "b": 6,
+            "ln": 12
+           },
+           "text": "問"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 13,
+          "b": 15,
+          "ln": 11
+         },
+         "tick": 144,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 24,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 6,
+            "b": 8,
+            "ln": 12
+           },
+           "text": "問，"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 16,
+          "b": 18,
+          "ln": 11
+         },
+         "tick": 168,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 1,
+        "b": 19,
+        "barB": 20,
+        "ln": 11
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [
+        {
+         "name": "Bb",
+         "parsed": {
+          "acc": "b",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 10,
+          "quality": "",
+          "raw": "Bb",
+          "root": "B"
+         },
+         "src": {
+          "a": 21,
+          "b": 25,
+          "ln": 11
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 4,
+         "dots": "",
+         "ext": 1,
+         "extSrc": [
+          {
+           "a": 28,
+           "b": 29
+          }
+         ],
+         "extTicks": [
+          48
+         ],
+         "head": 48,
+         "id": 25,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 9,
+            "b": 10,
+            "ln": 12
+           },
+           "text": "星"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 26,
+          "b": 27,
+          "bExt": 29,
+          "ln": 11
+         },
+         "tick": 0,
+         "ticks": 96,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 4,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 26,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 10,
+            "b": 11,
+            "ln": 12
+           },
+           "text": "星"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 30,
+          "b": 32,
+          "ln": 11
+         },
+         "tick": 96,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 5,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 27,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 11,
+            "b": 12,
+            "ln": 12
+           },
+           "text": "從"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 33,
+          "b": 35,
+          "ln": 11
+         },
+         "tick": 120,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 6,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 28,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 12,
+            "b": 13,
+            "ln": 12
+           },
+           "text": "哪"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 36,
+          "b": 38,
+          "ln": 11
+         },
+         "tick": 144,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 4,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 29,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 13,
+            "b": 15,
+            "ln": 12
+           },
+           "text": "來，"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 39,
+          "b": 41,
+          "ln": 11
+         },
+         "tick": 168,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 20,
+        "b": 42,
+        "barB": 43,
+        "ln": 11
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [
+        {
+         "name": "C",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 0,
+          "quality": "",
+          "raw": "C",
+          "root": "C"
+         },
+         "src": {
+          "a": 44,
+          "b": 47,
+          "ln": 11
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 5,
+         "dots": ".",
+         "ext": 0,
+         "head": 72,
+         "id": 30,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 16,
+            "b": 17,
+            "ln": 12
+           },
+           "text": "會"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 48,
+          "b": 50,
+          "ln": 11
+         },
+         "tick": 0,
+         "ticks": 72,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 31,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 17,
+            "b": 18,
+            "ln": 12
+           },
+           "text": "不"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 51,
+          "b": 53,
+          "ln": 11
+         },
+         "tick": 72,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 32,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 18,
+            "b": 19,
+            "ln": 12
+           },
+           "text": "會"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 54,
+          "b": 55,
+          "ln": 11
+         },
+         "tick": 96,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 33,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 19,
+            "b": 20,
+            "ln": 12
+           },
+           "text": "想"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 56,
+          "b": 57,
+          "ln": 11
+         },
+         "tick": 144,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        }
+       ],
+       "src": {
+        "a": 43,
+        "b": 58,
+        "barB": 59,
+        "ln": 11
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [
+        {
+         "name": "F",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 5,
+          "quality": "",
+          "raw": "F",
+          "root": "F"
+         },
+         "src": {
+          "a": 60,
+          "b": 63,
+          "ln": 11
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 3,
+         "extSrc": [
+          {
+           "a": 66,
+           "b": 67
+          },
+          {
+           "a": 68,
+           "b": 69
+          },
+          {
+           "a": 70,
+           "b": 71
+          }
+         ],
+         "extTicks": [
+          48,
+          96,
+          144
+         ],
+         "head": 48,
+         "id": 34,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 21,
+            "b": 23,
+            "ln": 12
+           },
+           "text": "家？"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 64,
+          "b": 65,
+          "bExt": 71,
+          "ln": 11
+         },
+         "tick": 0,
+         "ticks": 192,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        }
+       ],
+       "src": {
+        "a": 59,
+        "b": 72,
+        "barB": 73,
+        "ln": 11
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      }
+     ],
+     "src": 11,
+     "text": "| 6, - 3_ 2_ 1_ 2_ | [Bb] 4 - 4_ 5_ 6_ 4_ | [C] 5. 3_ 2 1 | [F] 1 - - - |",
+     "type": "melody",
+     "voices": {}
+    }
+   ],
+   "name": "Verse",
+   "repeat": 1,
+   "src": 8
+  },
+  {
+   "attrs": {},
+   "lines": [
+    {
+     "col0": 0,
+     "end": 93,
+     "index": 2,
+     "lyrics": [
+      {
+       "base": 3,
+       "end": 26,
+       "label": "w",
+       "src": 16,
+       "syl": [
+        {
+         "a": 3,
+         "b": 4,
+         "text": "數"
+        },
+        {
+         "a": 4,
+         "b": 5,
+         "text": "一"
+        },
+        {
+         "a": 5,
+         "b": 6,
+         "text": "數"
+        },
+        {
+         "a": 6,
+         "b": 7,
+         "text": "星"
+        },
+        {
+         "a": 7,
+         "b": 9,
+         "text": "星，"
+        },
+        {
+         "a": 10,
+         "b": 11,
+         "text": "有"
+        },
+        {
+         "a": 11,
+         "b": 12,
+         "text": "多"
+        },
+        {
+         "a": 12,
+         "b": 14,
+         "text": "少？"
+        },
+        {
+         "a": 15,
+         "b": 16,
+         "text": "一"
+        },
+        {
+         "a": 16,
+         "b": 17,
+         "text": "顆"
+        },
+        {
+         "a": 17,
+         "b": 18,
+         "text": "兩"
+        },
+        {
+         "a": 18,
+         "b": 20,
+         "text": "顆，"
+        },
+        {
+         "a": 21,
+         "b": 22,
+         "text": "藏"
+        },
+        {
+         "a": 22,
+         "b": 23,
+         "text": "在"
+        },
+        {
+         "a": 23,
+         "b": 24,
+         "text": "心"
+        },
+        {
+         "a": 24,
+         "b": 26,
+         "text": "裡，"
+        }
+       ],
+       "text": "數一數星星， 有多少？ 一顆兩顆， 藏在心裡，",
+       "used": 16
+      }
+     ],
+     "measures": [
+      {
+       "barEnd": "|",
+       "barStart": "|",
+       "chords": [
+        {
+         "name": "Bb",
+         "parsed": {
+          "acc": "b",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 10,
+          "quality": "",
+          "raw": "Bb",
+          "root": "B"
+         },
+         "src": {
+          "a": 2,
+          "b": 6,
+          "ln": 15
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 4,
+         "dots": "",
+         "ext": 1,
+         "extSrc": [
+          {
+           "a": 9,
+           "b": 10
+          }
+         ],
+         "extTicks": [
+          48
+         ],
+         "head": 48,
+         "id": 35,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 3,
+            "b": 4,
+            "ln": 16
+           },
+           "text": "數"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 7,
+          "b": 8,
+          "bExt": 10,
+          "ln": 15
+         },
+         "tick": 0,
+         "ticks": 96,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 4,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 36,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 4,
+            "b": 5,
+            "ln": 16
+           },
+           "text": "一"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 11,
+          "b": 13,
+          "ln": 15
+         },
+         "tick": 96,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 5,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 37,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 5,
+            "b": 6,
+            "ln": 16
+           },
+           "text": "數"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 14,
+          "b": 16,
+          "ln": 15
+         },
+         "tick": 120,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 6,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 38,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 6,
+            "b": 7,
+            "ln": 16
+           },
+           "text": "星"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 17,
+          "b": 19,
+          "ln": 15
+         },
+         "tick": 144,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 5,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 39,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 7,
+            "b": 9,
+            "ln": 16
+           },
+           "text": "星，"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 20,
+          "b": 22,
+          "ln": 15
+         },
+         "tick": 168,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 1,
+        "b": 23,
+        "barB": 24,
+        "ln": 15
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [
+        {
+         "name": "F",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 5,
+          "quality": "",
+          "raw": "F",
+          "root": "F"
+         },
+         "src": {
+          "a": 25,
+          "b": 28,
+          "ln": 15
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 5,
+         "dots": "",
+         "ext": 1,
+         "extSrc": [
+          {
+           "a": 31,
+           "b": 32
+          }
+         ],
+         "extTicks": [
+          48
+         ],
+         "head": 48,
+         "id": 40,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 10,
+            "b": 11,
+            "ln": 16
+           },
+           "text": "有"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 29,
+          "b": 30,
+          "bExt": 32,
+          "ln": 15
+         },
+         "tick": 0,
+         "ticks": 96,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 41,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 11,
+            "b": 12,
+            "ln": 16
+           },
+           "text": "多"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 33,
+          "b": 34,
+          "ln": 15
+         },
+         "tick": 96,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 42,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 12,
+            "b": 14,
+            "ln": 16
+           },
+           "text": "少？"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "slurSrcA": 35,
+         "slurStart": true,
+         "src": {
+          "a": 37,
+          "b": 39,
+          "ln": 15
+         },
+         "tick": 144,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 43,
+         "kind": "note",
+         "oct": 0,
+         "ottava": 0,
+         "slurCont": true,
+         "src": {
+          "a": 40,
+          "b": 42,
+          "ln": 15
+         },
+         "tick": 168,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 24,
+        "b": 43,
+        "barB": 44,
+        "ln": 15
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [
+        {
+         "name": "C",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 0,
+          "quality": "",
+          "raw": "C",
+          "root": "C"
+         },
+         "src": {
+          "a": 45,
+          "b": 48,
+          "ln": 15
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 44,
+         "kind": "note",
+         "oct": 0,
+         "ottava": 0,
+         "slurCont": true,
+         "slurEnd": true,
+         "slurEndA": 51,
+         "src": {
+          "a": 49,
+          "b": 50,
+          "ln": 15
+         },
+         "tick": 0,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 45,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 15,
+            "b": 16,
+            "ln": 16
+           },
+           "text": "一"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 53,
+          "b": 54,
+          "ln": 15
+         },
+         "tick": 48,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 46,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 16,
+            "b": 17,
+            "ln": 16
+           },
+           "text": "顆"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 55,
+          "b": 56,
+          "ln": 15
+         },
+         "tick": 96,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 5,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 47,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 17,
+            "b": 18,
+            "ln": 16
+           },
+           "text": "兩"
+          }
+         ],
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 57,
+          "b": 60,
+          "ln": 15
+         },
+         "tick": 144,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 6,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 48,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 18,
+            "b": 20,
+            "ln": 16
+           },
+           "text": "顆，"
+          }
+         ],
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 61,
+          "b": 65,
+          "ln": 15
+         },
+         "tick": 168,
+         "ticks": 24,
+         "tie": true,
+         "tiedFrom": false,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 44,
+        "b": 66,
+        "barB": 67,
+        "ln": 15
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [
+        {
+         "name": "Dm",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 2,
+          "quality": "m",
+          "raw": "Dm",
+          "root": "D"
+         },
+         "src": {
+          "a": 68,
+          "b": 72,
+          "ln": 15
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 6,
+         "dots": "",
+         "ext": 1,
+         "extSrc": [
+          {
+           "a": 76,
+           "b": 77
+          }
+         ],
+         "extTicks": [
+          48
+         ],
+         "head": 48,
+         "id": 49,
+         "kind": "note",
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 73,
+          "b": 75,
+          "bExt": 77,
+          "ln": 15
+         },
+         "tick": 0,
+         "ticks": 96,
+         "tie": false,
+         "tiedFrom": true,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 6,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 50,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 21,
+            "b": 22,
+            "ln": 16
+           },
+           "text": "藏"
+          }
+         ],
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 78,
+          "b": 81,
+          "ln": 15
+         },
+         "tick": 96,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 7,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 51,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 22,
+            "b": 23,
+            "ln": 16
+           },
+           "text": "在"
+          }
+         ],
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 82,
+          "b": 85,
+          "ln": 15
+         },
+         "tick": 120,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 52,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 23,
+            "b": 24,
+            "ln": 16
+           },
+           "text": "心"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 86,
+          "b": 88,
+          "ln": 15
+         },
+         "tick": 144,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 53,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 24,
+            "b": 26,
+            "ln": 16
+           },
+           "text": "裡，"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 89,
+          "b": 91,
+          "ln": 15
+         },
+         "tick": 168,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 67,
+        "b": 92,
+        "barB": 93,
+        "ln": 15
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "volta": null
+      }
+     ],
+     "src": 15,
+     "text": "| [Bb] 4 - 4_ 5_ 6_ 5_ | [F] 5 - 3 ( 1_ 2_ | [C] 3 ) 2 1 5,_ 6,_~ | [Dm] 6, - 6,_ 7,_ 1_ 2_ |",
+     "type": "melody",
+     "voices": {}
+    },
+    {
+     "col0": 0,
+     "comment": {
+      "gap": "   ",
+      "raw": "# ? 第 14 小節的延音線照原稿"
+     },
+     "end": 77,
+     "index": 3,
+     "lyrics": [
+      {
+       "base": 3,
+       "end": 23,
+       "label": "w",
+       "src": 18,
+       "syl": [
+        {
+         "a": 3,
+         "b": 4,
+         "text": "每"
+        },
+        {
+         "a": 4,
+         "b": 5,
+         "text": "晚"
+        },
+        {
+         "a": 5,
+         "b": 6,
+         "text": "你"
+        },
+        {
+         "a": 6,
+         "b": 7,
+         "text": "抬"
+        },
+        {
+         "a": 7,
+         "b": 9,
+         "text": "頭，"
+        },
+        {
+         "a": 10,
+         "b": 11,
+         "text": "望"
+        },
+        {
+         "a": 11,
+         "b": 12,
+         "text": "一"
+        },
+        {
+         "a": 12,
+         "b": 13,
+         "text": "望"
+        },
+        {
+         "a": 13,
+         "b": 14,
+         "text": "夜"
+        },
+        {
+         "a": 14,
+         "b": 16,
+         "text": "空，"
+        },
+        {
+         "a": 17,
+         "b": 18,
+         "text": "星"
+        },
+        {
+         "a": 18,
+         "b": 19,
+         "text": "星"
+        },
+        {
+         "a": 19,
+         "b": 20,
+         "text": "都"
+        },
+        {
+         "a": 21,
+         "b": 23,
+         "text": "在。"
+        }
+       ],
+       "text": "每晚你抬頭， 望一望夜空， 星星都 在。",
+       "used": 14
+      }
+     ],
+     "measures": [
+      {
+       "barEnd": "|",
+       "barStart": "|",
+       "chords": [
+        {
+         "name": "Gm",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 7,
+          "quality": "m",
+          "raw": "Gm",
+          "root": "G"
+         },
+         "src": {
+          "a": 2,
+          "b": 6,
+          "ln": 17
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 1,
+         "extSrc": [
+          {
+           "a": 9,
+           "b": 10
+          }
+         ],
+         "extTicks": [
+          48
+         ],
+         "head": 48,
+         "id": 54,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 3,
+            "b": 4,
+            "ln": 18
+           },
+           "text": "每"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 7,
+          "b": 8,
+          "bExt": 10,
+          "ln": 17
+         },
+         "tick": 0,
+         "ticks": 96,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 55,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 4,
+            "b": 5,
+            "ln": 18
+           },
+           "text": "晚"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 11,
+          "b": 13,
+          "ln": 17
+         },
+         "tick": 96,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 7,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 56,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 5,
+            "b": 6,
+            "ln": 18
+           },
+           "text": "你"
+          }
+         ],
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 14,
+          "b": 17,
+          "ln": 17
+         },
+         "tick": 120,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 6,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 57,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 6,
+            "b": 7,
+            "ln": 18
+           },
+           "text": "抬"
+          }
+         ],
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 18,
+          "b": 21,
+          "ln": 17
+         },
+         "tick": 144,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 7,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 58,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 7,
+            "b": 9,
+            "ln": 18
+           },
+           "text": "頭，"
+          }
+         ],
+         "oct": -1,
+         "ottava": 0,
+         "src": {
+          "a": 22,
+          "b": 25,
+          "ln": 17
+         },
+         "tick": 168,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        }
+       ],
+       "src": {
+        "a": 1,
+        "b": 26,
+        "barB": 27,
+        "ln": 17
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "uncertain": "第 14 小節的延音線照原稿",
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [
+        {
+         "name": "C",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 0,
+          "quality": "",
+          "raw": "C",
+          "root": "C"
+         },
+         "src": {
+          "a": 28,
+          "b": 31,
+          "ln": 17
+         },
+         "tick": 0
+        },
+        {
+         "name": "C7",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 0,
+          "quality": "7",
+          "raw": "C7",
+          "root": "C"
+         },
+         "src": {
+          "a": 36,
+          "b": 40,
+          "ln": 17
+         },
+         "tick": 96
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 59,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 10,
+            "b": 11,
+            "ln": 18
+           },
+           "text": "望"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 32,
+          "b": 33,
+          "ln": 17
+         },
+         "tick": 0,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 60,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 11,
+            "b": 12,
+            "ln": 18
+           },
+           "text": "一"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 34,
+          "b": 35,
+          "ln": 17
+         },
+         "tick": 48,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 61,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 12,
+            "b": 13,
+            "ln": 18
+           },
+           "text": "望"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 41,
+          "b": 43,
+          "ln": 17
+         },
+         "tick": 96,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 4,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 62,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 13,
+            "b": 14,
+            "ln": 18
+           },
+           "text": "夜"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 44,
+          "b": 46,
+          "ln": 17
+         },
+         "tick": 120,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 5,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 63,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 14,
+            "b": 16,
+            "ln": 18
+           },
+           "text": "空，"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 47,
+          "b": 49,
+          "ln": 17
+         },
+         "tick": 144,
+         "ticks": 48,
+         "tie": true,
+         "tiedFrom": false,
+         "underscores": 0
+        }
+       ],
+       "src": {
+        "a": 27,
+        "b": 50,
+        "barB": 51,
+        "ln": 17
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "uncertain": "第 14 小節的延音線照原稿",
+       "volta": null
+      },
+      {
+       "barEnd": "|",
+       "barStart": null,
+       "chords": [
+        {
+         "name": "F",
+         "parsed": {
+          "acc": "",
+          "alt": null,
+          "bass": null,
+          "nc": false,
+          "pc": 5,
+          "quality": "",
+          "raw": "F",
+          "root": "F"
+         },
+         "src": {
+          "a": 52,
+          "b": 55,
+          "ln": 17
+         },
+         "tick": 0
+        }
+       ],
+       "directions": [],
+       "notes": [
+        {
+         "acc": "",
+         "degree": 5,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 64,
+         "kind": "note",
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 56,
+          "b": 57,
+          "ln": 17
+         },
+         "tick": 0,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": true,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 3,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 65,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 17,
+            "b": 18,
+            "ln": 18
+           },
+           "text": "星"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 58,
+          "b": 60,
+          "ln": 17
+         },
+         "tick": 48,
+         "ticks": 24,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 24,
+         "id": 66,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 18,
+            "b": 19,
+            "ln": 18
+           },
+           "text": "星"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 61,
+          "b": 64,
+          "ln": 17
+         },
+         "tick": 72,
+         "ticks": 24,
+         "tie": true,
+         "tiedFrom": false,
+         "underscores": 1
+        },
+        {
+         "acc": "",
+         "degree": 2,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 67,
+         "kind": "note",
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 65,
+          "b": 66,
+          "ln": 17
+         },
+         "tick": 96,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": true,
+         "underscores": 0
+        },
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 0,
+         "head": 48,
+         "id": 68,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 19,
+            "b": 20,
+            "ln": 18
+           },
+           "text": "都"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 67,
+          "b": 68,
+          "ln": 17
+         },
+         "tick": 144,
+         "ticks": 48,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        }
+       ],
+       "src": {
+        "a": 51,
+        "b": 69,
+        "barB": 70,
+        "ln": 17
+       },
+       "ticks": 192,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "uncertain": "第 14 小節的延音線照原稿",
+       "volta": null
+      },
+      {
+       "barEnd": "|]",
+       "barStart": null,
+       "chords": [],
+       "directions": [],
+       "irregular": true,
+       "notes": [
+        {
+         "acc": "",
+         "degree": 1,
+         "dots": "",
+         "ext": 1,
+         "extSrc": [
+          {
+           "a": 73,
+           "b": 74
+          }
+         ],
+         "extTicks": [
+          48
+         ],
+         "head": 48,
+         "id": 69,
+         "kind": "note",
+         "lyric": [
+          {
+           "src": {
+            "a": 21,
+            "b": 23,
+            "ln": 18
+           },
+           "text": "在。"
+          }
+         ],
+         "oct": 0,
+         "ottava": 0,
+         "src": {
+          "a": 71,
+          "b": 72,
+          "bExt": 74,
+          "ln": 17
+         },
+         "tick": 0,
+         "ticks": 96,
+         "tie": false,
+         "tiedFrom": false,
+         "underscores": 0
+        }
+       ],
+       "src": {
+        "a": 70,
+        "b": 75,
+        "barB": 77,
+        "ln": 17
+       },
+       "ticks": 96,
+       "time": {
+        "den": 4,
+        "num": 4
+       },
+       "uncertain": "第 14 小節的延音線照原稿",
+       "volta": null
+      }
+     ],
+     "src": 17,
+     "text": "| [Gm] 2 - 1_ 7,_ 6,_ 7,_ | [C] 1 2 [C7] 3_ 4_ 5~ | [F] 5 3_ 2_~ 2 1 | 1 - |]",
+     "type": "melody",
+     "uncertain": "第 14 小節的延音線照原稿",
+     "voices": {}
+    }
+   ],
+   "name": "Chorus",
+   "repeat": 1,
+   "src": 14
+  }
+ ],
+ "time": {
+  "den": 4,
+  "num": 4
+ },
+ "trivia": {
+  "blank": [
+   7,
+   13
+  ],
+  "comments": []
+ },
+ "warnings": []
+}
