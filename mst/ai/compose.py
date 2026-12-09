@@ -11,7 +11,8 @@ from ..validate import validate
 from . import prompts, registry
 from .ocr import extract_mst
 
-_LOCK = re.compile(r"#\s*(✓|✔|ok|done|確認|已確認)\b", re.I)
+# (?!\w) instead of \b: ✓/✔ are not word characters, so \b after them never matches.
+_LOCK = re.compile(r"#\s*(✓|✔|ok|done|確認|已確認)(?!\w)", re.I)
 
 
 def locked_lines(text: str) -> list[tuple[int, str]]:
