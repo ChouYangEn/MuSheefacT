@@ -188,11 +188,16 @@ body.mode-practice .hits{display:none}
 .mst-cursor-bar{fill:rgba(236,120,30,.08);pointer-events:none}
 .subst-list{display:flex;flex-direction:column;gap:6px}
 .subst-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;flex-wrap:wrap}
-.subst-row b{min-width:60px;font-family:'Times New Roman',serif;font-size:15px;color:#8a2a1a}
+/* chord names in the substitution dialog: ♭ ♯ ♮ from a proportional symbol font. The Noto Sans TC web font draws them
+   full-width ("B ♭maj7" in the dropdowns) while the serif labels fall back to a narrow glyph, so the same chord looked
+   different in the two columns. The alias only covers U+266D-266F; everything else keeps its normal font. */
+@font-face{font-family:'MST Accidental';src:local('Segoe UI Symbol'),local('Apple Symbols'),local('Noto Music'),local('DejaVu Sans');unicode-range:U+266D-266F}
+#mSubst .modal{font-family:'MST Accidental',var(--font-sans)}
+.subst-row b{min-width:60px;font-family:'MST Accidental','Times New Roman',serif;font-size:15px;color:#8a2a1a}
 .subst-row small{color:var(--ink-soft)}
 .subst-row .cnt{font-size:11.5px;color:var(--ink-soft);min-width:40px}
 .pass-row{display:flex;align-items:center;gap:8px;padding:5px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:13px}
-.pass-row b{font-family:'Times New Roman',serif;color:#1a4f8a}
+.pass-row b,#expChords b{font-family:'MST Accidental','Times New Roman',serif;color:#1a4f8a}
 @media print{ header.top,.opts,.practice,.pane-editor,.resizer,.mobile-tabs,.toast{display:none !important} main{display:block} .pane-preview{overflow:visible;padding:0} #pages{transform:none !important;margin:0 !important;width:auto !important} .mst-page{page-break-after:always;box-shadow:none;margin:0} @page{size:A4;margin:0} }
 
 /* ---- MuSheefecT additions ---- */

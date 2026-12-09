@@ -995,8 +995,8 @@
     plan.forEach((p, i) => {
       const sp = document.createElement('span'); sp.style.marginRight = '10px';
       const changed = p.name !== p.occ.name;
-      const b0 = document.createElement('b'); b0.style.fontFamily = "'Times New Roman',serif"; b0.style.color = changed ? '#1a4f8a' : '#8a2a1a'; b0.textContent = T.prettyChordName(p.occ.name); sp.appendChild(b0);
-      if (changed) { sp.appendChild(document.createTextNode(' → ')); const b1 = document.createElement('b'); b1.style.fontFamily = "'Times New Roman',serif"; b1.style.color = '#1f7a3a'; b1.textContent = T.prettyChordName(p.name); sp.appendChild(b1); }
+      const b0 = document.createElement('b'); b0.style.color = changed ? '#1a4f8a' : '#8a2a1a'; b0.textContent = T.prettyChordName(p.occ.name); sp.appendChild(b0);
+      if (changed) { sp.appendChild(document.createTextNode(' → ')); const b1 = document.createElement('b'); b1.style.color = '#1f7a3a'; b1.textContent = T.prettyChordName(p.name); sp.appendChild(b1); }
       box.appendChild(sp);
     });
     if (!names.length) { const sm = document.createElement('small'); sm.textContent = '（選一個進行，或自訂）'; box.appendChild(sm); }
