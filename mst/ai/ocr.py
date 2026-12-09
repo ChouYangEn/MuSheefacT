@@ -40,6 +40,17 @@ def load_image(data: bytes, max_side: int | None = None) -> Image.Image:
     return img
 
 
+def validate_images(images: list[bytes], names: list[str] | None = None) -> None:
+    """Raise ValueError naming the first input that Pillow cannot decode (before any provider call)."""
+    for i, data in enumerate(images):
+        try:
+            with Image.open(io.BytesIO(data)) as img:
+                img.verify()
+        except Exception as exc:  # UnidentifiedImageError, truncated files, ...
+            label = (names[i] if names and i < len(names) and names[i] else f"第 {i + 1} 張")
+            raise ValueError(f"{label} 不是可讀取的圖片：{exc}") from exc
+
+
 def to_png(img: Image.Image) -> bytes:
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
@@ -200,6 +211,7 @@ def ocr_images(images: list[bytes], *, mode: str | None = None, hint: str = "", 
     """Run OCR on page images (same song, in order) -> {text, model, provider, per_image, issues, retried, cost_usd}."""
     cfg = config.get()["ai"]
     prov = require_images(registry.get(provider))
+    validate_images(images)
     mode = mode or cfg["ocr"].get("mode", "whole")
     model = model or cfg.get("model", {}).get("ocr")
     progress = progress or (lambda msg, frac: None)

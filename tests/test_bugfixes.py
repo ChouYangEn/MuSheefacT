@@ -222,3 +222,67 @@ def test_claude_login_type_error_not_retried(monkeypatch, client):
     r = client.post("/api/ai/compose", json={"prompt": "x", "provider": "claude_login"})
     assert r.status_code == 502 and r.get_json()["error"] == "ProviderError"
     assert len(calls) == 2
+
+
+# ---- F: bad input -> clean errors (CLI exit 1 / HTTP 400), never tracebacks / 500
+
+@pytest.mark.parametrize("args", [("parse", "{f}"), ("validate", "{f}"), ("fmt", "{f}"), ("transpose", "{f}", "-s", "1"),
+                                  ("chords", "analyze", "{f}"), ("lib", "add", "{f}"), ("ai", "fix", "{f}", "x")])
+def test_cli_missing_file(tmp_path, args):
+    argv = [a.format(f=tmp_path / "nope.mst") for a in args]
+    r = cli(*argv, "--json")
+    assert r.exit_code == 1, r.output
+    assert "nope.mst" in json.loads(r.output)["error"]
+    r = cli(*argv)
+    assert r.exit_code == 1 and "Traceback" not in r.output
+
+
+def test_cli_ocr_missing_and_non_image(tmp_path):
+    r = cli("ocr", str(tmp_path / "nope.png"), "--json")
+    assert r.exit_code == 1 and json.loads(r.output)["error"]
+    txt = tmp_path / "x.png"
+    txt.write_text("not an image", encoding="utf-8")
+    r = cli("ocr", str(txt), "--json")
+    assert r.exit_code == 1 and "x.png" in json.loads(r.output)["error"]
+
+
+T = "key: C\ntime: 4/4\n| [C] 1 2 3 4 | [G] 5 - - - |\n"
+
+
+@pytest.mark.parametrize("route,body", [
+    ("/api/parse", {"text": 123}),
+    ("/api/validate", {"text": ["a"]}),
+    ("/api/fmt", {"text": {"a": 1}}),
+    ("/api/transpose", {"text": T, "semis": "abc"}),
+    ("/api/transpose", {"text": T, "semis": 1, "capo": "x"}),
+    ("/api/transpose", {"text": T, "semis": True}),
+    ("/api/transpose", {"text": T, "semis": 1, "mode": "zz"}),
+    ("/api/chords/suggest", {"text": T, "section": "x"}),
+    ("/api/export/midi", {"text": T, "bpm": "fast"}),
+    ("/api/export/html", {"text": T, "capo": "x"}),
+    ("/api/chords/simplify", {"text": T, "known": 5}),
+    ("/api/chords/simplify", {"text": T, "known": [1, 2]}),
+    ("/api/chords/apply", {"text": T, "ops": [5]}),
+    ("/api/chords/apply", {"text": T, "ops": "x"}),
+    ("/api/timeline", {"text": T, "key": 5}),
+    ("/api/ai/compose", {"prompt": "x", "text": 5}),
+    ("/api/library/x-song", {"mst": 5}),
+])
+def test_server_bad_types_400(client, route, body):
+    send = client.put if route.startswith("/api/library") else client.post
+    r = send(route, json=body)
+    assert r.status_code == 400, r.get_data(as_text=True)
+    assert r.get_json()["error"] and r.get_json()["detail"]
+
+
+def test_server_int_strings_still_ok(client):
+    r = client.post("/api/transpose", json={"text": T, "semis": "2", "capo": "1"})
+    assert r.status_code == 200 and r.get_json()["key"] == "D"
+    assert client.post("/api/chords/suggest", json={"text": T, "section": "0"}).status_code == 200
+
+
+def test_server_ocr_non_image_400(client):
+    for sync in ("1", "0"):
+        r = client.post("/api/ocr", data={"images[]": (io.BytesIO(b"hello"), "x.txt"), "sync": sync},
+                        content_type="multipart/form-data")
+        assert r.status_code == 400 and "x.txt" in r.get_json()["detail"]
