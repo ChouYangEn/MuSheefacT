@@ -747,19 +747,23 @@
     let out = text;
     if (km) out = out.replace(/^(\s*key\s*:\s*)(\S+)/m, '$1' + target.name);
     else out = 'key: ' + target.name + '\n' + out;
-    out = out.replace(/\[([^\]\n]*)\]/g, (m, inner) => {
-      // section header with @key= (v2): transpose the section key too
-      if (/@key=/.test(inner)) return '[' + inner.replace(/@key=(\S+)/, (mm, kv) => '@key=' + T.transposeKey(T.parseKey(kv), semis).name) + ']';
-      const info = chordTokenInfo(inner.trim());
-      const c = T.parseChord(info.name);
-      if (c.nc || c.unparsed || !c.root) return m;
-      const name = T.chordToString(T.transposeChord(c, semis, target, key));
-      return '[' + (info.optional ? '(' + name + ')' : name) + ']';
-    });
+    out = out.split('\n').map(ln => {
+      // section header line [Chorus x2 @key=E]: not chords; only its @key= is transposed (v2)
+      if (isSectionHeader(ln)) return ln.replace(/@key=([^\s\]]+)/, (mm, kv) => '@key=' + T.transposeKey(T.parseKey(kv), semis).name);
+      return ln.replace(/\[([^\]\n]*)\]/g, (m, inner) => {
+        const info = chordTokenInfo(inner.trim());
+        const c = T.parseChord(info.name);
+        if (c.nc || c.unparsed || !c.root) return m;
+        const name = T.chordToString(T.transposeChord(c, semis, target, key));
+        return '[' + (info.optional ? '(' + name + ')' : name) + ']';
+      });
+    }).join('\n');
     // chord: definitions are voicings → drop names that no longer match? keep as is.
     return out;
   }
+  /** `[Chorus x2 @key=E]` alone on a line (a trailing `# comment` is ignored) — same rule as the parser */
+  function isSectionHeader(line) { return /^\s*\[[^\[\]|]+\]\s*$/.test(splitComment(line).body); }
 
-  global.MstParser = { parse, splitLyrics, tokenizeMelody, splitComment, transposeText, Q, measureTicks, parseTime, headTicks, parseSectionHead, chordTokenInfo, parseStacked, parseTabLine, classifyDirection, commentTags };
+  global.MstParser = { parse, splitLyrics, tokenizeMelody, splitComment, transposeText, isSectionHeader, Q, measureTicks, parseTime, headTicks, parseSectionHead, chordTokenInfo, parseStacked, parseTabLine, classifyDirection, commentTags };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.MstParser;

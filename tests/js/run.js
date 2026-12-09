@@ -290,6 +290,13 @@ function compareSong(js, py) {
   return d;
 }
 
+/* ---------------- regressions (bugs fixed in both parsers) ---------------- */
+section('regressions');
+{
+  eq(P.transposeText('key: C\n[Chorus]\n[C]hi\n[Bridge x2 @key=D] # b\n| [F] 1 |\n[A]\n', 2), 'key: D\n[Chorus]\n[D]hi\n[Bridge x2 @key=E] # b\n| [G] 1 |\n[A]\n', 'transposeText skips section header lines');
+  eq(SB.replaceChord('[A]\n| [A] 1 - - - |', 'A', 'Am', true).text, '[A]\n| [Am] 1 - - - |', 'replaceChord skips section header [A]');
+}
+
 /* ---------------- summary ---------------- */
 console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped`);
 if (failed) { console.log('\nFAILURES:\n- ' + failures.join('\n- ')); process.exit(1); }

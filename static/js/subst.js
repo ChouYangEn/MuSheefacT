@@ -286,7 +286,7 @@
 
   /* ---------------- text edits ---------------- */
   function esc(s) { return s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }
-  function isContentLine(l) { return !/^\s*(#|[a-zA-Z][\w-]*\s*:)/.test(l) || /^\s*(v[2-9]|rh|lh|bass)\s*:/.test(l); }
+  function isContentLine(l) { if (global.MstParser && global.MstParser.isSectionHeader(l)) return false; return !/^\s*(#|[a-zA-Z][\w-]*\s*:)/.test(l) || /^\s*(v[2-9]|rh|lh|bass)\s*:/.test(l); }
   /** replace [from] → [to] in chord tokens; all=false → first only */
   function replaceChord(text, from, to, all) {
     const lines = text.split('\n');

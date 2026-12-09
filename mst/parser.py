@@ -1184,10 +1184,17 @@ def _clean_numbers(obj: Any) -> None:
 # ---------------------------------------------------------------- text-level transforms
 
 _KEY_LINE = re.compile(r"^(\s*key\s*:\s*)(\S+)", re.M)
+SECTION_LINE_RE = re.compile(r"^\s*\[[^\[\]|]+\]\s*$")
+_SEC_KEY_RE = re.compile(r"(@key=)([^\s\]]+)")
+
+
+def is_section_header(line: str) -> bool:
+    """``[Chorus x2 @key=E]`` alone on a line (a trailing ``# comment`` is ignored)."""
+    return bool(SECTION_LINE_RE.match(split_comment(line)["body"]))
 
 
 def transpose_text(text: str, semis: int) -> str:
-    """Transpose the MST text itself (``key:`` line and every ``[chord]``)."""
+    """Transpose the MST text itself (``key:`` line, section ``@key=`` and every ``[chord]``)."""
     km = _KEY_LINE.search(text)
     key = T.parse_key(km.group(2) if km else "C")
     target = T.transpose_key(key, semis)
@@ -1207,4 +1214,13 @@ def transpose_text(text: str, semis: int) -> str:
         new = T.chord_to_string(T.transpose_chord(c, semis, target, key))
         return "[(" + new + ")]" if opt else "[" + new + "]"
 
-    return re.sub(r"\[([^\]\n]*)\]", rep, out)
+    def sec_key(m: re.Match[str]) -> str:
+        return m.group(1) + T.transpose_key(T.parse_key(m.group(2)), semis)["name"]
+
+    lines = out.split("\n")
+    for i, ln in enumerate(lines):
+        if is_section_header(ln):
+            lines[i] = _SEC_KEY_RE.sub(sec_key, ln, count=1)
+        else:
+            lines[i] = re.sub(r"\[([^\]\n]*)\]", rep, ln)
+    return "\n".join(lines)

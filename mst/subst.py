@@ -14,7 +14,7 @@ from . import chords as C
 from . import datafiles
 from . import theory as T
 from .grammar import Q
-from .parser import Song, is_note_token, parse, tokenize_melody
+from .parser import Song, is_note_token, is_section_header, parse, tokenize_melody
 
 MAJOR_STEPS = T.MAJOR_STEPS
 MINOR_STEPS = T.MINOR_STEPS
@@ -346,6 +346,9 @@ def _esc(s: str) -> str:
 
 
 def is_content_line(line: str) -> bool:
+    """Lines whose ``[...]`` are chords: not header / comment / section-header lines."""
+    if is_section_header(line):
+        return False
     return not re.match(r"^\s*(#|[a-zA-Z]+\s*:)", line) or bool(re.match(r"^\s*(v[2-9]|rh|lh|bass|tab)\s*:", line))
 
 
