@@ -230,7 +230,8 @@ try {
   const chorusRuns = tl.sections.filter(x => x.name === 'Chorus').length;
   ok(chorusRuns >= 2, 'timeline: >> Chorus x2 expands (Chorus appears in ' + chorusRuns + ' runs)');
   const chorusMeasures = tl.played.filter(p => p.sec && p.sec.name === 'Chorus').length;
-  eq(chorusMeasures, 4 * 2 * 2 * 2, 'timeline: [Chorus x2] with :| repeat, plus >> Chorus x2');
+  // as mst/timeline.py: [Chorus x2] with its own :| plays twice (the :| is the x2), >> Chorus x2 plays that twice
+  eq(chorusMeasures, 4 * 2 + 4 * 2 * 2, 'timeline: [Chorus x2] with :| repeat, plus >> Chorus x2');
   const t78 = tl.played.find(p => p.sec.name === 'Chorus');
   ok(t78 && Math.abs(t78.tempoScale - 78 / 74) < 1e-9, 'timeline: section @tempo → tempo scale');
   ok(tl.warp(tl.total) > 0 && tl.unwarp(tl.warp(1000)) === 1000, 'timeline: tempo warp is invertible');
@@ -319,6 +320,9 @@ section('regressions');
   eq([T.parseChord('C6/9').quality, T.parseChord('C6/9').bass, T.parseChord('C6/9/E').bass, P.transposeText('key: C\n| [C6/9] 1 |', 2)], ['6/9', null, 'E', 'key: D\n| [D6/9] 1 |'], 'theory: C6/9 is a quality, not a bass');
   ['| 1 2 0^ 0_ 0_ |', '| {g 5_.} 1 2 3 4 |', '| {g 5! 6_*} 1 2 3 4 |', '[Verse]\nstrum: D-DU-UDU  # main\n| 1 2 3 4 |'].forEach(t => eq(norm(SER.serialize(P.parse(t))), t, 'round-trip ' + JSON.stringify(t)));
 }
+
+/* ---------------- practice.js timeline vs Python (tests/js/timeline_parity.js) ---------------- */
+try { require('./timeline_parity.js')({ ok, eq, section }); } catch (e) { ok(false, 'timeline parity tests crashed', e && e.stack); }
 
 /* ---------------- frontend UI-layer tests (tests/js/frontend.js) + summary ---------------- */
 require('./frontend.js')({ ok, eq, section }).catch(e => ok(false, 'frontend tests crashed', e && e.stack)).then(() => {

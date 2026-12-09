@@ -1,19 +1,33 @@
 /* MuSheefect — practice mode: timeline, player (metronome / strum / arpeggio / melody), cursor on the score.
-   v2: section repeats [X x2] and `>> X xN` references are expanded, section @tempo / <=N> build a tempo map,
-   @swing / swing: shift off-beat eighths, dynamics scale the melody, line/section strum:/arp: overrides. */
+   The timeline follows mst/timeline.py (repeats, numbered endings, >> refs, D.C./D.S., section @key,
+   capo-mode raise, swing, pickup strum) and the tempo map follows mst/midi.py (section @tempo per run, <=N>
+   until the section ends); dynamics scale the melody, line/section strum:/arp: overrides. */
 (function (global) {
   'use strict';
   const T = global.MstTheory, A = global.MstAudio, PT = global.MstPatterns, C = global.MstChords, S = global.MstSvg;
   const Q = 48;
   const DYN_VEL = { ppp: 0.3, pp: 0.4, p: 0.5, mp: 0.62, mf: 0.75, f: 0.88, ff: 0.97, fff: 1, sf: 1, sfz: 1, fp: 0.6 };
 
-  /* ---------------- timeline ---------------- */
+  /* ---------------- timeline (same rules as mst/timeline.py) ---------------- */
   function measureTicks(t) { return t.num * (Q * 4 / t.den); }
+  const isNum = v => typeof v === 'number' && isFinite(v);
 
-  /** Flatten the song into measures in played-structure order (section repeats and >> refs expanded when
-   *  `expand`). Chord-lyric lines become one measure per chord. */
-  function collectMeasures(song, tx, ov, expand) {
-    tx = tx || (p => p);
+  function hasRepeatBars(ms) { return ms.some(m => m.barStart === '|:' || m.barEnd === ':|' || m.barEnd === ':|:'); }
+  /** `times` plays of a section without repeat barlines; play r carries secPass so <1.>/<2.> endings alternate */
+  function passes(ms, times) {
+    if (times <= 1 || hasRepeatBars(ms)) return ms.slice();
+    const out = [];
+    for (let r = 0; r < times; r++) ms.forEach(m => out.push(Object.assign({}, m, { secPass: r + 1 })));
+    return out;
+  }
+
+  /** Flatten the song into measures in played-structure order. Chord-lyric lines become one measure per chord.
+   *  With `expand`: section xN repeats (when the section has no repeat barlines) and `>> X xN` references are
+   *  expanded like mst/timeline.py collect_measures — a `>>` copy keeps its source section (si: key, tempo,
+   *  strum of the replayed section), records the referencing section in refSi and is appended after the
+   *  section's own measures. txFor(si) (optional) gives the chord transform of section si. */
+  function collectMeasures(song, tx, ov, expand, txFor) {
+    const baseTx = tx || (p => p);
     // override map: keyed by the chord object, or by its source position "ln:a" (survives a re-parse)
     const ovp = (ref, parsed, ln) => {
       if (!ov) return parsed;
@@ -22,65 +36,101 @@
       if (src && l != null) { const k = l + ':' + src.a; if (ov.has(k)) return ov.get(k); }
       return parsed;
     };
-    const out = [];
-    const byName = new Map();
-    song.sections.forEach((sec, si) => { const k = (sec.name || '').trim().toLowerCase(); if (k && !byName.has(k)) byName.set(k, si); });
-    function emitSection(sec, si, depth, viaRef) {
-      let first = true;
+    function melodyMeasures(sec, si, f) {
+      const out = [];
       sec.lines.forEach(line => {
-        if (line.type === 'ref') {
-          if (!expand || depth > 2) return;
-          const ti = byName.get((line.section || '').trim().toLowerCase());
-          if (ti == null) return;
-          for (let r = 0; r < Math.max(1, line.repeat || 1); r++) emitSection(song.sections[ti], ti, depth + 1, true);
-          first = true;
-          return;
-        }
-        if (line.type === 'melody') {
-          line.measures.forEach(m => {
+        if (line.type === 'melody' && !line.standalone) {
+          line.measures.forEach((m, mi) => {
             const tsig = m.time || song.time;
-            out.push({ m, line, sec, si, time: tsig, nominal: measureTicks(tsig), ticks: m.ticks || measureTicks(tsig), notes: m.notes, chords: m.chords.filter(c => !c.atEnd).map(c => ({ tick: c.tick, parsed: tx(ovp(c, c.parsed)), src: c })), endChords: m.chords.filter(c => c.atEnd).map(c => ({ tick: c.tick, parsed: tx(ovp(c, c.parsed)), src: c })), barStart: m.barStart, barEnd: m.barEnd, volta: m.volta, directions: m.directions, secStart: first, viaRef });
-            first = false;
+            out.push({ m, line, sec, si, mi, time: tsig, nominal: measureTicks(tsig), ticks: m.ticks || measureTicks(tsig), notes: m.notes, chords: m.chords.filter(c => !c.atEnd).map(c => ({ tick: c.tick, parsed: f(ovp(c, c.parsed)), src: c })), endChords: m.chords.filter(c => c.atEnd).map(c => ({ tick: c.tick, parsed: f(ovp(c, c.parsed)), src: c })), barStart: m.barStart, barEnd: m.barEnd, volta: m.volta, directions: m.directions || [] });
           });
         } else if (line.type === 'chordlyric') {
           line.segments.forEach(seg => {
             if (!seg.chord) return;
             const tsig = sec.time || song.time;
             const info = global.MstParser && global.MstParser.chordTokenInfo ? global.MstParser.chordTokenInfo(seg.chord) : { name: seg.chord };
-            const parsed = tx(ovp(seg, T.parseChord(info.name), line.src));
-            out.push({ seg, line, sec, si, time: tsig, nominal: measureTicks(tsig), ticks: measureTicks(tsig), notes: [], chords: [{ tick: 0, parsed, seg }], endChords: [], chordOnly: true, directions: [], secStart: first, viaRef });
-            first = false;
+            const parsed = f(ovp(seg, T.parseChord(info.name), line.src));
+            out.push({ seg, line, sec, si, time: tsig, nominal: measureTicks(tsig), ticks: measureTicks(tsig), notes: [], chords: [{ tick: 0, parsed, seg }], endChords: [], chordOnly: true, directions: [] });
           });
         }
       });
+      return out;
     }
+    const out = [];
+    const byName = new Map();
+    const lookup = name => {
+      if (byName.has(name)) return byName.get(name);
+      const k = String(name || '').trim().toLowerCase();
+      for (const [n, ms] of byName) if (n.trim().toLowerCase() === k) return ms;
+      return null;
+    };
     song.sections.forEach((sec, si) => {
-      const reps = expand ? Math.max(1, sec.repeat || 1) : 1;
-      for (let r = 0; r < reps; r++) emitSection(sec, si, 0, false);
+      const ms = melodyMeasures(sec, si, txFor ? txFor(si) : baseTx);
+      if (sec.name && !byName.has(sec.name)) byName.set(sec.name, ms);
+      if (!expand) { out.push(...ms); return; }
+      out.push(...passes(ms, ms.length ? Math.max(1, sec.repeat || 1) : 1));
+      sec.lines.forEach(line => {
+        if (line.type !== 'ref') return;
+        const src = lookup(line.section);
+        if (!src) return;
+        const reps = Math.max(1, line.repeat || 1);
+        for (let r = 0; r < reps; r++) {
+          const extra = reps > 1 && !hasRepeatBars(src) ? { secPass: r + 1 } : {};
+          const copies = src.map(m => Object.assign({}, m, { refSi: si, ref: line.section }, extra));
+          if (copies.length) copies[0].refStart = true;
+          out.push(...copies);
+        }
+      });
     });
     return out;
   }
 
-  /** Expand |: :| repeats with 1./2. endings. A `:|` goes back to the last `|:`, double bar or section start.
-   *  Returns playback order [{idx, pass}] */
+  const JUMPS = ['D.C.', 'D.C. al Fine', 'D.C. al Coda', 'D.S.', 'D.S. al Fine', 'D.S. al Coda'];
+  const dirTexts = m => new Set((m.directions || []).map(d => d.text));
+  /** Expand |: :| repeats with numbered endings <1.> <2.> <1.2.> <3.> … (+ one D.C./D.S. jump), as
+   *  mst/timeline.py expand_repeats. A `:|` goes back to the last `|:`, double bar or section start; a repeat
+   *  is played as many times as its highest ending number (at least twice); measures with secPass (plays of
+   *  an [X x2] section / `>> X x2` without repeat barlines) pick their ending by it. Returns [{idx, pass}] */
   function expandRepeats(ms, enabled) {
     if (!enabled) return ms.map((_, i) => ({ idx: i, pass: 1 }));
     const order = [];
-    let i = 0, repeatStart = 0, repeatEnd = -1, pass = 1, guard = 0, prevVolta = null;
-    const voltaHas = (v, p) => { if (!v) return true; return v.split('.').filter(Boolean).map(Number).includes(p); };
-    while (i < ms.length && guard++ < 20000) {
+    let i = 0, repStart = 0, repEnd = -1, pss = 1, guard = 0, jumped = false;
+    const done = new Set(); // a :| whose passes are all played
+    const voltaNums = v => String(v || '').split('.').filter(x => /^\d+$/.test(x)).map(Number);
+    const totalPasses = end => {
+      let nums = [];
+      for (let k = repStart; k <= end; k++) nums = nums.concat(voltaNums(ms[k].volta));
+      for (let k = end + 1; k < ms.length && ms[k].volta; k++) nums = nums.concat(voltaNums(ms[k].volta));
+      return Math.max(2, ...nums);
+    };
+    while (i < ms.length && guard++ < 5000) {
       const m = ms[i];
-      if (pass === 2 && repeatEnd >= 0 && i > repeatEnd && !m.volta && prevVolta) { pass = 1; }
-      if (m.secStart && pass === 1 && i > repeatEnd) repeatStart = i;
-      if (m.barStart === '|:' && (pass === 1 || i > repeatEnd)) { repeatStart = i; pass = 1; repeatEnd = -1; }
-      if (!voltaHas(m.volta, pass)) { prevVolta = m.volta; i++; continue; }
-      order.push({ idx: i, pass });
-      prevVolta = m.volta;
-      if (m.barEnd === ':|' || m.barEnd === ':|:') {
-        if (pass === 1) { pass = 2; repeatEnd = i; i = repeatStart; continue; }
-        pass = 1;
-        if (m.barEnd === ':|:') { repeatStart = i + 1; }
-      } else if ((m.barEnd === '||' || m.barEnd === '|]') && pass === 1) repeatStart = i + 1;
+      if (pss > 1 && repEnd >= 0 && i > repEnd && !m.volta) { pss = 1; repEnd = -1; } // past the last ending
+      const fresh = (pss === 1 || i > repEnd) && !jumped; // not on the way back through a repeat
+      const secStart = i === 0 || m.refStart || ms[i - 1].si !== m.si;
+      if (fresh && (secStart || m.barStart === '|:')) { repStart = i; pss = 1; repEnd = -1; }
+      const p = m.secPass || (jumped ? 2 : pss);
+      if (m.volta && voltaNums(m.volta).indexOf(p) < 0) { i++; continue; }
+      order.push({ idx: i, pass: m.secPass || pss });
+      const dirs = dirTexts(m);
+      if (jumped && dirs.has('Fine')) break;
+      if (jumped && dirs.has('To Coda')) {
+        let coda = -1;
+        for (let k = i + 1; k < ms.length; k++) if (dirTexts(ms[k]).has('Coda')) { coda = k; break; }
+        if (coda >= 0) { i = coda; continue; }
+      }
+      if (!jumped && (m.barEnd === ':|' || m.barEnd === ':|:')) {
+        if (!done.has(i) && pss < totalPasses(i)) { pss++; repEnd = i; i = repStart; continue; }
+        done.add(i);
+        if (!(i + 1 < ms.length && ms[i + 1].volta)) { pss = 1; repEnd = -1; }
+        if (m.barEnd === ':|:') repStart = i + 1;
+      } else if (!jumped && (m.barEnd === '||' || m.barEnd === '|]') && (pss === 1 || i > repEnd)) repStart = i + 1;
+      if (!jumped && JUMPS.some(j => dirs.has(j))) {
+        jumped = true;
+        if (Array.from(dirs).some(d => d.startsWith('D.S.'))) { let k = 0; while (k < ms.length && !dirTexts(ms[k]).has('Segno')) k++; i = k < ms.length ? k : 0; }
+        else i = 0;
+        continue;
+      }
       i++;
     }
     return order;
@@ -88,47 +138,102 @@
 
   function midiOf(n, key) {
     if (n.kind !== 'note') return null;
+    // notes under <8va>/<8vb> are written at sounding pitch (spec §4.3): no octave shift here
     return T.degreeToPitch(key, n.degree, n.acc, n.oct).midi;
   }
   function midisOf(n, key) {
     if (n.kind !== 'note') return null;
-    // parser: `stacked` holds the pitches above the main note (1+3+5 → main 1, stacked [3, 5])
+    // parser: `stacked` holds the pitches above the main note (1+3 → main 1, stacked [3]; 1+3+5 → stacked [3, 5])
     if (n.stacked && n.stacked.length) return [midiOf(n, key)].concat(n.stacked.map(p => T.degreeToPitch(key, p.degree, p.acc, p.oct).midi));
     return [midiOf(n, key)];
   }
 
-  /** Build the timeline for playback.
-   *  opts: {key (display), repeats, strum, arp, capo, override, patternFor(measureInfo) → pattern|null (譜上指定)} */
+  /** Semitones `capo-mode: raise` adds to playback (section @capo overrides the header capo) */
+  function capoRaise(song, si) {
+    if (String(song.meta['capo-mode'] || '').trim().toLowerCase() !== 'raise') return 0;
+    const sec = song.sections[si];
+    const c = sec && sec.attrs ? sec.attrs.capo : null;
+    return Number.isInteger(c) ? c : (parseInt(song.meta.capo, 10) || 0);
+  }
+  /** Swing ratio of section si (section @swing overrides the header swing), or null */
+  function swingOf(song, si) {
+    const sec = song.sections[si];
+    const v = sec && sec.attrs ? sec.attrs.swing : null;
+    if (isNum(v)) return v;
+    return isNum(song.meta.swing) ? song.meta.swing : null;
+  }
+  /** spec §2.2 swing: an off-beat eighth (half-way through a quarter beat) moves to `sw` of the beat (x/4 meters).
+   *  `t` is relative to the measure start. Same as mst/timeline.py swing_tick. */
+  function swingRel(t, sw, time) {
+    if (sw == null || Math.abs(sw - 0.5) < 0.01 || !time || time.den !== 4) return t;
+    const off = ((t % Q) + Q) % Q;
+    if (Math.abs(off - Q / 2) < 0.5) return t - off + Q * sw;
+    return t;
+  }
+
+  /** Build the timeline for playback (mst/timeline.py build_timeline + the tempo map of mst/midi.py).
+   *  Notes, chords and pattern slots carry absolute, already-swung ticks.
+   *  opts: {key (display), repeats, strum, arp, capo, override, baseTempo, patternFor(measureInfo) → pattern|null (譜上指定)} */
   function buildTimeline(song, opts) {
     opts = opts || {};
     const key = opts.key ? T.parseKey(opts.key) : song.key;
     const semis = T.keyDistance(song.key, key);
-    const tx = semis ? (p => (p && !p.nc && !p.unparsed ? T.transposeChord(p, semis, key, song.key) : p)) : (p => p);
-    const ms = collectMeasures(song, tx, opts.override || null, opts.repeats !== false);
-    const order = expandRepeats(ms, opts.repeats !== false);
+    const live = p => p && !p.nc && !p.unparsed;
+    // per-section key (melody degrees of an @key section are relative to that key, moved with the playback key)
+    const keys = song.sections.map(sec => (sec.key ? T.transposeKey(sec.key, semis) : key));
+    const txFor = si => {
+      const r = capoRaise(song, si);
+      if (!r) return semis ? (p => (live(p) ? T.transposeChord(p, semis, key, song.key) : p)) : (p => p);
+      const toKey = T.transposeKey(key, r);
+      return p => (live(p) ? T.transposeChord(p, semis + r, toKey, song.key) : p);
+    };
+    const expand = opts.repeats !== false;
+    const ms = collectMeasures(song, null, opts.override || null, expand, txFor);
+    const order = expandRepeats(ms, expand);
     const played = [];
-    let tick = 0, carry = null;
+    let tick = 0, carry = null, lastNote = null;
     const baseTempo = song.meta.tempo || opts.baseTempo || 80;
-    let scale = 1, curSec = null, vel = 0.9;
+    let scale = 1, vel = 0.9;
     const tempoMap = [{ tick: 0, scale: 1 }];
-    const setScale = (t, s) => { if (Math.abs(s - scale) < 1e-9) return; scale = s; const last = tempoMap[tempoMap.length - 1]; if (last.tick === t) last.scale = s; else tempoMap.push({ tick: t, scale: s }); };
+    const setScale = (t, s) => { if (!(s > 0) || Math.abs(s - scale) < 1e-9) return; scale = s; const last = tempoMap[tempoMap.length - 1]; if (last.tick === t) last.scale = s; else tempoMap.push({ tick: t, scale: s }); };
     // sections → ranges in played order (for looping)
     const sections = [];
     order.forEach((o, pi) => {
       const m = ms[o.idx];
-      // per-section key (melody degrees of an @key section are relative to that key)
-      const secKey = m.sec && m.sec.key ? T.transposeKey(m.sec.key, semis) : key;
-      if (m.sec !== curSec) { curSec = m.sec; setScale(tick, m.sec && m.sec.tempo ? m.sec.tempo / baseTempo : 1); }
-      const pm = { m, idx: o.idx, pass: o.pass, start: tick, ticks: m.ticks, time: m.time, sec: m.sec, si: m.si, notes: [], slots: [], beats: [], chordAt: [], tempoScale: scale };
+      const sec = song.sections[m.si];
+      const secKey = keys[m.si];
+      // section runs: a new section, or a >> copy (not when its own :| goes back to it)
+      const lastRun = sections[sections.length - 1];
+      const refRun = m.refStart && (pi === 0 || order[pi - 1].idx < o.idx);
+      const secStart = !lastRun || lastRun.si !== m.si || !!refRun;
+      if (secStart) {
+        const run = { si: m.si, name: sec.name || `段落 ${m.si + 1}`, from: pi, to: pi, startTick: tick, pass: o.pass };
+        if (m.refSi != null) run.refSi = m.refSi;
+        sections.push(run);
+        // section @tempo applies at the first played measure of each run; a section without one is at the base tempo
+        setScale(tick, sec.tempo ? sec.tempo / baseTempo : 1);
+      } else lastRun.to = pi;
+      const pm = { m, idx: o.idx, pass: o.pass, start: tick, ticks: m.ticks, time: m.time, sec, si: m.si, notes: [], chords: [], slots: [], beats: [], chordAt: [], tempoScale: scale, secStart };
+      // pattern: explicit selection, else the file's pattern for this line / section (譜上指定)
+      let strum = opts.strum, arp = opts.arp;
+      if (!strum && !arp && opts.patternFor) { const fp = opts.patternFor(m); if (fp) { if (fp.kind === 'arp') arp = fp; else strum = fp; } }
+      const pat = arp || strum;
+      // swing: section @swing > header swing (> a swing rhythm picked in the practice bar)
+      const fileSwing = swingOf(song, m.si);
+      pm.swing = fileSwing != null ? fileSwing : (pat && pat.swing ? 0.67 : null);
+      const swt = t => swingRel(t, pm.swing, m.time);
       // chords active in this measure (with carry-over)
       const chords = m.chords.slice().sort((a, b) => a.tick - b.tick);
-      let active = carry;
       const events = [];
-      if (!chords.length || chords[0].tick > 0) events.push({ tick: 0, parsed: active, carried: true });
+      if (!chords.length || chords[0].tick > 0) events.push({ tick: 0, parsed: carry, carried: true });
       chords.forEach(c => events.push({ tick: c.tick, parsed: c.parsed, chord: c }));
       pm.chordAt = events;
-      if (m.endChords.length) carry = m.endChords[m.endChords.length - 1].parsed; else if (chords.length) carry = chords[chords.length - 1].parsed; else carry = active;
-      // directions: tempo changes (<=N>) and dynamics
+      if (m.endChords.length) carry = m.endChords[m.endChords.length - 1].parsed; else if (chords.length) carry = chords[chords.length - 1].parsed;
+      events.forEach((e, i) => {
+        const end = i + 1 < events.length ? events[i + 1].tick : m.ticks;
+        if (live(e.parsed)) pm.chords.push({ tick: tick + swt(e.tick), dur: Math.max(0, swt(end) - swt(e.tick)), name: T.chordToString(e.parsed), parsed: e.parsed, carried: !!e.carried });
+      });
+      // directions: tempo changes (<=N>, until the section ends) and dynamics
       const dirs = (m.directions || []).slice().sort((a, b) => a.tick - b.tick);
       const velAt = [];
       dirs.forEach(d => {
@@ -139,50 +244,43 @@
       // beats
       const beatTicks = m.time.den === 8 ? Q / 2 * 3 : Q; // 6/8: dotted-quarter pulse
       for (let b = 0; b * beatTicks < m.ticks - 1; b++) pm.beats.push({ tick: tick + b * beatTicks, accent: b === 0 });
-      // melody notes (tie merging)
+      // melody notes (capo raise, swing, tie merging)
+      const up = capoRaise(song, m.si);
       m.notes.forEach(n => {
         if (n.kind !== 'note') return;
         while (velAt.length && velAt[0].t <= n.tick) vel = velAt.shift().v;
-        const midis = midisOf(n, secKey);
+        const midis = midisOf(n, secKey).map(x => x + up);
         const midi = midis[0];
-        if (n.tiedFrom) { const last = pm.notes[pm.notes.length - 1] || (played.length && played[played.length - 1].notes[played[played.length - 1].notes.length - 1]); if (last && last.midi === midi) { last.dur += n.ticks; last.tieTo = n; return; } }
+        const t0 = swt(n.tick), dur = swt(n.tick + n.ticks) - t0;
+        if (n.tiedFrom && lastNote && lastNote.midi === midi) { lastNote.dur += dur; lastNote.tieTo = n; return; }
         const artic = n.artic || [];
-        const ev = { tick: tick + n.tick, dur: n.ticks, midi, midis, n, vel: vel * (artic.indexOf('accent') >= 0 ? 1.15 : 1), staccato: artic.indexOf('staccato') >= 0 };
-        if (Array.isArray(n.grace) && n.grace.length) ev.graces = n.grace.map(g => midiOf(g, secKey)).filter(x => x != null);
+        const ev = { tick: tick + t0, dur, midi, midis, n, vel: vel * (artic.indexOf('accent') >= 0 ? 1.15 : 1), staccato: artic.indexOf('staccato') >= 0 };
+        if (Array.isArray(n.grace) && n.grace.length) ev.graces = n.grace.map(g => midiOf(g, secKey)).filter(x => x != null).map(x => x + up);
         pm.notes.push(ev);
+        lastNote = ev;
       });
-      // pattern slots: explicit selection, else the file's pattern for this line / section (譜上指定)
-      let strum = opts.strum, arp = opts.arp;
-      if (!strum && !arp && opts.patternFor) { const fp = opts.patternFor(m); if (fp) { if (fp.kind === 'arp') arp = fp; else strum = fp; } }
-      const pat = arp || strum;
+      // pattern slots
+      const chordAt = t => { const ev = events.filter(e => e.tick <= t + 0.5).pop(); return ev ? ev.parsed : null; };
       if (arp) {
         // arpeggio: per-chord slices restarting at T — same helper the TAB view draws with
         const pp = PT.parsePattern(arp.s || arp.seq || (arp.tokens || []).join(''), m.time, arp.spb);
         PT.arpBarSteps(pp, chords.map(c => c.tick), m.ticks, m.time).forEach(stp => {
-          const ev = events.filter(e => e.tick <= stp.tick + 0.5).pop();
-          pm.slots.push({ tick: tick + stp.tick, tok: stp.tok, parsed: ev ? ev.parsed : null, kind: 'pick', accent: stp.tick === 0, seg: stp.seg, segIdx: stp.i });
+          pm.slots.push({ tick: tick + swt(stp.tick), tok: stp.tok, parsed: chordAt(stp.tick), kind: 'pick', accent: stp.tick === 0, seg: stp.seg, segIdx: stp.i });
         });
-      } else if (pat) {
-        const pp = PT.parsePattern(pat.s || pat.seq || (pat.tokens || []).join(''), m.time, pat.spb);
-        const slotTicks = Q / pp.spb * (m.time.den === 8 ? 0.5 : 1);
-        for (let i = 0; i * slotTicks < m.ticks - 1; i++) {
-          const tok = pp.tokens[i % pp.tokens.length];
-          const t = i * slotTicks;
-          const ev = events.filter(e => e.tick <= t).pop();
-          pm.slots.push({ tick: tick + t, tok, parsed: ev ? ev.parsed : null, kind: 'strum', accent: pat.acc ? pat.acc.includes(i % pp.tokens.length) : i === 0 });
-        }
+      } else if (strum) {
+        // strum: the pattern cycles per bar; the song's first, short bar (pickup) plays the pattern's tail (spec §8)
+        const pp = PT.parsePattern(strum.s || strum.seq || (strum.tokens || []).join(''), m.time, strum.spb);
+        const pickup = o.idx === 0 && !m.chordOnly && m.ticks < m.nominal;
+        PT.strumBarSteps(pp, m.ticks, m.time, pickup, m.nominal).forEach(stp => {
+          pm.slots.push({ tick: tick + swt(stp.tick), tok: stp.tok, parsed: chordAt(stp.tick), kind: 'strum', accent: strum.acc ? strum.acc.includes(stp.i % pp.tokens.length) : stp.i === 0 });
+        });
       }
-      pm.swing = (m.sec && m.sec.swing != null ? m.sec.swing : null) != null ? m.sec.swing : (song.swing != null ? song.swing : (pat && pat.swing ? 0.67 : null));
       played.push(pm);
-      // section bookkeeping: one run per contiguous stretch of the same section
-      const last = sections[sections.length - 1];
-      if (!last || last.si !== m.si || m.secStart && o.pass === 1 && (o.idx !== last.lastIdx + 1 || m.viaRef)) sections.push({ si: m.si, name: m.sec.name || `段落 ${m.si + 1}`, from: pi, to: pi, startTick: tick, pass: o.pass, lastIdx: o.idx });
-      else { last.to = pi; last.lastIdx = o.idx; }
       tick += m.ticks;
     });
     sections.forEach(s => { s.endTick = played[s.to].start + played[s.to].ticks; });
     // tempo warp: "base-tempo ticks" elapsed at tick t (1 / scale per tick)
-    const segs = tempoMap.map((p, i) => ({ tick: p.tick, scale: p.scale }));
+    const segs = tempoMap.map(p => ({ tick: p.tick, scale: p.scale }));
     let accW = 0;
     segs.forEach((s, i) => { s.w = accW; const next = segs[i + 1]; if (next) accW += (next.tick - s.tick) / s.scale; });
     function warp(t) { let i = segs.length - 1; while (i > 0 && segs[i].tick > t) i--; const s = segs[i]; return s.w + (t - s.tick) / s.scale; }
@@ -217,23 +315,18 @@
     return [root].concat(tones.pcs.slice(0, 4).map(pc => 60 + pc));
   }
 
-  /** swing: an off-beat eighth (half-way through a quarter beat) moves to `swing` of the beat */
-  function swingTick(t, pm) {
-    if (!pm || pm.swing == null || Math.abs(pm.swing - 0.5) < 0.01 || pm.time.den !== 4) return t;
-    const rel = t - pm.start, off = rel % Q;
-    if (Math.abs(off - Q / 2) < 0.5) return t - off + Q * pm.swing;
-    return t;
-  }
+  /** swing of an absolute tick inside played measure pm (buildTimeline already swings notes, chords and slots) */
+  function swingTick(t, pm) { return pm ? pm.start + swingRel(t - pm.start, pm.swing, pm.time) : t; }
   function buildEvents(tl, fromTick, toTick) {
     const ev = [];
     const W = tl.warp || (t => t);
-    const push = (e, pm) => { e.ts = swingTick(e.t, pm); ev.push(e); };
+    const push = e => { e.ts = e.t; ev.push(e); }; // ticks are already swung by buildTimeline
     tl.played.forEach(pm => {
       if (pm.start + pm.ticks <= fromTick || pm.start >= toTick) return;
-      pm.beats.forEach(b => { if (b.tick >= fromTick && b.tick < toTick) push({ t: b.tick, kind: 'beat', accent: b.accent, pm }, null); });
-      pm.slots.forEach(sl => { if (sl.tick >= fromTick && sl.tick < toTick) push({ t: sl.tick, kind: sl.kind, tok: sl.tok, parsed: sl.parsed, accent: sl.accent, pm }, pm); });
-      if (!pm.slots.length) pm.chordAt.forEach(c => { const t = pm.start + c.tick; if (t >= fromTick && t < toTick && c.parsed) { const next = pm.chordAt.find(x => x.tick > c.tick); const dur = (next ? next.tick : pm.ticks) - c.tick; push({ t, kind: 'block', parsed: c.parsed, dur, durW: W(t + dur) - W(t), pm }, null); } });
-      pm.notes.forEach(n => { if (n.tick >= fromTick && n.tick < toTick && n.midi != null) push({ t: n.tick, kind: 'note', midi: n.midi, midis: n.midis, graces: n.graces, vel: n.vel, staccato: n.staccato, dur: n.dur, durW: W(n.tick + n.dur) - W(n.tick), pm }, pm); });
+      pm.beats.forEach(b => { if (b.tick >= fromTick && b.tick < toTick) push({ t: b.tick, kind: 'beat', accent: b.accent, pm }); });
+      pm.slots.forEach(sl => { if (sl.tick >= fromTick && sl.tick < toTick) push({ t: sl.tick, kind: sl.kind, tok: sl.tok, parsed: sl.parsed, accent: sl.accent, pm }); });
+      if (!pm.slots.length) pm.chords.forEach(c => { const t = c.tick, dur = c.dur; if (t >= fromTick && t < toTick && c.parsed) push({ t, kind: 'block', parsed: c.parsed, dur, durW: W(t + dur) - W(t), pm }); });
+      pm.notes.forEach(n => { if (n.tick >= fromTick && n.tick < toTick && n.midi != null) push({ t: n.tick, kind: 'note', midi: n.midi, midis: n.midis, graces: n.graces, vel: n.vel, staccato: n.staccato, dur: n.dur, durW: W(n.tick + n.dur) - W(n.tick), pm }); });
     });
     ev.sort((a, b) => a.ts - b.ts);
     return ev;
@@ -374,5 +467,5 @@
     return { page: a.pos.page, x, y: a.pos.y, sysTop: a.pos.sysTop, sysH: a.pos.sysH, note: a.pos, pm };
   }
 
-  global.MstPractice = { buildTimeline, collectMeasures, expandRepeats, swingTick, start, stop, setBpm, player, locate, currentTick, buildEvents, schedule, Q };
+  global.MstPractice = { buildTimeline, collectMeasures, expandRepeats, swingTick, swingRel, capoRaise, swingOf, midisOf, start, stop, setBpm, player, locate, currentTick, buildEvents, schedule, Q };
 })(typeof window !== 'undefined' ? window : globalThis);
