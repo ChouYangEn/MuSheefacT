@@ -1,4 +1,4 @@
-"""MuSheefect web app entry: ``python app.py [--no-browser] [--port N]`` (Flask; settings from config)."""
+"""MuSheefecT web app entry: ``python app.py [--no-browser] [--port N]`` (Flask; settings from config)."""
 from __future__ import annotations
 
 import argparse
@@ -12,7 +12,7 @@ from mst.server import create_app, run  # noqa: E402,F401  (create_app re-export
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="MuSheefect 本機網頁")
+    ap = argparse.ArgumentParser(description="MuSheefecT 本機網頁")
     ap.add_argument("--no-browser", action="store_true", help="不要自動開瀏覽器")
     ap.add_argument("--port", type=int, help="連接埠（預設 config server.port）")
     ap.add_argument("--host", help="位址（預設 config server.host）")

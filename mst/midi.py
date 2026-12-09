@@ -52,7 +52,7 @@ def _note(t: float, dur: float, ch: int, note: int, vel: int) -> list[tuple[int,
 
 def _meta_track(song: Song, scale: int, bpm: int, tl: dict[str, Any]) -> bytes:
     ev: list[tuple[int, int, bytes]] = []
-    title = (song["meta"].get("title") or "MuSheefect").encode("utf-8")[:120]
+    title = (song["meta"].get("title") or "MuSheefecT").encode("utf-8")[:120]
     ev.append((0, 0, b"\xff\x03" + vlq(len(title)) + title))
     mpq = int(60_000_000 / max(1, bpm))
     ev.append((0, 0, b"\xff\x51\x03" + mpq.to_bytes(3, "big")))

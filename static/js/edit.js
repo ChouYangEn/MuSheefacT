@@ -1,4 +1,4 @@
-/* MuSheefect — on-score editing & verification layer: click notes / chords / lyrics / measures, edit the .mst text behind them */
+/* MuSheefecT — on-score editing & verification layer: click notes / chords / lyrics / measures, edit the .mst text behind them */
 (function (global) {
   'use strict';
   const T = global.MstTheory, P = global.MstParser, S = global.MstSvg, R = global.MstRender;

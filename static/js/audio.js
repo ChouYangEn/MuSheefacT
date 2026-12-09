@@ -1,4 +1,4 @@
-/* MuSheefect — Web Audio engine: Karplus-Strong guitar (from the user's 吉他和弦全書), soft piano/melody tone, metronome */
+/* MuSheefecT — Web Audio engine: Karplus-Strong guitar (from the user's 吉他和弦全書), soft piano/melody tone, metronome */
 (function (global) {
   'use strict';
   const midiFreq = m => 440 * Math.pow(2, (m - 69) / 12);

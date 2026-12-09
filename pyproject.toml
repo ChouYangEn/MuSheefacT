@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "musheefect"
 version = "0.2.0"
-description = "MuSheefect — MST (Music Sheet Artifact, .mst) toolkit: parser, chords, AI OCR, Flask UI"
+description = "MuSheefecT — MST (Music Sheet Artifact, .mst) toolkit: parser, chords, AI OCR, Flask UI"
 requires-python = ">=3.11"
 # runtime dependencies are managed in requirements.txt (pip install -r requirements.txt)
 dependencies = []

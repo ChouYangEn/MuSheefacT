@@ -1,4 +1,4 @@
-/* MuSheefect — backend access + boot (config, data tables, VexFlow).
+/* MuSheefecT — backend access + boot (config, data tables, VexFlow).
    Every request has a static fallback so the app also runs under `python -m http.server` from the repo root
    (index at /static/index.html) and as a standalone exported HTML file (data embedded as
    <script type="application/json" id="mst-data-NAME">). */
@@ -9,7 +9,7 @@
   // No URLs here on purpose: CDN locations live in config.default.json.
   const FALLBACK_CONFIG = {
     server: { host: '127.0.0.1', port: null },
-    render: { page: 'A4', default_view: 'staff', fonts: { sans: 'Noto Sans TC', serif: 'Noto Serif TC' }, signature: 'MuSheefect ‧ 僅供個人學習使用' },
+    render: { page: 'A4', default_view: 'staff', fonts: { sans: 'Noto Sans TC', serif: 'Noto Serif TC' }, signature: 'MuSheefecT ‧ 僅供個人學習使用' },
     vendor: { vexflow: { mode: 'local', local: 'static/vendor/vexflow.js' } },
     practice: { default_bpm: 80, count_in: true },
     ai: { provider: null },

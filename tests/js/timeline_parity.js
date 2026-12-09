@@ -1,4 +1,4 @@
-/* MuSheefect — practice.js timeline vs the Python timeline (mst/timeline.py + mst/midi.py tempo map).
+/* MuSheefecT — practice.js timeline vs the Python timeline (mst/timeline.py + mst/midi.py tempo map).
    Expected data: tests/js/fixtures/timeline/expected.json, written by tests/js/gen_timeline_fixture.py.
    Run from run.js (harness passed in). */
 'use strict';

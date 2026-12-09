@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MuSheefect 說明首頁</title>
-<meta name="claude:search" content="MuSheefect 專案的說明首頁：介紹 MST（Music Sheet Artifact，.mst）純文字樂譜格式，一份文字生成五線譜、簡譜、吉他和弦譜、吉他分散 TAB、簡易和弦五線譜，附格式速查表、系統架構圖、快速開始、CLI 指令與 AI 讀圖流程。外觀是左側目錄、右側長頁的技術手冊風格。別名：Mustisheet 後繼、樂譜工作台、mst 格式說明。">
+<title>MuSheefecT 說明首頁</title>
+<meta name="claude:search" content="MuSheefecT 專案的說明首頁：介紹 MST（Music Sheet Artifact，.mst）純文字樂譜格式，一份文字生成五線譜、簡譜、吉他和弦譜、吉他分散 TAB、簡易和弦五線譜，附格式速查表、系統架構圖、快速開始、CLI 指令與 AI 讀圖流程。外觀是左側目錄、右側長頁的技術手冊風格。別名：Mustisheet 後繼、樂譜工作台、mst 格式說明。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -66,7 +66,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 <body>
 <div class="wrap">
 <nav class="toc" aria-label="目錄">
-  <div class="brand">MuSheefect</div>
+  <div class="brand">MuSheefecT</div>
   <div class="sub">Music Sheet Artifact · <code>.mst</code></div>
   <ol>
     <li><a href="#what">這是什麼</a></li>
@@ -81,7 +81,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 </nav>
 <main>
   <h1>把一張譜拍下來，變成一份能移調、能播放、能印五種版本的文字。</h1>
-  <p class="lede">MuSheefect 是一個本機執行的樂譜工作台。核心是 <b>MST（Music Sheet Artifact）</b>純文字格式：旋律用首調級數、和弦寫在它落下的音前、歌詞一字一音。同一個 <code>.mst</code> 檔可以渲染成五線譜、簡譜、吉他和弦譜、吉他分散 TAB、簡易和弦五線譜，也能交給 AI 讀圖產生、再交給人逐小節驗證。</p>
+  <p class="lede">MuSheefecT 是一個本機執行的樂譜工作台。核心是 <b>MST（Music Sheet Artifact）</b>純文字格式：旋律用首調級數、和弦寫在它落下的音前、歌詞一字一音。同一個 <code>.mst</code> 檔可以渲染成五線譜、簡譜、吉他和弦譜、吉他分散 TAB、簡易和弦五線譜，也能交給 AI 讀圖產生、再交給人逐小節驗證。</p>
   <div class="meta"><span>格式版本 <b>MST v2</b>（相容 v1）</span><span>後端 <b>Python 3 + Flask</b></span><span>前端 <b>原生 JS + VexFlow</b></span><span>介面語言 <b>繁體中文</b></span></div>
 
   <h2 id="what">這是什麼</h2>
@@ -206,7 +206,7 @@ mst serve --port 5002</code></pre>
       <tr><td><code>reference/artifact-src/</code></td><td>想對照原始 artifact 行為的人（唯讀）</td></tr>
     </tbody>
   </table>
-  <footer>MuSheefect · Music Sheet Artifact。僅供個人學習使用。本頁由專案 <code>docs/site/index.html</code> 產生，與 repo 一起維護。</footer>
+  <footer>MuSheefecT · Music Sheet Artifact。僅供個人學習使用。本頁由專案 <code>docs/site/index.html</code> 產生，與 repo 一起維護。</footer>
 </main>
 </div>
 </body>

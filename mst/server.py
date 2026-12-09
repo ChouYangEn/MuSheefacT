@@ -432,5 +432,5 @@ def run(open_browser: bool | None = None) -> None:
     url = f"http://{host}:{port}/"
     if want:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
-    print(f"MuSheefect {__version__} → {url}  （Ctrl+C 結束）", flush=True)
+    print(f"MuSheefecT {__version__} → {url}  （Ctrl+C 結束）", flush=True)
     app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)

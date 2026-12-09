@@ -1,4 +1,4 @@
-/* MuSheefect — piano views: 簡易和弦五線譜 (grand staff; RH block chords / LH bass, or the written rh:/lh: parts),
+/* MuSheefecT — piano views: 簡易和弦五線譜 (grand staff; RH block chords / LH bass, or the written rh:/lh: parts),
    pianofull (melody treble + lh: bass) and the bass-clef part of the bass view. */
 (function (global) {
   'use strict';

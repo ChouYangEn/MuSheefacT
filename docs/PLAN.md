@@ -1,7 +1,7 @@
-# MuSheefect — 架構計畫（Architecture Contract）
+# MuSheefecT — 架構計畫（Architecture Contract）
 
 > 本文件是兩個實作代理（後端／前端）與之後維護者的**共同契約**。任何跨邊界的東西（資料檔格式、API 路徑、CLI 介面、設定鍵）以本文件為準；實作者若需變更，先改這裡再改程式。
-> 名稱：專案 **MuSheefect**，格式 **MST = Music Sheet Artifact**（副檔名 `.mst`）。原始來源：Claude artifact「Mustisheet 樂譜工作台」（`reference/artifact-src/`，唯讀）。
+> 名稱：專案 **MuSheefecT**，格式 **MST = Music Sheet Artifact**（副檔名 `.mst`）。原始來源：Claude artifact「Mustisheet 樂譜工作台」（`reference/artifact-src/`，唯讀）。
 
 ## 1. 目標與不變量
 
@@ -15,7 +15,7 @@
 ## 2. 目錄結構
 
 ```
-MuSheefect/
+MuSheefecT/
 ├─ app.py                     # Flask 入口：serve static/ + /api；Timer 開瀏覽器；port 來自 config
 ├─ run.bat                    # 建 .venv（若無）→ pip install -r requirements.txt → python app.py
 ├─ requirements.txt           # flask, click, pillow（縮圖）, pytest；AI 套件以 git URL 列在 requirements-ai.txt（可選）
@@ -68,7 +68,7 @@ MuSheefect/
 {
   "server": { "host": "127.0.0.1", "port": 5002, "open_browser": true },
   "paths": { "data": "data", "library": "data/library", "exports": "exports", "cache": ".cache" },
-  "render": { "page": "A4", "default_view": "staff", "fonts": { "sans": "Noto Sans TC", "serif": "Noto Serif TC" }, "signature": "MuSheefect ‧ 僅供個人學習使用" },
+  "render": { "page": "A4", "default_view": "staff", "fonts": { "sans": "Noto Sans TC", "serif": "Noto Serif TC" }, "signature": "MuSheefecT ‧ 僅供個人學習使用" },
   "vendor": { "vexflow": { "mode": "cdn", "cdn": "https://unpkg.com/vexflow@4.2.3/build/cjs/vexflow.js", "local": "static/vendor/vexflow.js" } },
   "ai": {
     "provider": "claude_login",
@@ -173,7 +173,7 @@ class Completion: text: str; model: str; raw: Any = None; cost_usd: float | None
 - 從 `reference/artifact-src` 移植全部功能（五種視圖、編輯／驗證／練習三模式、就地編輯、播放、WAV、PNG/PDF/HTML 匯出、和弦替代、曲庫），改動：
   1. 所有資料表改為啟動時 `fetch('/api/data/...')`（`api.js` 統一封裝；離線單檔匯出時內嵌成 `<script type="application/json">`）。
   2. 讀圖改走 `POST /api/ocr`；曲庫改走 `/api/library`；格式說明改 `/api/spec`；移除所有 `window.claude.*` 依賴。
-  3. 品牌字樣改 MuSheefect / Music Sheet Artifact；簽名字串來自 config。
+  3. 品牌字樣改 MuSheefecT / Music Sheet Artifact；簽名字串來自 config。
   4. 新增 v2 支援：`tab:`（新 `tab.js` 視圖，優先於自動 arp）、`rh:/lh:`（piano 視圖）、`bass:`、`wt:`、`>>` 引用、段落 `@屬性`、疊音 `+`、`{g}`、`! * ^`、力度。
   5. UI「相當即可」：沿用原版面與 CSS（抽到 css/style.css），不做視覺重設計；加「設定」對話框顯示 provider／模型（唯讀，從 /api/config）。
 - VexFlow：預設 CDN（config.vendor.vexflow），`scripts/fetch_vendor.py` 可下載到 static/vendor 供離線；`index.html` 由 app.py 注入 script src（不寫死）。

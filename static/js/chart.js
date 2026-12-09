@@ -1,4 +1,4 @@
-/* MuSheefect — guitar charts on a beat grid.
+/* MuSheefecT — guitar charts on a beat grid.
    吉他譜 (chart): bars, evenly spaced beats, strum symbols or slashes, chord changes marked, lyrics on their beats.
    吉他分散譜 (arp): the same grid as a 6-line TAB with the picking pattern written out per chord.
    Both are used only for lines that carry melody/rhythm; chord-lyric-only lines keep the flow layout. */

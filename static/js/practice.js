@@ -1,4 +1,4 @@
-/* MuSheefect — practice mode: timeline, player (metronome / strum / arpeggio / melody), cursor on the score.
+/* MuSheefecT — practice mode: timeline, player (metronome / strum / arpeggio / melody), cursor on the score.
    The timeline follows mst/timeline.py (repeats, numbered endings, >> refs, D.C./D.S., section @key,
    capo-mode raise, swing, pickup strum) and the tempo map follows mst/midi.py (section @tempo per run, <=N>
    until the section ends); dynamics scale the melody, line/section strum:/arp: overrides. */

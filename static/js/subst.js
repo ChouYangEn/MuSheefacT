@@ -1,4 +1,4 @@
-/* MuSheefect — chord substitution ("更好聽的和弦") and passing-chord (bass walk) suggestions.
+/* MuSheefecT — chord substitution ("更好聽的和弦") and passing-chord (bass walk) suggestions.
    Rules come from data/subst_rules.json (passing, alternatives) and data/progressions.json via MstSubst.load(). */
 (function (global) {
   'use strict';

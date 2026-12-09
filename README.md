@@ -1,4 +1,4 @@
-# MuSheefect — Music Sheet Artifact 樂譜工作台
+# MuSheefecT — Music Sheet Artifact 樂譜工作台
 
 > **說明首頁（artifact）**：<https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh>
 > 一頁看懂這個專案：格式速查、五種譜型、架構、快速開始、CLI、AI 流程。原始檔在 `docs/site/index.html`，改完用 `publish_files` 重新發佈。

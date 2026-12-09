@@ -1,4 +1,4 @@
-/* MuSheefect app shell: UI state, import/export, library, practice bar, dialogs.
+/* MuSheefecT app shell: UI state, import/export, library, practice bar, dialogs.
    Data, config and VexFlow come from MstApi.boot() (api.js); no artifact-platform (claude.ai) APIs are used. */
 (function () {
   'use strict';
@@ -349,7 +349,7 @@
     let mst = txt;
     if (/<html/i.test(txt)) {
       const m = new RegExp(reEsc(EMB_OPEN) + '([\\s\\S]*?)' + reEsc(SCRIPT_END)).exec(txt);
-      if (!m) { toast('這個 HTML 裡沒有 MuSheefect 樂譜資料'); return; }
+      if (!m) { toast('這個 HTML 裡沒有 MuSheefecT 樂譜資料'); return; }
       mst = m[1].replace(/<\\\//g, '</');
     }
     openSongText(mst.trim() + '\n');
@@ -377,7 +377,7 @@
     const ai = (CFG && CFG.ai) || {};
     const vision = ai.vision !== false && ai.supports_images !== false;
     let ok = backend && !!ai.provider;
-    if (!backend) note.textContent = '⚠️ 沒有連到 MuSheefect 伺服器（例如用 http.server 開啟）。讀圖需要執行 run.bat / python app.py；或把圖片貼給 AI 請它「轉成 MST」，再貼回左邊編輯器。';
+    if (!backend) note.textContent = '⚠️ 沒有連到 MuSheefecT 伺服器（例如用 http.server 開啟）。讀圖需要執行 run.bat / python app.py；或把圖片貼給 AI 請它「轉成 MST」，再貼回左邊編輯器。';
     else if (!ai.provider) note.textContent = '⚠️ 伺服器沒有設定 AI provider（config.ai.provider）。';
     else if (!vision) { note.textContent = `⚠️ 目前的 provider「${ai.provider}」不支援圖片；請在 config.local.json 換一個支援圖片的 provider。`; ok = false; }
     else note.textContent = `✅ 讀圖服務：provider「${ai.provider}」` + (ai.model && ai.model.ocr ? `，預設模型 ${ai.model.ocr}` : '') + '。';
@@ -615,7 +615,7 @@
     });
     try {
       const r = await API.library.list();
-      note.textContent = r.source === 'api' ? `本機曲庫（data/library）· ${r.items.length} 首` : `瀏覽器曲庫（只存在這個瀏覽器；連上 MuSheefect 伺服器時會改存 data/library）· ${r.items.length} 首`;
+      note.textContent = r.source === 'api' ? `本機曲庫（data/library）· ${r.items.length} 首` : `瀏覽器曲庫（只存在這個瀏覽器；連上 MuSheefecT 伺服器時會改存 data/library）· ${r.items.length} 首`;
       if (!r.items.length) list.innerHTML = '<div class="lib-item"><div class="t"><small>還沒有歌。按左上方「💾 儲存」把目前的歌存進來。</small></div></div>';
       r.items.forEach(it => {
         const d = document.createElement('div'); d.className = 'lib-item';
