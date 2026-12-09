@@ -286,3 +286,35 @@ def test_server_ocr_non_image_400(client):
         r = client.post("/api/ocr", data={"images[]": (io.BytesIO(b"hello"), "x.txt"), "sync": sync},
                         content_type="multipart/form-data")
         assert r.status_code == 400 and "x.txt" in r.get_json()["detail"]
+
+
+# ---- G: invalid keys must not silently become C
+
+@pytest.mark.parametrize("bad", ["H", "Zm", "xyz", ""])
+def test_cli_bad_key(tmp_path, bad):
+    src = _copy(tmp_path)
+    for args in (("transpose", str(src), "-k", bad), ("render", str(src), "-o", str(tmp_path / "o.html"), "--key", bad),
+                 ("export", "midi", str(src), "-o", str(tmp_path / "o.mid"), "--key", bad)):
+        r = cli(*args, "--json")
+        assert r.exit_code == 2, (args, r.output)
+        assert "調" in json.loads(r.output)["error"]
+        n = 2 if args[0] == "export" else 1  # --json before -k / --key must give the same result
+        r = cli(*args[:n], "--json", *args[n:])
+        assert r.exit_code == 2 and json.loads(r.output)["error"]
+
+
+@pytest.mark.parametrize("good,name", [("E", "E"), ("F#m", "F#"), ("Bb", "Bb"), ("ebmaj", "Eb")])
+def test_cli_good_keys(tmp_path, good, name):
+    src = tmp_path / "c.mst"
+    src.write_text(T, encoding="utf-8")
+    r = cli("transpose", str(src), "-k", good, "--json")
+    assert r.exit_code == 0, r.output
+    assert json.loads(r.output)["key"] == name
+
+
+@pytest.mark.parametrize("route", ["/api/transpose", "/api/timeline", "/api/export/midi", "/api/export/html"])
+def test_server_bad_key_400(client, route):
+    for bad in ("H", "Zm", "xyz"):
+        r = client.post(route, json={"text": T, "key": bad})
+        assert r.status_code == 400 and "調" in r.get_json()["detail"], (route, bad)
+    assert client.post("/api/transpose", json={"text": T, "key": "E"}).get_json()["key"] == "E"

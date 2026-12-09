@@ -58,6 +58,16 @@ def _opt(d: dict[str, Any], key: str, typ: Any = str, *, items: Any = None, choi
     return v
 
 
+def _key(d: dict[str, Any]) -> str | None:
+    """Optional ``key`` field, validated like the CLI's -k (400 for H / Zm / xyz instead of silently using C)."""
+    from .export_html import check_key
+    try:
+        return check_key(_opt(d, "key"))
+    except ValueError as exc:
+        abort(400, description=str(exc))
+        raise
+
+
 def _need(d: dict[str, Any], key: str, typ: Any = str) -> Any:
     v = _opt(d, key, typ)
     if v is None:
@@ -175,7 +185,7 @@ def _register_core(app: Flask) -> None:
         from .cli.core import _semis_for, transpose_full
         b = _body()
         text = _need(b, "text")
-        semis = _semis_for(text, _opt(b, "key"), _opt(b, "semis", int))
+        semis = _semis_for(text, _key(b), _opt(b, "semis", int))
         out = transpose_full(text, semis, _opt(b, "capo", int), _opt(b, "mode", choices=("shape", "raise")))
         return jsonify({"text": out, "semis": semis, "key": parse(out)["key"]["name"]})
 
@@ -183,7 +193,7 @@ def _register_core(app: Flask) -> None:
     def api_timeline():  # type: ignore[no-untyped-def]
         from .timeline import build_timeline
         b = _body()
-        return jsonify(build_timeline(parse(_need(b, "text")), key=_opt(b, "key"),
+        return jsonify(build_timeline(parse(_need(b, "text")), key=_key(b),
                                        repeats=b.get("repeats", True)))
 
 
@@ -344,7 +354,7 @@ def _register_export(app: Flask) -> None:
         from .midi import song_to_midi
         b = _body()
         song = parse(_need(b, "text"))
-        data = song_to_midi(song, key=_opt(b, "key"), bpm=_opt(b, "bpm", int), click=b.get("click", True))
+        data = song_to_midi(song, key=_key(b), bpm=_opt(b, "bpm", int), click=b.get("click", True))
         name = re.sub(r"[^\w\-]+", "_", song["meta"].get("title") or "song", flags=re.U) + ".mid"
         return Response(data, mimetype="audio/midi",
                         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{_quote(name)}"})
@@ -353,7 +363,7 @@ def _register_export(app: Flask) -> None:
     def export_html():  # type: ignore[no-untyped-def]
         from .export_html import build_html
         b = _body()
-        html = build_html(_need(b, "text"), view=_opt(b, "view"), key=_opt(b, "key"), capo=_opt(b, "capo", int))
+        html = build_html(_need(b, "text"), view=_opt(b, "view"), key=_key(b), capo=_opt(b, "capo", int))
         return Response(html, mimetype="text/html", headers={"Content-Disposition": "attachment; filename=musheefect.html"})
 
 

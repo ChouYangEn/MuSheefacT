@@ -61,6 +61,7 @@ mst export midi FILE -o out.mid [--key K] [--bpm N] [--no-click] [--no-repeats]
 mst export wav FILE                       （說明：WAV 由瀏覽器練習模式匯出）
 ```
 - `.html`：單檔離線頁（與網頁「匯出 HTML」同格式）。
+- `-k`／`--key` 必須是調名（字母 A–G，可加 `#`／`b`，可加 `m`／`min`／`minor`／`maj`／`major`），例 `E`、`F#m`、`Bb`；`H`、`Zm`、`xyz` 這類會 exit 2（不再默默當成 C）。transpose／render／export midi 皆同。
 - `.png`／`.pdf`：需要 Playwright（`.venv\Scripts\pip install playwright` 後 `python -m playwright install chromium`）；沒有時會改寫出 `.html` 並 exit 3。
 
 ## AI
