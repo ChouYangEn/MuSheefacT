@@ -12,7 +12,7 @@ from ..grammar import HEADER_KEYS
 from ..parser import _is_chordlyric_with_bars
 from ..validate import summarize, validate
 from . import prompts, registry
-from .provider import Completion, Provider, ProviderUnavailable
+from .provider import Completion, Provider, ProviderError, ProviderUnavailable
 
 Progress = Callable[[str, float], None]
 _DEDUPE_KEYS = sorted(HEADER_KEYS - {"chord", "strum", "arp"}, key=len, reverse=True)
@@ -223,26 +223,36 @@ def ocr_images(images: list[bytes], *, mode: str | None = None, hint: str = "", 
         img = load_image(data)
         png = to_png(img)
         pngs.append(png)
-        if mode == "strips":
-            part, n = _read_strips(prov, img, fi, len(images), hint_txt, model, acc, progress)
-            per_image.append({"index": fi + 1, "mode": "strips", "strips": n, "size": list(img.size), "chars": len(part)})
-        else:
-            part = _read_whole(prov, png, fi, len(images), hint_txt, model, acc)
-            per_image.append({"index": fi + 1, "mode": "whole", "size": list(img.size), "chars": len(part)})
+        try:
+            if mode == "strips":
+                part, n = _read_strips(prov, img, fi, len(images), hint_txt, model, acc, progress)
+                per_image.append({"index": fi + 1, "mode": "strips", "strips": n, "size": list(img.size), "chars": len(part)})
+            else:
+                part = _read_whole(prov, png, fi, len(images), hint_txt, model, acc)
+                per_image.append({"index": fi + 1, "mode": "whole", "size": list(img.size), "chars": len(part)})
+        except ProviderUnavailable:  # setup problems (missing prompt / package) keep their 503
+            raise
+        except ProviderError as exc:  # say which page failed; keep kind + hint for the UI
+            raise ProviderError(f"第 {fi + 1}/{len(images)} 張圖辨識失敗：{exc}", exc.kind, getattr(exc, "hint", "")) from exc
         parts.append(part)
     text = join_parts(parts)
     res = validate(text)
-    retried = 0
+    retried, fix_error = 0, ""
     for _ in range(int(cfg["ocr"].get("retry_on_invalid", 1))):
         if not _error_count(res):
             break
         progress("驗證有問題，請模型修正一次…", 0.95)
         fix_prompt = prompts.ocr_base(1) + "\n" + prompts.render("ocr_fix", issues=summarize(res["issues"]), text=text.rstrip())
-        new_text = extract_mst(_call(prov, fix_prompt, pngs, model, acc).text)
+        try:
+            new_text = extract_mst(_call(prov, fix_prompt, pngs, model, acc).text)
+        except ProviderError as exc:  # the pages were read: return them unfixed instead of losing everything
+            fix_error = f"{exc}" + (f"（{exc.hint}）" if getattr(exc, "hint", "") else "")
+            break
         new_res = validate(new_text)
         retried += 1
         if _error_count(new_res) <= _error_count(res):
             text, res = new_text, new_res
     progress("完成", 1.0)
     return {"text": text, "model": acc.get("model") or model, "provider": prov.name, "per_image": per_image,
-            "issues": res["issues"], "counts": res["counts"], "retried": retried, "cost_usd": acc.get("cost_usd")}
+            "issues": res["issues"], "counts": res["counts"], "retried": retried, "fix_error": fix_error,
+            "cost_usd": acc.get("cost_usd")}

@@ -269,3 +269,6 @@ body.mode-practice .hits{display:none}
 .rq-song.st-done .rq-page img,.rq-song.st-running .rq-page img{height:86px}
 .rq-song.st-done .rq-fname,.rq-song.st-running .rq-fname{display:none}
 .rq-song.st-done .rq-pno,.rq-song.st-running .rq-pno{top:5px;left:5px;font-size:10.5px;padding:0 5px}
+.preview-empty.start b{font-family:var(--font-serif);font-size:22px;color:var(--accent)}
+.start-acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.start-draft{margin-top:14px}

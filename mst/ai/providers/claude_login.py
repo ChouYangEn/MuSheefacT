@@ -73,6 +73,9 @@ class ClaudeLoginProvider:
             paths.append(p.resolve())
         return paths
 
+    def _hint(self, exc: Exception, kwargs: dict[str, Any]) -> str:
+        return _failure_hint(exc, kwargs.get("max_budget_usd", self.cfg.get("max_budget_usd")), kwargs.get("timeout"))
+
     def complete(self, prompt: str, *, images: Any = (), model: str | None = None, system: str | None = None,
                  json_schema: dict[str, Any] | None = None, max_tokens: int | None = None) -> Completion:
         mod = self._mod()
@@ -91,9 +94,36 @@ class ClaudeLoginProvider:
         try:
             r = mod.ask(prompt, **_supported_kwargs(mod.ask, kwargs))  # exactly one (paid) call
         except Exception as exc:
-            raise ProviderError(f"claude_login 呼叫失敗：{exc}", getattr(exc, "kind", type(exc).__name__)) from exc
+            raise ProviderError(f"claude_login 呼叫失敗：{exc}", getattr(exc, "kind", type(exc).__name__),
+                                self._hint(exc, kwargs)) from exc
         return Completion(text=getattr(r, "text", str(r)), model=getattr(r, "model", None) or model or "claude",
                           raw=getattr(r, "raw", None), cost_usd=getattr(r, "cost_usd", None))
+
+
+def _failure_hint(exc: Exception, budget: Any, timeout: Any) -> str:
+    """Turn a ClaudeLogin exception into a concrete next step (config key to change, command to run)."""
+    sub = str(getattr(exc, "subtype", "") or "")
+    text = str(exc)
+    name = type(exc).__name__
+    if sub == "error_max_budget_usd" or "maximum budget" in text.lower():
+        spent = getattr(exc, "cost_usd", 0) or 0
+        return (f"這次呼叫超過單次預算上限 ${budget}" + (f"（已用 ${spent:.2f}）" if spent else "") +
+                "。在 config.local.json 調高 ai.providers.claude_login.max_budget_usd（例如 2），"
+                "或改用較便宜的模型、把大圖裁小後重試。")
+    if name == "ClaudeAuthError":
+        return "Claude 登入失效：在終端機執行 claude 重新登入（/login），再按重試。"
+    if name == "ClaudeNotFoundError":
+        return "找不到 claude CLI：安裝 Claude Code 並執行一次 claude 登入。"
+    if "逾時" in text or "timeout" in text.lower():
+        return f"呼叫超過 {timeout} 秒：調高 config.local.json 的 ai.timeout_s，或改用「逐行精讀」讓每次呼叫小一點。"
+    if sub == "error_max_turns":
+        return "模型用完了允許的回合數（讀圖要先用 Read 工具開圖）；請重試，或換一個模型。"
+    if "overloaded" in text.lower() or "529" in text or "rate" in text.lower():
+        return "服務忙碌或用量達上限，稍等幾分鐘再重試。"
+    if "exit" in text and "subtype=" not in text and "stderr:" not in text:
+        return ("claude 沒有說明原因就結束了。可以在終端機手動跑一次 claude -p \"hi\" 看錯誤；"
+                "也確認 ClaudeLogin 是最新版（舊版不會顯示 JSON 裡的錯誤原因）。")
+    return ""
 
 
 def make(cfg: dict[str, Any]) -> ClaudeLoginProvider:

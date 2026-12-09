@@ -18,9 +18,10 @@ class Completion:
 class ProviderError(RuntimeError):
     """A provider call failed (auth, quota, timeout, bad response...)."""
 
-    def __init__(self, msg: str, kind: str = "error") -> None:
+    def __init__(self, msg: str, kind: str = "error", hint: str = "") -> None:
         super().__init__(msg)
         self.kind = kind
+        self.hint = hint  # what the user can do about it (shown under the error in the UI)
 
 
 class ProviderUnavailable(ProviderError):

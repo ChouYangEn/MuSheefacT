@@ -189,6 +189,7 @@
         if (i.uncertain) probs.push(`${i.uncertain} 處 AI 不確定（# ?）`);
         (i.emptyPages || []).forEach(n => probs.push(`第 ${n} 頁沒有讀到內容，請確認頁序或重讀`));
         if (i.retried) probs.push(`驗證沒過，已請模型自動修正 ${i.retried} 次`);
+        if (i.fixError) probs.push(`自動修正失敗，以下是未修正的結果：${i.fixError}`);
         if (probs.length) { const w = el('div', 'rq-warn'); w.appendChild(el('b', null, '請在「驗證」確認：')); w.appendChild(document.createTextNode(probs.join('；'))); st.appendChild(w); }
         else st.appendChild(el('div', 'note', '沒有偵測到拍數或格式問題（仍請對照原圖看過一次）。'));
       }
@@ -352,6 +353,7 @@
         uncertain: (song.issues || []).filter(x => x.kind === 'uncertain').length,
         emptyPages: per.filter(p => p && p.chars === 0).map(p => p.index),
         retried: res.retried || 0,
+        fixError: res.fix_error || '',
       };
     }
     function cancel(s) {

@@ -10,6 +10,7 @@
   const PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML; // before any dynamic changes
   const STANDALONE = !!document.querySelector('meta[name="musheefect-standalone"], meta[name="mustisheet-standalone"]');
   let CFG = null, booted = false;
+  const NEW_SONG = 'mst: 2\ntitle: 新歌\nkey: C\ntime: 4/4\ntempo: 80\n\n[Verse]\n| [C] 1 2 3 4 | [G] 5 - - 0 |\nw: 一二三四 五\n';
   const EMBED = document.getElementById('mst-embedded');
 
   const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', chartStyle: 'beats', capoMode: 'shape', jianpuDo: 'movable', pages: [], dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [] };
@@ -56,6 +57,7 @@
   function renderNow() {
     if (!booted) return;
     state.text = el.editor.value;
+    if (!state.text.trim()) { showStart(); return; }
     lsSet('mst.draft', state.text);
     let song;
     try { song = P.parse(state.text); } catch (e) { console.error(e); showWarnings([{ line: 0, msg: '解析失敗：' + e.message }]); return; }
@@ -76,6 +78,31 @@
     if (state.practice) { fillLoopSections(); if (PR.player.running) restartPlayback(true); }
     if (window.MstEdit) { window.MstEdit.attach(pages, song, state.mode); if (state.mode === 'verify') fillVerifyList(); }
     updateGutter(); markCaretLine();
+  }
+  /** empty editor → start screen (the saved draft is kept, not overwritten, and can be restored from here) */
+  function showStart() {
+    state.song = P.parse(''); state.pages = [];
+    showWarnings([]); el.info.textContent = ''; el.status.textContent = '';
+    el.pages.innerHTML = '';
+    const box = document.createElement('div'); box.className = 'preview-empty start';
+    box.innerHTML = '<b>MuSheefecT</b><br>從圖片、檔案或空白開始一份樂譜。';
+    const row = document.createElement('div'); row.className = 'start-acts';
+    const add = (text, fn, primary) => { const b = document.createElement('button'); b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = text; b.addEventListener('click', fn); row.appendChild(b); };
+    if (!STANDALONE) add('📷 讀圖（PNG/JPG → 樂譜）', () => openImport(), true);
+    add('📁 開啟 .mst', () => $('#fileOpen').click());
+    add('✨ 新的空白樂譜', () => openSongText(NEW_SONG));
+    if (!STANDALONE) add('📚 曲庫', () => $('#btnLibrary').click());
+    box.appendChild(row);
+    const draft = lsGet('mst.draft');
+    if (draft && draft.trim()) {
+      const m = /^title:\s*(.+)$/m.exec(draft);
+      const d = document.createElement('div'); d.className = 'start-draft';
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = '↩ 還原上次草稿' + (m ? '：' + m[1].trim() : '');
+      b.addEventListener('click', () => { el.editor.value = draft; resetSongUndo(); renderNow(); });
+      d.appendChild(b); box.appendChild(d);
+    }
+    el.pages.appendChild(box);
+    updateGutter();
   }
   /* ---------- modes ---------- */
   function setMode(mode) {
@@ -290,7 +317,7 @@
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const act = b.dataset.act;
     if (act === 'builtin') builtinList().then(list => { const it = list.find(x => x.id === b.dataset.id); if (it) openBuiltin(it); });
-    else if (act === 'new') { openSongText('mst: 2\ntitle: 新歌\nkey: C\ntime: 4/4\ntempo: 80\n\n[Verse]\n| [C] 1 2 3 4 | [G] 5 - - 0 |\nw: 一二三四 五\n'); }
+    else if (act === 'new') { openSongText(NEW_SONG); }
     else if (act === 'open-file') $('#fileOpen').click();
     else if (act === 'read-image') openImport();
   });
@@ -1031,15 +1058,9 @@
     if (CFG.ai && CFG.ai.ocr && CFG.ai.ocr.mode) $('#selReadMode').value = CFG.ai.ocr.mode;
     const defView = CFG.render && CFG.render.default_view;
     if (defView && VIEW_ORDER.includes(defView === 'chart' ? 'chords' : defView)) setView(defView === 'chart' ? 'chords' : defView);
-    let initial = null;
-    if (EMBED) initial = EMBED.textContent.trim() + '\n';
-    else if (lsGet('mst.draft') && lsGet('mst.draft').trim()) initial = lsGet('mst.draft');
-    if (initial) { el.editor.value = initial; renderNow(); }
-    else {
-      const list = await builtinList();
-      if (list.length) await openBuiltin(list[0]);
-      else openSongText('mst: 2\ntitle: 新歌\nkey: C\ntime: 4/4\ntempo: 80\n\n[Verse]\n| [C] 1 2 3 4 | [G] 5 - - 0 |\nw: 一二三四 五\n');
-    }
+    // start clean: only an embedded song (standalone .html export) opens by itself; the last draft waits behind 「還原上次草稿」
+    if (EMBED) { el.editor.value = EMBED.textContent.trim() + '\n'; renderNow(); }
+    else showStart();
     if (STANDALONE) { $('#btnLibrary').style.display = 'none'; $$('#menuImport [data-act="read-image"]').forEach(b => b.style.display = 'none'); $('#exampleMenu').innerHTML = ''; }
     else fillExampleMenu();
     if (window.innerWidth <= 860) showMobile('preview');
