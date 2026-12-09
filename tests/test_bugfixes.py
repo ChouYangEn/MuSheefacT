@@ -358,3 +358,18 @@ def test_unset_provider(value, client):
     assert r.exit_code == 4 and "ai.provider" in json.loads(r.output)["error"]
     assert client.post("/api/ai/compose", json={"prompt": "x"}).status_code == 503
     assert registry.get("echo").name == "echo"
+
+
+# ---- I: --set a=1 --set a.b=2 must not crash
+
+def test_set_dotted_replaces_scalar():
+    d = {}
+    config.set_dotted(d, "ai", 1)
+    config.set_dotted(d, "ai.provider", "echo")
+    assert d == {"ai": {"provider": "echo"}}
+
+
+def test_cli_set_scalar_then_nested():
+    r = cli("--set", "ai=1", "--set", "ai.provider=echo", "ai", "compose", "x", "--json")
+    assert r.exit_code == 0, r.output
+    assert json.loads(r.output)["text"]
