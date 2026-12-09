@@ -578,7 +578,8 @@
     if (!state.song) return;
     const title = state.song.meta.title || '未命名';
     const rec = { title, key: state.song.key.name, mst: el.editor.value, id: state.song.meta.id || undefined };
-    const imgs = state.sourceImages.filter(Boolean); const bytes = imgs.reduce((a, u) => a + u.length, 0);
+    // only newly added images (data URLs) are uploaded; images already in the library are referenced by URL and kept server-side
+    const imgs = state.sourceImages.filter(u => typeof u === 'string' && /^data:/.test(u)); const bytes = imgs.reduce((a, u) => a + u.length, 0);
     if (imgs.length && bytes < 900000) rec.images = imgs;
     try {
       const r = await API.library.save(state.libId, rec);
@@ -621,7 +622,7 @@
           try {
             const full = it.mst || it.text ? it : await API.library.get(it.id);
             openSongText(full.mst || full.text || '');
-            state.libId = it.id; state.sourceImages = full.images || full.source_images || [];
+            state.libId = it.id; state.sourceImages = API.library.imageUrls(full, it.id);
             closeModal('#mLib');
           } catch (e) { toast('無法開啟：' + (e.message || e)); }
         });
