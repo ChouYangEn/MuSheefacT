@@ -21,7 +21,8 @@
 | `GET /` | `static/index.html`；`static/` 其他檔案在 `/css/...`、`/js/...`、`/vendor/...` |
 | `GET /config.default.json` | 預設設定原文（前端沒有 /api 時的退路） |
 | `GET /data/<path>` | `data/` 唯讀，只限 `.json`、`.mst`。例：`/data/theory.json`、`/data/examples/index.json` |
-| `GET /api/config` | 公開設定子集：`server`（不含 host）、`render`、`vendor`、`practice`、`ai{provider, model, ocr.mode, supports_images, available}`、`version`、`providers[]`、`data[]` |
+| `GET /api/config` | 公開設定子集：`server`（不含 host）、`render`、`vendor`、`practice`、`update{check, repo}`、`ai{provider, model, ocr.mode, supports_images, available}`、`version`、`providers[]`、`data[]`；另有 `library{path, default}`（曲庫實際資料夾；`default` = 沒有自訂 `paths.library`）與 `notices[{id, level: info\|warn, message}]`（啟動時資料調整器的一次性通知：曲庫搬家、兩處都有曲庫要使用者決定、調整失敗已還原）。`library`／`notices` 不會寫進匯出的單檔 HTML |
+| `GET /api/update[?force=1]` | 新版本檢查（`mst/update.py`）→ `{current, latest, newer, url, how, notes?, source: release\|tag\|source, checked_at, cached, disabled?, error?}`。依序問 GitHub API 最新 release → tags → 預設分支 `mst/__init__.py` 的 `__version__`；結果快取在 `<paths.cache>/update-check.json`，`update.interval_hours`（預設 24）內不重複連網（失敗的結果 1 小時後重試）。`force=1` 不用快取、`update.check=false` 時也查。離線／被限流／回應壞掉 → `newer:false` + `error`，永遠 200 |
 | `GET /api/data/<name>` | `theory`／`chords`／`patterns`／`subst_rules`／`progressions` |
 | `GET /api/spec` | `{text, format:"markdown"}`，內容是 `docs/MST-SPEC.md` |
 | `GET /api/examples` | 內建譜例清單（`missing` 的已濾掉）：先列公開的 `data/examples/index.json`，再列不進版控的 `data/examples/local/index.json`（有才列，帶 `local: true`；id 與公開的撞名時改成 `local-<id>`）。都沒有就是 `[]` |

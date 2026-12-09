@@ -96,6 +96,28 @@ mst data add-chord "Bm7 = x24232 f=x13121 [b=1]"
 mst serve [--port N] [--host H] [--no-browser]
 ```
 
+`mst lib path [--json]` 顯示曲庫實際所在（預設 `{documents}/MuSheefacT/library`，即「文件」資料夾；`config paths.library` 可改）；`mst lib list` 第一行也會印出位置。
+
+## 更新與資料調整
+
+```text
+mst update                      顯示目前版本與更新方式（不會自己跑 git）
+mst update --check [--force]    查 GitHub 有沒有新版本（快取 update.interval_hours；--force 立刻重查）
+mst migrate [--dry-run] [--status] [--store library|config]
+                                資料調整器：搬移舊 data/library、把曲庫 index.json 與 config.local.json 升到目前格式；
+                                先備份到 <paths.cache>/backups/<UTC 時間>/，任何一步失敗就還原；exit 1 = 有失敗（已還原）
+mst upgrade FILE [-i | -o OUT] [--normalize]
+                                舊格式（v1／沒有 mst: 行／mst: 1）→ v2；-i 改寫原檔並留 FILE.bak；
+                                升級會讓解析結果不同時拒絕並列出差異（exit 1）
+```
+
+```bash
+mst update --check              # 目前版本 0.2.0 / 最新版本 0.2.0（來源：source）/ 已經是最新版本。
+mst migrate --dry-run           # （試跑）library v1→v2：曲庫索引：每首加指紋 sha… 列出每首會改什麼
+mst migrate --status            # library: v2 / 目前 v2；config: —（沒有資料）/ 目前 v2
+mst upgrade old.mst -i          # 已升級 old.mst（原檔備份 old.mst.bak）
+```
+
 ```bash
 mst lib add song.mst            # 已存入 葡萄園的午後（id 由 id:／title: 產生；重複時加 -2、-3）
 mst lib search 樹蔭

@@ -18,6 +18,7 @@
 MuSheefacT/
 ├─ app.py                     # Flask 入口：serve static/ + /api；Timer 開瀏覽器；port 來自 config
 ├─ run.bat                    # 建 .venv（若無）→ pip install -r requirements.txt → python app.py
+├─ update.bat                 # 有未 commit 的追蹤檔就拒絕 → git pull --ff-only → pip install → python -m mst migrate
 ├─ requirements.txt           # flask, click, pillow（縮圖）, pytest；AI 套件以 git URL 列在 requirements-ai.txt（可選）
 ├─ requirements-ai.txt        # 使用者的 provider 套件（可選安裝）
 ├─ config.default.json        # 所有預設值（進版控）
@@ -35,7 +36,9 @@ MuSheefacT/
 │  ├─ subst.py                # 替代／過渡／進行替換／簡化／分析（規則來自 data/subst_rules.json；功能表見 docs/research/chord-features.md）
 │  ├─ timeline.py             # 反覆展開、tick 時間軸（播放器與 WAV/MIDI 匯出共用；對應 practice.js buildTimeline）
 │  ├─ midi.py                 # Song → .mid（標準 MIDI；旋律 + 和弦塊 + 節拍）
-│  ├─ library.py              # 本機曲庫：data/library/<id>.mst + index.json；list/get/save/delete/search
+│  ├─ library.py              # 本機曲庫：<paths.library>/<id>.mst + index.json（"schema"）；list/get/save/delete/search
+│  ├─ update.py               # 新版本檢查：GitHub release → tags → 原始碼 __version__；快取在 paths.cache
+│  ├─ migrate.py              # 資料調整器：各 store 的 migration 登記表、備份／還原、曲庫搬到「文件」資料夾（§11）
 │  ├─ ai/
 │  │  ├─ provider.py          # 抽象 Provider：complete(text, images=[], model=, json_schema=) → {text, model, cost?}
 │  │  ├─ registry.py          # 依 config.ai.provider 選實作；列出可用 provider 與是否支援圖片
@@ -50,7 +53,7 @@ MuSheefacT/
 ├─ static/                    # 前端（原生 JS；由 app.py 以 / 提供）
 │  ├─ index.html
 │  ├─ css/style.css
-│  ├─ js/{theory,parser,svgutil,chords,render,piano,chart,tab,patterns,audio,practice,export-audio,subst,edit,api,app}.js
+│  ├─ js/{theory,parser,svgutil,chords,render,piano,chart,tab,patterns,audio,practice,export-audio,subst,edit,migrate,api,app}.js   # migrate.js = localStorage 調整器
 │  └─ vendor/README.md        # vexflow.js 怎麼取得（CDN 或 scripts/fetch_vendor.py）；vendor/*.js 不進版控
 ├─ data/                      # 見 docs/MST-SPEC.md §10
 ├─ schemas/song.schema.json   # Song 模型 JSON Schema（Python 與 JS 都要通過）
@@ -67,7 +70,7 @@ MuSheefacT/
 ```json
 {
   "server": { "host": "127.0.0.1", "port": 5002, "open_browser": true },
-  "paths": { "data": "data", "library": "data/library", "exports": "exports", "cache": ".cache" },
+  "paths": { "data": "data", "library": "{documents}/MuSheefacT/library", "exports": "exports", "cache": ".cache" },
   "render": { "page": "A4", "default_view": "staff", "fonts": { "sans": "Noto Sans TC", "serif": "Noto Serif TC" }, "signature": "MuSheefacT ‧ 僅供個人學習使用" },
   "vendor": { "vexflow": { "mode": "cdn", "cdn": "https://unpkg.com/vexflow@4.2.3/build/cjs/vexflow.js", "local": "static/vendor/vexflow.js" } },
   "ai": {
@@ -87,6 +90,10 @@ MuSheefacT/
 }
 ```
 
+**路徑解析**（`config.path()`／`resolve_path()`）：`{documents}/…` = 使用者的「文件」資料夾（Windows 用 Known Folder API／登錄檔 `User Shell Folders\Personal`，其他系統 `~/Documents`；測試用 `MST_DOCUMENTS_DIR` 覆蓋）；`~/…` = 家目錄；其他相對路徑相對於專案根目錄；絕對路徑照用。`paths.library` 預設 **`{documents}/MuSheefacT/library`**（0.3.0 起；之前是 `data/library`）——使用者資料不放在程式資料夾，更新程式（git pull／之後的 exe）永遠碰不到它。`config.library_is_default()` 判斷使用者有沒有自訂。
+
+更新與調整器的鍵：`update.check`（預設 true，啟動時前端呼叫 `/api/update`）、`update.interval_hours`（24，最多多久連一次網）、`update.repo`（`"ChouYangEn/MuSheefacT"`）、`update.timeout_s`（5）；`migrate.auto`（true，伺服器啟動時自動跑 `mst migrate`）、`migrate.keep_backups`（10，保留幾份 `<paths.cache>/backups/*`）。`config.public_subset` 多給瀏覽器 `update{check, repo}`。
+
 後端實作另加的鍵（完整值見 `config.default.json`，說明見 `docs/notes/backend.md`）：`paths.static/schemas/docs/fixtures`、`ai.timeout_s`、`ai.prompt_spec_sections`、`ai.compose.annotate_changes`、`ai.jobs.max_jobs`、各 provider 的 `path/system/backend/env_key/base_url/default_model/probe_timeout_s/api_version/max_tokens`、`ai.providers.echo`（測試用）、`export.midi.*`、`library.index_file`、`vendor.jspdf`、`render.playwright_timeout_ms`。
 
 前端在啟動時 `GET /api/config` 取得可公開的子集（server/render/vendor/practice 與 ai.provider 名稱、是否支援圖片），**不**自己寫死任何路徑或模型名。
@@ -96,7 +103,8 @@ MuSheefacT/
 | 方法 路徑 | 用途 |
 |---|---|
 | `GET /` | static/index.html |
-| `GET /api/config` | 公開設定子集 + 版本 + 可用 provider |
+| `GET /api/config` | 公開設定子集 + 版本 + 可用 provider + `library{path, default}` + 啟動時調整器的 `notices[]` |
+| `GET /api/update[?force=1]` | 新版本檢查 → `{current, latest, newer, url, how, notes?, source, cached, error?}`（快取；永不報錯） |
 | `GET /api/data/<name>` | `data/<name>.json`（theory/chords/patterns/subst_rules/progressions）；前端唯一的資料來源 |
 | `GET /api/spec` | docs/MST-SPEC.md 原文（格式說明對話框） |
 | `GET /api/examples` / `GET /api/examples/<id>` | 內建譜例清單／內容 |
@@ -142,6 +150,10 @@ mst lib list|get|add|rm|search
 mst data show chords|patterns|subst|progressions [--grep X]  ／ mst data add-chord "Bm7 = x24232 f=x13121"
 mst serve [--port N] [--no-browser]
 mst tools-manifest [--format openai|anthropic|mcp]   輸出給 AI agent 的工具描述（design.py）
+mst update [--check] [--force]                 目前版本／GitHub 上的最新版本與更新方式（不執行 git）
+mst migrate [--dry-run] [--status] [--store S] 資料調整器（伺服器啟動時也會自動跑）
+mst upgrade FILE [-i|-o OUT] [--normalize]     舊格式 .mst → v2；會改變解析結果就拒絕
+mst lib path                                   曲庫實際位置
 （後端另加：全域 `mst --set KEY=VALUE`；`chords suggest --all-chromatic`；`chords simplify --level basic|triad --no-capo`、`--known` 可用預設組 id；
  `patterns list --kind`；`export midi --key --bpm --no-click --no-repeats`；`lib add --id`；`fmt -o`；詳見 docs/CLI.md）
 ```
@@ -203,3 +215,19 @@ class Completion: text: str; model: str; raw: Any = None; cost_usd: float | None
 4. **M4 AI**：provider 抽象 + 至少 claude_login 跑通 OCR；`mst ocr`、`/api/ocr`、前端讀圖對話框。
 5. **M5 和弦**：subst 規則資料化 + research 功能表落地 P0。
 6. **M6 交接**：HANDOVER.md、README artifact 首頁、tests 綠燈。
+
+## 11. 資料格式版本與調整器（adjuster）
+
+會跨版本留在使用者那邊的資料，各自帶格式版本；`mst/migrate.py` 的 `MIGRATIONS` 是有序登記表 `(store, from, to, description, fn)`：
+
+| store | 位置 | 版本欄位（缺 = ） | 目前 |
+|---|---|---|---|
+| `library` | `<paths.library>/index.json` | `"schema"`（1） | 2：每首有 `sha`、`verified` 統一為 `{at 秒, sha\|null, note?}` |
+| `config` | `config.local.json` | `"config_version"`（1）——直接寫在使用者檔案裡（JSON、本來就是使用者的；不另開 sidecar） | 2 |
+| browser | localStorage | `mst.schema`（0）；`static/js/migrate.js` 的 `STEPS` | 2 |
+| `.mst` | 使用者的檔案 | 檔頭 `mst: 2`（沒有 = v1） | 兩版解析器都讀 v1／v2；`mst upgrade` 改寫 |
+| 匯出 HTML | `.musheefact.html` | `<meta name="musheefact-standalone">`（舊名 `musheetfact-`／`musheefect-`／`mustisheet-standalone` 永遠認得） | — |
+
+規則：`run_pending()` 先把該 store 的檔案複製到 `<paths.cache>/backups/<UTC 時間>/<store>/`，每一步寫回並蓋上版本；任何一步丟例外就整個 store 從備份還原並回報，不會留下半套資料；紀錄寫 `<paths.cache>/migrations.log`；再跑一次是 no-op。伺服器啟動（`create_app`，`migrate.auto`）、`update.bat` 與 `mst migrate` 都會跑。版本化步驟之前先跑 `relocate_library()`：`paths.library` 是預設值、新位置沒有歌、舊 `data/library/` 有歌 → 複製、核對（檔案清單＋索引條目）、備份舊資料夾、刪原檔、留 `MOVED.txt`；兩邊都有歌 → 什麼都不動，回 `conflict` 通知（CLI 輸出＋`/api/config.notices`，前端顯示一次）；自訂 `paths.library` → 永不搬。
+
+**之後每一次改資料格式，都要同時加 migration（Python 或 JS）＋用舊資料 fixture 的測試（`tests/test_migrate.py`、`tests/js/frontend.js`）。**
