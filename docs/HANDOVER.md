@@ -114,13 +114,30 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 
 維護提醒：改 `mst/timeline.py` 後要跑 `.venv\Scripts\python tests\js\gen_timeline_fixture.py` 更新瀏覽器比對資料（`tests/test_timeline_fixture.py` 會提醒）。
 
+### 6.7 讀圖轉譜 skill 與盲測（2026-12-09）
+
+在本專案啟動 Claude，給它樂譜圖片並說「把讀到的圖片內容正確的用 mst 格式呈現」即可：根目錄 `CLAUDE.md` 會指向 `.claude/skills/mst-ocr/SKILL.md`，它自己看圖寫 `.mst`（存 `transcriptions/`，不進版控），再用 `mst validate` 與 `mst inspect`（逐小節拍數、音↔字、和弦落點）核對到全部通過。這條路不需要 provider 或 API；`mst ocr` 是給沒有視覺能力的程式用的另一條路。
+
+盲測方法：用本專案網頁把譜例畫成圖，交給全新的代理（不准看答案檔），再用 `scripts/compare_mst.py` 逐小節計分。
+
+| 譜型 | 音高＋時值 | 歌詞字 | 和弦 | 和弦落點 | 整小節完全正確 |
+|---|---|---|---|---|---|
+| 簡譜（全然為你） | 145/145 | 114/114 | 27/27 | 27/27 | 33/33 |
+| 吉他和弦譜（住在祢裡面） | — | 96/96 | 29/29 | 29/29 | —（只差兩處空白，代理已自行標 `# ?`） |
+| 五線譜（若有人在基督裡，第 1、2 次） | 229/229 | 170/170 | 53/53 | 51/53 | 29/37 → 31/37 |
+
+五線譜的差異全部追到**渲染器**而不是讀錯：(1) 延音線在音符很密時只畫約 4px 寬、等於看不見——已修（`render.tie_reach`）；(2) 和弦落在長音中間時，渲染器把它畫到下一個音上方；(3) 圓滑線在音符很密時畫成小勾，起點看不清。(2)(3) 尚未修。注意：`docs/MST-SPEC.md` §13 的完整範例就是這首歌的片段，五線譜盲測有部分答案曝光。
+
+限制：測試圖是本專案自己畫的、比真實掃描或手機照片乾淨；真實圖片尚未測過。
+
 ## 7. 下一步建議
 
-1. 補齊 10 份譜例（§4），讓 fixtures 覆蓋更多符號。
-2. 依 `docs/research/chord-features.md` 把 P0 以外的和弦功能落地（`mst/subst.py` + `static/js/subst.js` 同步）。
-3. provider 套件換新一輪時：改 adapter、跑 `mst ai providers` 與 `tests/test_ai_*`。
-4. 前端若要重新設計 UI，先在 `docs/PLAN.md §7` 記決定；目前刻意沿用原版面。
-5. 考慮把 `mst render` 的無頭瀏覽器出圖（Playwright）做起來，讓 CLI 能直接出 PNG/PDF。
+1. 用真實的掃描／照片樂譜跑 mst-ocr skill，以 `scripts/compare_mst.py` 計分；修渲染器的長音中和弦位置與密集圓滑線（§6.7）。
+2. 補齊 10 份譜例（§4），讓 fixtures 覆蓋更多符號。
+3. 依 `docs/research/chord-features.md` 把 P0 以外的和弦功能落地（`mst/subst.py` + `static/js/subst.js` 同步）。
+4. provider 套件換新一輪時：改 adapter、跑 `mst ai providers` 與 `tests/test_ai_*`。
+5. 前端若要重新設計 UI，先在 `docs/PLAN.md §7` 記決定；目前刻意沿用原版面。
+6. 考慮把 `mst render` 的無頭瀏覽器出圖（Playwright）做起來，讓 CLI 能直接出 PNG/PDF。
 
 ## 8. 版本控制慣例
 
