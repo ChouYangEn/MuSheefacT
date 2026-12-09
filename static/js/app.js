@@ -13,7 +13,7 @@
   const NEW_SONG = 'mst: 2\ntitle: 新歌\nkey: C\ntime: 4/4\ntempo: 80\n\n[Verse]\n| [C] 1 2 3 4 | [G] 5 - - 0 |\nw: 一二三四 五\n';
   const EMBED = document.getElementById('mst-embedded');
 
-  const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'shape', jianpuDo: 'movable', pages: [], dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [] };
+  const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'shape', jianpuDo: 'movable', pages: [], dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
   const el = {
     paneEditor: $('#paneEditor'), editor: $('#editor'), pages: $('#pages'), warnings: $('#warnings'), status: $('#status'), info: $('#editorInfo'),
     selKey: $('#selKey'), selCapo: $('#selCapo'), selChordStyle: $('#selChordStyle'), selZoom: $('#selZoom'),
@@ -64,7 +64,7 @@
     state.song = song;
     fillKeySelect();
     showWarnings(song.warnings);
-    el.info.textContent = song.meta.title ? `· ${song.meta.title}` : '';
+    updateTitleInfo();
     updateViewAvailability(song);
     const pat = (state.view === 'chords' || state.view === 'arp') ? viewPattern() : (state.view === 'tab' || state.view === 'bass' || state.view === 'pianofull') ? null : (state.practice && state.patternOnScore ? currentPattern() : null);
     const opts = { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: state.perLine, chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined };
@@ -143,6 +143,46 @@
       list.appendChild(d);
     });
     const vb = $('#verifyBadge'); vb.textContent = issues.length ? String(issues.length) : '✓'; vb.className = 'ibadge' + (issues.length ? '' : ' ok');
+    fillStamp(issues.length);
+  }
+  /* ---------- 人工檢查通過: a person checked this song against the original (stored on the library entry) ---------- */
+  /** state.verified = {at, text} — text = the editor text it was confirmed for (null: confirmed for an older version) */
+  function verifiedNow() { return !!(state.verified && state.verified.text != null && state.verified.text === el.editor.value); }
+  function setVerifiedFrom(rec, text) {
+    state.verified = rec && rec.verified ? { at: rec.verifiedAt || Date.now(), text: rec.verifiedStale ? null : text } : null;
+  }
+  function fillStamp(nIssues) {
+    const box = $('#verifyStamp'); box.innerHTML = ''; box.className = 'vstamp';
+    if (!state.song || !el.editor.value.trim()) return;
+    const msg = document.createElement('span'); const btn = document.createElement('button'); btn.className = 'btn small';
+    const fresh = verifiedNow();
+    box.className = 'vstamp' + (fresh ? ' ok' : state.verified ? ' stale' : '');
+    if (fresh) {
+      msg.innerHTML = '✅ <b>人工檢查通過</b> · ' + new Date(state.verified.at).toLocaleDateString();
+      btn.textContent = '取消標記'; btn.classList.add('ghost'); btn.onclick = () => markVerified(false);
+    } else if (state.verified) {
+      msg.innerHTML = '⚠️ <b>確認後有修改</b>，請對照原稿再確認一次';
+      btn.textContent = '✓ 重新標記通過'; btn.onclick = () => markVerified(true, nIssues);
+    } else {
+      msg.textContent = state.libId ? '還沒有人工確認：對照原稿看過、清單處理完，就標記通過。' : '存進曲庫後可以標記「人工檢查通過」，之後在曲庫一眼看出哪些譜可以放心用。';
+      btn.textContent = state.libId ? '✓ 標記人工檢查通過' : '💾 存進曲庫並標記通過'; btn.onclick = () => markVerified(true, nIssues);
+    }
+    box.appendChild(msg); box.appendChild(btn);
+  }
+  async function markVerified(on, nIssues) {
+    if (on && nIssues && !confirm(`驗證清單還有 ${nIssues} 項沒處理，仍要標記「人工檢查通過」嗎？`)) return;
+    try {
+      if (on && (!state.libId || el.editor.value !== state.savedText)) await saveSong(true); // the mark is for the stored text
+      if (!state.libId) return;
+      const r = await API.library.setVerified(state.libId, on);
+      setVerifiedFrom(r, el.editor.value);
+      toast(on ? '已標記：人工檢查通過' : '已取消人工檢查標記');
+      fillVerifyList(); updateTitleInfo();
+    } catch (e) { toast('標記失敗：' + (e.message || e)); }
+  }
+  function updateTitleInfo() {
+    const t = state.song && state.song.meta.title;
+    el.info.textContent = t ? `· ${t}` + (verifiedNow() ? ' ✅' : '') : '';
   }
   /* ---------- left inspector tabs: 文字 / 驗證 / 原稿 — independent of the mode, so text stays editable while checking ---------- */
   function setTab(tab) {
@@ -383,7 +423,7 @@
   }
   /** open text in the editor; applies the file's v2 display hints (views, capo-mode, transpose-display) */
   function openSongText(text, view) {
-    el.editor.value = text; state.libId = null; state.key = ''; state.capo = 0; el.selCapo.value = '0'; state.sourceImages = [];
+    el.editor.value = text; state.libId = null; state.verified = null; state.savedText = null; state.key = ''; state.capo = 0; el.selCapo.value = '0'; state.sourceImages = [];
     resetSongUndo();
     let hint = null;
     try { hint = P.parse(text); } catch (e) { hint = null; }
@@ -615,7 +655,7 @@
   });
 
   /* ---------- library (db) ---------- */
-  async function saveSong() {
+  async function saveSong(quiet) {
     if (!state.song) return;
     const title = state.song.meta.title || '未命名';
     const rec = { title, key: state.song.key.name, mst: el.editor.value, id: state.song.meta.id || undefined };
@@ -624,11 +664,13 @@
     if (imgs.length && bytes < 900000) rec.images = imgs;
     try {
       const r = await API.library.save(state.libId, rec);
-      state.libId = r.id;
-      toast(r.source === 'api' ? `已存到曲庫：${title}` : `已存到本機曲庫（此瀏覽器）：${title}`);
-    } catch (e) { toast('儲存失敗：' + (e.message || e)); }
+      state.libId = r.id; state.savedText = rec.mst;
+      setVerifiedFrom(r, rec.mst);
+      if (quiet !== true) toast((r.source === 'api' ? `已存到曲庫：${title}` : `已存到本機曲庫（此瀏覽器）：${title}`) + (r.verified && r.verifiedStale ? '（人工檢查標記需要重新確認）' : ''));
+      fillVerifyList(); updateTitleInfo();
+    } catch (e) { toast('儲存失敗：' + (e.message || e)); if (quiet === true) throw e; }
   }
-  $('#btnSaveLib').addEventListener('click', saveSong);
+  $('#btnSaveLib').addEventListener('click', () => saveSong());
   $('#btnLibrary').addEventListener('click', async () => {
     openModal('#mLib');
     const note = $('#libNote'), list = $('#libList');
@@ -657,6 +699,10 @@
         const b = document.createElement('b'); b.textContent = it.title || it.id || '未命名';
         const upd = it.updatedAt || it.updated_at || it.mtime;
         const sm = document.createElement('small'); sm.textContent = `${it.key ? 'Key ' + it.key + ' · ' : ''}${upd ? new Date(typeof upd === 'number' && upd < 1e12 ? upd * 1000 : upd).toLocaleString() : ''}`;
+        const vb = document.createElement('span'); vb.className = 'vbadge ' + (it.verified ? (it.verifiedStale ? 'stale' : 'ok') : 'no');
+        vb.textContent = it.verified ? (it.verifiedStale ? '⚠️ 確認後有修改' : '✅ 人工檢查通過') : '未人工確認';
+        vb.title = it.verified ? '確認於 ' + new Date(it.verifiedAt).toLocaleString() : '開啟後在「驗證」分頁對照原稿，再標記人工檢查通過';
+        b.appendChild(vb);
         t.appendChild(b); t.appendChild(sm);
         const bo = document.createElement('button'); bo.className = 'btn small'; bo.textContent = '開啟';
         bo.addEventListener('click', async () => {
@@ -664,6 +710,8 @@
             const full = it.mst || it.text ? it : await API.library.get(it.id);
             openSongText(full.mst || full.text || '');
             state.libId = it.id; state.sourceImages = API.library.imageUrls(full, it.id);
+            state.savedText = el.editor.value; setVerifiedFrom(full.verified != null ? full : it, el.editor.value);
+            renderNow();
             closeModal('#mLib');
           } catch (e) { toast('無法開啟：' + (e.message || e)); }
         });

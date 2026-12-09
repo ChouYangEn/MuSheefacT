@@ -186,6 +186,11 @@
     const t = String(s || '').trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/[^\w㐀-鿿\-]+/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
     return t || ('song-' + Date.now().toString(36));
   }
+  /** browser library rows keep {verified: {at, mst}}; expose the same fields as the server */
+  function lsVerified(row) {
+    const v = row.verified;
+    return Object.assign({}, row, v ? { verified: true, verifiedAt: v.at, verifiedStale: v.mst !== row.mst } : { verified: false });
+  }
   const library = {
     async source() { return (await hasBackend()) ? 'api' : 'local'; },
     /** → {source:'api'|'local', items:[{id,title,key,updatedAt,...}]} */
@@ -195,12 +200,23 @@
         const items = Array.isArray(d) ? d : (d && (d.items || d.songs)) || [];
         return { source: 'api', items };
       }
-      return { source: 'local', items: lsList().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)) };
+      return { source: 'local', items: lsList().map(lsVerified).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)) };
     },
     /** → {id, title, mst, images?, ...} */
     async get(id) {
       if (await hasBackend()) { const d = await apiJson('GET', '/api/library/' + encodeURIComponent(id)); return d && d.song ? d.song : d; }
-      return lsList().find(x => x.id === id) || null;
+      const row = lsList().find(x => x.id === id);
+      return row ? lsVerified(row) : null;
+    },
+    /** 人工檢查通過: mark the stored song as checked by a person (against its stored text), or clear the mark.
+     *  → the record with {verified, verifiedAt, verifiedStale} */
+    async setVerified(id, on) {
+      if (await hasBackend()) return apiJson('POST', '/api/library/' + encodeURIComponent(id) + '/verify', { verified: !!on });
+      const list = lsList(); const row = list.find(x => x.id === id);
+      if (!row) throw new Error('曲庫沒有這首');
+      if (on) row.verified = { at: Date.now(), mst: row.mst }; else delete row.verified;
+      lsSave(list);
+      return lsVerified(row);
     },
     /** rec: {title, key, mst, images?}; id null → new: POST so the server picks a free id (never overwrites a same-titled song) */
     async save(id, rec) {
@@ -226,9 +242,11 @@
       const sid = id || ('l' + now.toString(36));
       const row = Object.assign({ id: sid }, rec, { updatedAt: now });
       const i = list.findIndex(x => x.id === sid);
+      if (i >= 0 && list[i].verified) row.verified = list[i].verified; // the human check survives saves (stale once the text differs)
       if (i >= 0) list[i] = row; else list.unshift(row);
       lsSave(list);
-      return { id: sid, source: 'local' };
+      const vs = lsVerified(row);
+      return { id: sid, source: 'local', verified: vs.verified, verifiedAt: vs.verifiedAt, verifiedStale: vs.verifiedStale };
     },
     /** displayable URLs for a library record's source images (data URLs pass through; bare names → image route) */
     imageUrls(rec, id) {

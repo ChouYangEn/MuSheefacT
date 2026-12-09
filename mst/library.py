@@ -1,6 +1,7 @@
 """Local file-based song library: <paths.library>/<id>.mst + index.json (+ optional source images)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -66,9 +67,14 @@ def _entry(sid: str, text: str, extra: dict[str, Any] | None = None) -> dict[str
     meta = song["meta"]
     e = {"id": sid, "title": meta.get("title") or sid, "subtitle": meta.get("subtitle") or "", "key": song["key"]["name"],
          "tags": meta.get("tags") or [], "format": song["format"], "file": f"{sid}.mst", "updated": int(time.time()),
-         "warnings": len(song["warnings"])}
+         "warnings": len(song["warnings"]), "sha": text_sha(text)}
     e.update(extra or {})
     return e
+
+
+def text_sha(text: str) -> str:
+    """Short fingerprint of a song's text (tells whether it changed after it was verified)."""
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
 
 
 def rebuild_index() -> dict[str, Any]:
@@ -153,9 +159,37 @@ def save(text: str, song_id: str | None = None, images: list[tuple[str, bytes]] 
                 p.unlink()
     elif old_imgs:
         extra["source_images"] = old_imgs
+    if idx["songs"].get(sid, {}).get("verified"):  # the human check survives saves; it shows as stale once the text differs
+        extra["verified"] = idx["songs"][sid]["verified"]
     idx["songs"][sid] = _entry(sid, text, extra)
     _save_index(idx)
     return idx["songs"][sid]
+
+
+def set_verified(song_id: str, on: bool, note: str = "") -> dict[str, Any] | None:
+    """Mark a song as checked by a person (人工檢查通過) against its current text, or clear the mark."""
+    sid = safe_id(song_id)
+    f = root() / f"{sid}.mst"
+    if not f.is_file():
+        return None
+    idx = load_index()
+    text = f.read_text(encoding="utf-8")
+    e = idx["songs"].get(sid) or _entry(sid, text)
+    if on:
+        e["verified"] = {"at": int(time.time()), "sha": text_sha(text), **({"note": note} if note else {})}
+    else:
+        e.pop("verified", None)
+    idx["songs"][sid] = e
+    _save_index(idx)
+    return e
+
+
+def verified_state(e: dict[str, Any]) -> dict[str, Any]:
+    """-> {verified, verifiedAt, verifiedStale} for the API (stale = the text changed after the check)."""
+    v = e.get("verified")
+    if not v:
+        return {"verified": False}
+    return {"verified": True, "verifiedAt": int(v.get("at", 0)) * 1000, "verifiedStale": bool(e.get("sha")) and v.get("sha") != e.get("sha")}
 
 
 def image_path(song_id: str, name: str) -> Path | None:

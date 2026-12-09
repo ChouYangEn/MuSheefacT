@@ -246,7 +246,7 @@ def _register_chords(app: Flask) -> None:
 def _lib_out(e: dict[str, Any]) -> dict[str, Any]:
     from urllib.parse import quote
     meta = e.get("meta", e)
-    out = {**meta, "updatedAt": int(meta.get("updated", 0)) * 1000}
+    out = {**meta, "updatedAt": int(meta.get("updated", 0)) * 1000, **L.verified_state(meta)}
     if meta.get("source_images"):
         out["source_image_urls"] = [f"/api/library/{quote(meta['id'])}/images/{quote(n)}" for n in meta["source_images"]]
     if "text" in e:
@@ -331,6 +331,15 @@ def _register_library(app: Flask) -> None:
     @app.put("/api/library/<sid>")
     def lib_put(sid: str):  # type: ignore[no-untyped-def]
         return _lib_save(sid)
+
+    @app.post("/api/library/<sid>/verify")
+    def lib_verify(sid: str):  # type: ignore[no-untyped-def]
+        """{verified: true|false, note?} — 人工檢查通過 against the song's current text (or clear it)."""
+        b = _body()
+        e = L.set_verified(_lib_id(sid), bool(b.get("verified", True)), str(b.get("note") or ""))
+        if not e:
+            abort(404, description=f"曲庫沒有 {sid}")
+        return jsonify(_lib_out(e))
 
     @app.get("/api/library/<sid>/images/<name>")
     def lib_image(sid: str, name: str):  # type: ignore[no-untyped-def]

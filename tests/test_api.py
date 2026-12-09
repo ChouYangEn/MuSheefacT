@@ -110,3 +110,18 @@ def test_export_routes(client):
     if (ROOT / "static" / "index.html").is_file():
         r = client.post("/api/export/html", json={"text": t, "view": "chart"})
         assert r.status_code == 200 and b"mst-embedded" in r.data
+
+
+def test_library_verified_flag(client):
+    t = "title: 驗證測試\nkey: C\n\n| 1 2 3 4 |\n"
+    client.put("/api/library/v-song", json={"mst": t})
+    assert client.get("/api/library/v-song").get_json()["verified"] is False
+    r = client.post("/api/library/v-song/verify", json={"verified": True}).get_json()
+    assert r["verified"] and not r["verifiedStale"] and r["verifiedAt"] > 0
+    # saving the same text keeps it fresh; changing the text keeps the mark but flags it stale
+    assert client.put("/api/library/v-song", json={"mst": t}).get_json()["verifiedStale"] is False
+    r = client.put("/api/library/v-song", json={"mst": t.replace("4", "5")}).get_json()
+    assert r["verified"] and r["verifiedStale"]
+    assert [x for x in client.get("/api/library").get_json()["items"] if x["id"] == "v-song"][0]["verifiedStale"]
+    assert client.post("/api/library/v-song/verify", json={"verified": False}).get_json()["verified"] is False
+    assert client.post("/api/library/nope/verify", json={}).status_code == 404
