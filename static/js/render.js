@@ -125,6 +125,38 @@
   }
 
   /** split a line with too many measures into several systems (fit threshold) */
+  /** 每行小節 (opts.perLine): runs of plain melody lines in one section are joined into one virtual line, then cut again
+   *  every N measures ('fill': cut by width). Only lines without extra staves (tab / v2… / rh / lh) and with the same
+   *  number of lyric rows are joined; notes keep their own n._line (set by prepass), so editing still hits the right text. */
+  function plainMelody(line) {
+    if (line.type !== 'melody' || line.standalone || !line.measures.length || line.tab || voiceList(line).length) return false;
+    return !Object.keys(line).some(k => k !== 'measures' && line[k] && typeof line[k] === 'object' && Array.isArray(line[k].measures));
+  }
+  function joinSectionLines(lines) {
+    const out = [];
+    for (const line of lines) {
+      const prev = out[out.length - 1];
+      if (prev && plainMelody(line) && plainMelody(prev) && (prev.lyrics || []).length === (line.lyrics || []).length) {
+        if (!prev._joined) out[out.length - 1] = Object.assign({}, prev, { measures: prev.measures.slice(), translations: (prev.translations || []).slice(), _joined: true });
+        const j = out[out.length - 1];
+        j.measures.push(...line.measures);
+        if (line.translations && line.translations.length) {
+          if (j.translations.length === line.translations.length) j.translations = j.translations.map((t, i) => Object.assign({}, t, { text: t.text + ' ' + line.translations[i].text }));
+          else j.translations.push(...line.translations);
+        }
+        continue;
+      }
+      out.push(line);
+    }
+    return out;
+  }
+  /** at most n per chunk, sizes as even as possible (4 by 3 → 2+2, 8 by 3 → 3+3+2): no lonely stretched last measure */
+  function chunkEven(list, n) {
+    const k = Math.ceil(list.length / n), out = [];
+    let i = 0;
+    for (let c = 0; c < k; c++) { const size = Math.ceil((list.length - i) / (k - c)); out.push(list.slice(i, i + size)); i += size; }
+    return out;
+  }
   function splitLine(line, availW, view, firstExtra) {
     applyV2Needs(line, line.measures);
     const extras = line.measures.map((m, i) => (i === 0 ? firstExtra : 0));
@@ -1298,7 +1330,8 @@
       const dcGlobal = dc;
       const sdc = sec.key ? displayCtx(song, opts, sec) : dcGlobal; // @key section
       const secName = sectionTitle(sec, sdc);
-      sec.lines.forEach(line => {
+      const perLine = opts.perLine && opts.perLine !== 'source' ? opts.perLine : null;
+      (perLine ? joinSectionLines(sec.lines) : sec.lines).forEach(line => {
         const dc = sdc;
         if (line.type === 'text') { blocks.push(textBlock(line)); return; }
         if (line.type === 'raw') return; // drum: / uke: are kept in the file but not drawn
@@ -1329,7 +1362,9 @@
         if (view === 'arp' && line.tab && VIEWS.tab) sysView = 'tab';          // explicit TAB wins over the auto pattern
         else if (view === 'tab' && !line.tab && VIEWS.arp) sysView = 'arp';    // lines without tab: fall back to auto arpeggio
         const firstExtra = STAFF_VIEWS[view] ? Math.round((62 + (isSongStart ? 24 : 0) + Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0) * 9) * (opts.staffScale || 0.85)) : 0;
-        const groups = splitLine(line, CONTENT_W, STAFF_VIEWS[view] ? 'staff' : (view === 'jianpu' ? 'jianpu' : 'jianpu'), firstExtra);
+        const nPer = perLine && perLine !== 'fill' ? Math.max(1, +perLine) : 0;
+        const groups = nPer ? chunkEven(line.measures, nPer)
+          : splitLine(line, CONTENT_W, STAFF_VIEWS[view] ? 'staff' : (view === 'jianpu' ? 'jianpu' : 'jianpu'), firstExtra);
         if (line.measures.length > 1) { stats.lines++; if (groups.length > 1) stats.splits++; }
         let gi = 0;
         // line / section strum: / arp: overrides (v2 §7.4) when the app asks for the file's own pattern
@@ -1364,5 +1399,5 @@
   const VIEWS = {};
   function registerView(name, impl) { VIEWS[name] = impl; }
   const measureTicks = (t) => t.num * (Q * 4 / t.den);
-  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
+  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -71,7 +71,8 @@
   <label class="chk" id="optFingersWrap"><input type="checkbox" id="optFingers"> 圖上標手指</label>
   <label class="chk"><input type="checkbox" id="optLyrics" checked> 歌詞</label>
   <span class="sep"></span>
-  <label id="optDensityWrap" title="五線譜的大小：自動會盡量照原稿一行幾小節">密度 <select class="ctl" id="selDensity"><option value="auto">自動</option><option value="0.95">寬鬆</option><option value="0.85">標準</option><option value="0.72">緊湊</option><option value="0.65">很緊湊</option></select></label>
+  <label id="optPerLineWrap" title="每一行排幾個小節：照原稿＝照 .mst 的換行；依段落填滿＝同一段落接起來、照寬度換行；數字＝固定每行幾小節。段落標題一定換行。">每行 <select class="ctl" id="selPerLine"><option value="source">照原稿</option><option value="fill">依段落填滿</option><option value="2">2 小節</option><option value="3">3 小節</option><option value="4">4 小節</option><option value="5">5 小節</option><option value="6">6 小節</option></select></label>
+      <label id="optDensityWrap" title="五線譜的大小：自動會盡量照原稿一行幾小節">密度 <select class="ctl" id="selDensity"><option value="auto">自動</option><option value="0.95">寬鬆</option><option value="0.85">標準</option><option value="0.72">緊湊</option><option value="0.65">很緊湊</option></select></label>
   <label>縮放 <select class="ctl" id="selZoom"><option value="fit">適合寬度</option><option value="0.6">60%</option><option value="0.8">80%</option><option value="1">100%</option><option value="1.25">125%</option></select></label>
   <span class="spacer"></span>
   <span class="note" id="status"></span>
