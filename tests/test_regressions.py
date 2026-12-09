@@ -248,6 +248,16 @@ def test_six_nine_chord():
     assert [i["code"] for i in validate("title: x\nkey: C\n| [C6/9] 1 - - - |\n")["issues"]] == []
 
 
+# -- 10. key detection uses flat-aware names / compares by pitch class
+def test_detect_key_flat_keys_no_false_note():
+    a = S.analyze(parse("title: x\nkey: Bb\n\n[V]\n| [Bb] 1 - - - | [Eb] 4 - - - | [F] 5 - - - | [Bb] 1 - - - |\n"))
+    assert a["detected_keys"][0]["key"] == "Bb" and a["key_note"] is None
+    a = S.analyze(parse("title: x\nkey: Ebm\n\n[V]\n| [Ebm] 1 - - - | [Abm] 4 - - - | [Bb] 5 - - - | [Ebm] 1 - - - |\n"))
+    assert a["key_note"] is None
+    a = S.analyze(parse("title: x\nkey: A#\n\n[V]\n| [Bb] 1 - - - | [Eb] 4 - - - | [F] 5 - - - | [Bb] 1 - - - |\n"))
+    assert a["key_note"] is None
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline
