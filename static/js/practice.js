@@ -92,7 +92,8 @@
   }
   function midisOf(n, key) {
     if (n.kind !== 'note') return null;
-    if (n.stacked && n.stacked.length > 1) return n.stacked.map(p => T.degreeToPitch(key, p.degree, p.acc, p.oct).midi);
+    // parser: `stacked` holds the pitches above the main note (1+3+5 → main 1, stacked [3, 5])
+    if (n.stacked && n.stacked.length) return [midiOf(n, key)].concat(n.stacked.map(p => T.degreeToPitch(key, p.degree, p.acc, p.oct).midi));
     return [midiOf(n, key)];
   }
 
@@ -132,7 +133,8 @@
       const velAt = [];
       dirs.forEach(d => {
         if (d.kind === 'tempo' && d.bpm) setScale(tick + Math.min(d.tick, m.ticks), d.bpm / baseTempo);
-        if (d.kind === 'dynamic' && DYN_VEL[d.level] != null) velAt.push({ t: d.tick, v: DYN_VEL[d.level] });
+        const lvl = d.kind === 'dynamic' ? String(d.level || d.text || '').trim().toLowerCase() : '';
+        if (lvl && DYN_VEL[lvl] != null) velAt.push({ t: d.tick, v: DYN_VEL[lvl] });
       });
       // beats
       const beatTicks = m.time.den === 8 ? Q / 2 * 3 : Q; // 6/8: dotted-quarter pulse
@@ -146,7 +148,7 @@
         if (n.tiedFrom) { const last = pm.notes[pm.notes.length - 1] || (played.length && played[played.length - 1].notes[played[played.length - 1].notes.length - 1]); if (last && last.midi === midi) { last.dur += n.ticks; last.tieTo = n; return; } }
         const artic = n.artic || [];
         const ev = { tick: tick + n.tick, dur: n.ticks, midi, midis, n, vel: vel * (artic.indexOf('accent') >= 0 ? 1.15 : 1), staccato: artic.indexOf('staccato') >= 0 };
-        if (n.graces && n.graces.length) ev.graces = n.graces.map(g => midiOf(g, secKey)).filter(x => x != null);
+        if (Array.isArray(n.grace) && n.grace.length) ev.graces = n.grace.map(g => midiOf(g, secKey)).filter(x => x != null);
         pm.notes.push(ev);
       });
       // pattern slots: explicit selection, else the file's pattern for this line / section (譜上指定)
@@ -251,12 +253,17 @@
       // warm buffers for the first few chords
       if (useAudio) { const seen = new Set(); player.events.forEach(e => { if ((e.kind === 'strum' || e.kind === 'pick') && e.parsed) { const k = T.chordToString(e.parsed); if (!seen.has(k) && seen.size < 12) { seen.add(k); A.warm(voicingFor(e.parsed), e.kind); } } }); }
       const now = A.now();
-      const countTicks = player.countIn ? (tl.played.find(pm => pm.start >= from) || tl.played[0]).ticks : 0;
+      const countPm = player.countIn ? (tl.played.find(pm => pm.start >= from) || tl.played[0]) : null;
+      const countTicks = countPm ? countPm.ticks : 0;
+      // count-in runs at the tempo of the first measure (its section @tempo / <=N>): warp its ticks like playback does
+      const warpT = tl.warp || (t => t);
+      const countW = countPm ? warpT(countPm.start + countTicks) - warpT(countPm.start) : 0;
+      const clickW = countPm && countTicks ? countW / countTicks : 1; // warped length of one tick
       player.countTicks = countTicks;
-      player.startTime = now + 0.15 + countTicks * secPerTick();
+      player.startTime = now + 0.15 + countW * secPerTick();
       player.countStart = now + 0.15;
       // count-in clicks
-      if (useAudio && countTicks) { const bt = Q; for (let b = 0; b * bt < countTicks; b++) A.playClick(player.countStart + b * bt * secPerTick(), b === 0); }
+      if (useAudio && countTicks) { const bt = Q; for (let b = 0; b * bt < countTicks; b++) A.playClick(player.countStart + b * bt * clickW * secPerTick(), b === 0); }
       player.timer = setInterval(tick, 25);
       tick();
       raf();
