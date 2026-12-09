@@ -90,7 +90,8 @@ def _dir_texts(m: dict[str, Any]) -> set[str]:
 def expand_repeats(ms: list[dict[str, Any]], enabled: bool = True) -> list[dict[str, int]]:
     """Expand |: :| repeats with numbered endings <1.> <2.> <1.2.> <3.> … (+ one D.C./D.S. jump).
 
-    A repeat is played as many times as its highest ending number (at least twice). Measures of
+    A ``:|`` goes back to the last ``|:``, double bar, or section start (a ``>>`` copy starts a
+    section). A repeat is played as many times as its highest ending number (at least twice). Measures of
     an ``[X x2]`` section without repeat barlines carry ``secPass`` (the play number), which picks
     their ending. Returns [{idx, pass}].
     """
@@ -117,9 +118,9 @@ def expand_repeats(ms: list[dict[str, Any]], enabled: bool = True) -> list[dict[
         m = ms[i]
         if pss > 1 and rep_end >= 0 and i > rep_end and not m.get("volta"):
             pss, rep_end = 1, -1  # past the last ending
-        if m.get("refStart"):
-            rep_start, pss, rep_end = i, 1, -1
-        if m.get("barStart") == "|:" and (pss == 1 or i > rep_end) and not jumped:
+        fresh = (pss == 1 or i > rep_end) and not jumped  # not on the way back through a repeat
+        sec_start = i == 0 or m.get("refStart") or ms[i - 1].get("si") != m.get("si")
+        if fresh and (sec_start or m.get("barStart") == "|:"):
             rep_start, pss, rep_end = i, 1, -1
         p = m.get("secPass") or (pss if not jumped else 2)
         if m.get("volta") and p not in volta_nums(m["volta"]):
@@ -143,6 +144,8 @@ def expand_repeats(ms: list[dict[str, Any]], enabled: bool = True) -> list[dict[
                 pss, rep_end = 1, -1
             if m.get("barEnd") == ":|:":
                 rep_start = i + 1
+        elif not jumped and m.get("barEnd") in ("||", "|]") and (pss == 1 or i > rep_end):
+            rep_start = i + 1  # a later :| without |: repeats from here
         if not jumped and dirs & {"D.C.", "D.C. al Fine", "D.C. al Coda", "D.S.", "D.S. al Fine", "D.S. al Coda"}:
             jumped = True
             if any(d.startswith("D.S.") for d in dirs):
@@ -209,7 +212,9 @@ def build_timeline(song: Song, key: str | None = None, repeats: bool = True, str
             e.pop("tiedFrom", None)
         played.append(pm)
         sec = song["sections"][m["si"]]
-        if not sections or sections[-1]["si"] != m["si"] or m.get("refStart"):
+        # a >> copy starts a run, but not when its own :| goes back to it (same as a written section)
+        ref_run = m.get("refStart") and (pi == 0 or order[pi - 1]["idx"] < o["idx"])
+        if not sections or sections[-1]["si"] != m["si"] or ref_run:
             sections.append({"si": m["si"], "name": sec.get("name") or f"段落 {m['si'] + 1}", "from": pi, "to": pi,
                              "startTick": tick, "pass": o["pass"]})
             if m.get("refSi") is not None:

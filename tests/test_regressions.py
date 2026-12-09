@@ -283,3 +283,14 @@ def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline
     tl = build_timeline(parse("key: C\n| <8va> 1' 1'+3' - - |\n"))
     assert [(n["midi"], n.get("stacked")) for pm in tl["played"] for n in pm["notes"]] == [(72, None), (72, [76])]
+
+
+# -- 7b. ':|' without '|:' repeats from the section start; a '>>' copy with its own :| does not loop
+def test_repeat_without_start_bar_and_ref_with_repeat_bars():
+    from mst.timeline import build_timeline
+    assert _order("[A]\n|: 1 - - - :|\n[B]\n| 2 - - - | 3 - - - :|\n") == [(0, 1), (0, 2), (1, 1), (2, 1), (1, 2), (2, 2)]
+    assert _order("| 1 - - - || 2 - - - :|\n") == [(0, 1), (1, 1), (1, 2)]
+    t = "[C]\n| 1 - - - | 2 - - - :|\n[V]\n| 5 - - - |\n>> C x2\n"
+    assert _order(t) == [(0, 1), (1, 1), (0, 2), (1, 2), (2, 1), (3, 1), (4, 1), (3, 2), (4, 2), (5, 1), (6, 1), (5, 2), (6, 2)]
+    assert [(x["name"], x["from"], x["to"]) for x in build_timeline(parse(t))["sections"]] == \
+        [("C", 0, 3), ("V", 4, 4), ("C", 5, 8), ("C", 9, 12)]
