@@ -163,7 +163,11 @@ def _register_core(app: Flask) -> None:
         if not item:
             abort(404, description=f"沒有譜例 {eid}")
         rel = re.sub(r"^data/", "", item["file"])
-        return jsonify({**item, "text": datafiles.read_text(rel)})
+        try:
+            text = datafiles.read_text(rel)
+        except (OSError, ValueError):
+            abort(404, description=f"譜例檔案不存在：{item['file']}")
+        return jsonify({**item, "text": text})
 
     @app.post("/api/parse")
     def api_parse():  # type: ignore[no-untyped-def]

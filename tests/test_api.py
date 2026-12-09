@@ -19,7 +19,7 @@ def test_static_and_data_routes(client):
         assert client.get("/").status_code == 200
     assert client.get("/config.default.json").get_json()["server"]["port"]
     assert client.get("/data/theory.json").status_code == 200
-    assert client.get("/data/examples/abide-guitar.mst").data.decode("utf-8").startswith("# ?")
+    assert client.get("/data/examples/index.json").status_code == 200
     assert client.get("/data/../app.py").status_code == 404
     assert client.get("/api/nope").get_json()["error"]
 
@@ -31,15 +31,15 @@ def test_config_data_spec_examples(client):
     assert client.get("/api/data/nope").status_code == 404
     assert "MST" in client.get("/api/spec").get_json()["text"]
     ex = client.get("/api/examples").get_json()
-    assert len(ex) == 4 and all(not e.get("missing") for e in ex)
-    assert client.get("/api/examples/abide-guitar").get_json()["text"]
+    assert isinstance(ex, list) and all(not e.get("missing") for e in ex)
+    assert client.get("/api/examples/no-such-song").status_code == 404
 
 
 def test_parse_validate_fmt_transpose(client):
-    t = example_text("in-christ-jianpu")
+    t = example_text("little-river-jianpu")
     r = client.post("/api/parse", json={"text": t}).get_json()
-    assert r["song"]["notesCount"] == 195 and len(r["warnings"]) == 6
-    assert client.post("/api/validate", json={"text": t}).get_json()["counts"]["error"] == 6
+    assert r["song"]["notesCount"] == 137 and len(r["warnings"]) == 2
+    assert client.post("/api/validate", json={"text": t}).get_json()["counts"]["error"] == 2
     assert client.post("/api/fmt", json={"text": t, "upgrade": True}).get_json()["text"].startswith("mst: 2")
     r = client.post("/api/transpose", json={"text": t, "semis": 2, "capo": 1}).get_json()
     assert r["key"] == "F" and "capo: 1" in r["text"]
@@ -48,7 +48,7 @@ def test_parse_validate_fmt_transpose(client):
 
 
 def test_chords_routes(client):
-    t = example_text("abide-guitar")
+    t = example_text("vineyard-guitar")
     assert client.post("/api/chords/suggest", json={"text": t}).get_json()["chords"]
     r = client.post("/api/chords/apply", json={"text": t, "ops": [{"op": "replace", "from": "D", "to": "Dadd9", "all": False}]}).get_json()
     assert r["log"][0]["n"] == 1
@@ -59,7 +59,7 @@ def test_chords_routes(client):
 
 
 def test_library_routes(client):
-    t = example_text("abide-guitar")
+    t = example_text("vineyard-guitar")
     r = client.put("/api/library/my-song", json={"mst": t, "title": "x", "images": ["data:image/png;base64,iVBORw0KGgo="]}).get_json()
     assert r["id"] == "my-song" and r["source_images"]
     items = client.get("/api/library").get_json()["items"]
@@ -98,13 +98,13 @@ def test_ai_routes(client):
     assert {p["name"] for p in provs} >= {"claude_login", "echo", "local_outsider"}
     r = client.post("/api/ai/compose", json={"prompt": "x"}).get_json()
     assert r["text"].startswith("mst: 2")
-    r = client.post("/api/ai/compose", json={"prompt": "fix", "text": example_text("abide-guitar")}).get_json()
-    assert "住在祢裡面" in r["text"]
+    r = client.post("/api/ai/compose", json={"prompt": "fix", "text": example_text("vineyard-guitar")}).get_json()
+    assert "葡萄園的午後" in r["text"]
     assert len(client.get("/api/tools-manifest?format=mcp").get_json()["tools"]) >= 10
 
 
 def test_export_routes(client):
-    t = example_text("in-christ-staff")
+    t = example_text("morning-path-staff")
     r = client.post("/api/export/midi", json={"text": t})
     assert r.status_code == 200 and r.data[:4] == b"MThd" and r.mimetype == "audio/midi"
     if (ROOT / "static" / "index.html").is_file():
@@ -125,3 +125,30 @@ def test_library_verified_flag(client):
     assert [x for x in client.get("/api/library").get_json()["items"] if x["id"] == "v-song"][0]["verifiedStale"]
     assert client.post("/api/library/v-song/verify", json={"verified": False}).get_json()["verified"] is False
     assert client.post("/api/library/nope/verify", json={}).status_code == 404
+
+
+def test_examples_public_then_local(client, tmp_path, monkeypatch):
+    """data/examples/index.json (public) first, then the untracked data/examples/local/index.json;
+    either may be missing; a local id that clashes with a public one becomes local-<id>."""
+    import json as _json
+    from mst import datafiles
+    monkeypatch.setattr(datafiles, "data_dir", lambda: tmp_path)
+    assert client.get("/api/examples").get_json() == []  # no examples folder at all
+    ex = tmp_path / "examples"
+    (ex / "local").mkdir(parents=True)
+    (ex / "index.json").write_text("[]", encoding="utf-8")
+    assert client.get("/api/examples").get_json() == []  # public list empty, no local index
+    (ex / "index.json").write_text(_json.dumps([{"id": "hymn", "title": "Hymn", "file": "data/examples/hymn.mst"}]), encoding="utf-8")
+    (ex / "hymn.mst").write_text("title: Hymn\n| 1 2 3 4 |\n", encoding="utf-8")
+    (ex / "local" / "index.json").write_text(_json.dumps([
+        {"id": "hymn", "title": "Mine", "file": "hymn.mst"},
+        {"id": "gone", "title": "Gone", "file": "data/examples/local/gone.mst"},
+    ]), encoding="utf-8")
+    (ex / "local" / "hymn.mst").write_text("title: Mine\n| 5 - - - |\n", encoding="utf-8")
+    datafiles.clear_cache()
+    items = client.get("/api/examples").get_json()
+    assert [(e["id"], bool(e.get("local"))) for e in items] == [("hymn", False), ("local-hymn", True), ("gone", True)]
+    assert items[1]["file"] == "data/examples/local/hymn.mst"
+    assert client.get("/api/examples/hymn").get_json()["text"].startswith("title: Hymn")
+    assert client.get("/api/examples/local-hymn").get_json()["text"].startswith("title: Mine")
+    assert client.get("/api/examples/gone").status_code == 404  # listed but file missing → 404, not 500
