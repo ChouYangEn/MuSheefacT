@@ -77,7 +77,7 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 
 1. 段落 `@view` 只解析不套用；`@capo` 只顯示在段名。
 2. `v3`–`v9` 只在簡譜畫；五線譜只畫 `v2`。
-3. 明寫 `rh:/lh:/bass:/tab:` 畫得出來但播放仍用和弦＋旋律合成；`<cresc>/<dim>` 無漸變；`D.S./D.C.` 播放未實作。
+3. 明寫 `rh:/lh:/bass:/tab:` 畫得出來但播放仍用和弦＋旋律合成；`<cresc>/<dim>` 無漸變。（`D.S./D.C.`、Fine、To Coda 播放已在 2026-12-09 補上，見 §6.6）
 4. 鋼琴分譜／明寫右手的版面以主旋律估寬，密集時會擠。
 5. PDF：config 已有 `vendor.jspdf`；若載不到 jsPDF 退回瀏覽器列印。
 
@@ -91,6 +91,28 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 ### 6.5 commit 署名
 
 代理的 commit 結尾是 `Co-Authored-By: Claude Opus 5.5`，統籌者的是 `Claude Fable 5.1`；兩者都如實反映作者模型，不需改。
+
+### 6.6 全面除錯（2026-12-09）
+
+三個審查代理分頭找 bug（Python 核心、前端 JS、CLI／伺服器／AI），每個都附可重現的腳本；再由修復代理在各自的 git worktree 修好、統籌者合併。共修 **約 60 個**，每個都有回歸測試。
+
+| 測試 | 修前 | 修後 |
+|---|---|---|
+| `pytest -q` | 75 | 179 |
+| `node tests/js/run.js`（含 `frontend.js`、`timeline_parity.js`） | 96 | 250 |
+
+重點（完整清單看 `git log`，每個修正一個 commit）：
+
+- **資料安全**：`ai fix` 認不得 `# ✓` 鎖定行（會被模型改掉）；曲庫圖片檔名可造成 500 與 NTFS 隱藏串流；`..`、`!!!` 這類 id 會刪掉名為 `song` 的歌；前端新歌同名會覆蓋舊歌（新增 `POST /api/library`）；和弦名稱可注入 HTML（XSS）。
+- **轉調與替代**：段落名被當和弦轉（`[Chorus]`→`[Dhorus]`），段落 `@key=` 不跟著轉；`C6/9` 解析失敗；小調半音和弦級數錯。
+- **解析**：段落 `@time=`／`@key=` 被忽略；進入段落後的 `key:` 仍改全曲；休止後小節首的 `-` 延長前一個音；`[Sax 2]` 被讀成 `Sa x2`；獨立標點佔一個音；`4/0` 拍號讓畫面卡死。
+- **播放（Python 與瀏覽器）**：`<8va>` 多升八度；第三房子不播；`[X x2]` 房子不輪替；段落 `@tempo` 不復原；`capo-mode: raise`、`swing` 未實作；弱起小節刷法；疊音、倚音、力度不出聲；停止鍵沒停乾淨。瀏覽器播放器改成移植 `mst/timeline.py`，並以 `tests/js/timeline_parity.js` 對 13 首逐小節比對。
+- **CLI／API**：`--json` 時 `-i`／`-o` 不寫檔；stdin 中文在 Windows 炸；錯誤輸入回 500 或 traceback（改 400／明確 exit code）；不支援圖片的 provider 做 OCR 會假裝成功；無效調名默默變 C；缺 prompt 檔或沒設 `ai.provider` 時默默退回。
+- **編輯**：點譜改音會丟疊音、奏法，對 `/`、`x` 寫出 `undefined_`；鎖定小節會刪掉 `# @src` 註解；移動和弦丟 `[(G)]`；換歌後復原鈕載回上一首。
+
+刻意保留的 JS／Python 差異：瀏覽器關掉「重複」時直接照譜面順播（Python 一律展開）；瀏覽器 `>>` 段名比對不分大小寫。
+
+維護提醒：改 `mst/timeline.py` 後要跑 `.venv\Scripts\python tests\js\gen_timeline_fixture.py` 更新瀏覽器比對資料（`tests/test_timeline_fixture.py` 會提醒）。
 
 ## 7. 下一步建議
 
