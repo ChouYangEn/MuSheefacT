@@ -415,6 +415,12 @@
             if (n.tuplet) { const kk = n.tuplet.id; if (!tupletGroups.has(kk)) tupletGroups.set(kk, { info: n.tuplet, notes: [] }); tupletGroups.get(kk).notes.push(...list); }
           });
           const tsig = m.time || song.time;
+          if (!vfNotes.length) {
+            // empty measure (`| |`, `|: |`, only grace notes): VexFlow cannot format an empty voice → a centred whole-measure rest
+            const wr = new VF.StaveNote({ keys: ['b/4'], duration: 'wr', align_center: true });
+            if (isV2) wr.setStyle({ fillStyle: 'rgba(0,0,0,0)', strokeStyle: 'rgba(0,0,0,0)' });
+            vfNotes.push(wr);
+          }
           const voice = new VF.Voice({ num_beats: tsig.num, beat_value: tsig.den }).setMode(VF.Voice.Mode.SOFT);
           voice.addTickables(vfNotes);
           const tuplets = [];
