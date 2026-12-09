@@ -345,8 +345,11 @@ def _register_ai(app: Flask) -> None:
 
     @app.get("/api/tools-manifest")
     def tools_manifest():  # type: ignore[no-untyped-def]
-        from .ai.design import manifest
-        return jsonify(manifest(request.args.get("format", "openai")))
+        from .ai.design import FORMATS, manifest
+        fmt = request.args.get("format") or FORMATS[0]
+        if fmt not in FORMATS:
+            return _err(400, "Bad Request", f"不支援的 format：{fmt}（可用：{'、'.join(FORMATS)}）", formats=list(FORMATS))
+        return jsonify(manifest(fmt))
 
 
 def _register_export(app: Flask) -> None:

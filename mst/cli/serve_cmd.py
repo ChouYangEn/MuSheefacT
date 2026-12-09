@@ -4,6 +4,7 @@ from __future__ import annotations
 import click
 
 from .. import config
+from ..ai.design import FORMATS
 from . import emit, main
 
 
@@ -27,7 +28,7 @@ def serve_cmd(port: int | None, host: str | None, no_browser: bool) -> None:
 
 
 @main.command("tools-manifest")
-@click.option("--format", "fmt", type=click.Choice(["openai", "anthropic", "mcp"]), default="openai")
+@click.option("--format", "fmt", type=click.Choice(list(FORMATS)), default=FORMATS[0])
 def tools_manifest(fmt: str) -> None:
     """輸出給 AI agent 的工具描述（function calling / MCP）。"""
     from ..ai.design import manifest

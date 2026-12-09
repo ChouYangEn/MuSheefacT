@@ -373,3 +373,16 @@ def test_cli_set_scalar_then_nested():
     r = cli("--set", "ai=1", "--set", "ai.provider=echo", "ai", "compose", "x", "--json")
     assert r.exit_code == 0, r.output
     assert json.loads(r.output)["text"]
+
+
+# ---- J: unknown manifest format -> 400
+
+def test_tools_manifest_bad_format(client):
+    r = client.get("/api/tools-manifest?format=bogus")
+    assert r.status_code == 400 and r.get_json()["formats"] == ["openai", "anthropic", "mcp"]
+    assert "bogus" in r.get_json()["detail"]
+    for fmt in ("openai", "anthropic", "mcp"):
+        assert client.get(f"/api/tools-manifest?format={fmt}").status_code == 200
+    assert client.get("/api/tools-manifest").status_code == 200
+    with pytest.raises(ValueError):
+        __import__("mst.ai.design", fromlist=["manifest"]).manifest("bogus")

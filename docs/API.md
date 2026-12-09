@@ -114,7 +114,7 @@ GET  /api/jobs/<job_id>
 POST /api/ai/compose  {"prompt": "寫一首 G 大調 4/4 敬拜短歌", "text"?: "...", "provider"?: "...", "model"?: "..."}
 → {"text", "model", "provider", "issues", "counts", "restored_locked", "cost_usd"}
 
-GET  /api/tools-manifest?format=openai|anthropic|mcp
+GET  /api/tools-manifest?format=openai|anthropic|mcp （其他值 400，回 `formats` 列出可用值）
 ```
 - `text` 有值＝修譜：`# ✓` 鎖定行被模型改掉會自動放回（`restored_locked` 計數），改過的行加 `# @ai model=...`（`config ai.compose.annotate_changes`）。
 - OCR 流程：縮圖（`ai.ocr.max_side`）→ whole 或 strips（墨水投影切行，`ai.ocr.strip_min_gap_ratio`）→ 多張圖去重 header → `sanitize` → 驗證，有 error/warning 時自動請模型修一次（`ai.ocr.retry_on_invalid`）。

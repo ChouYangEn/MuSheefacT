@@ -70,8 +70,13 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
+FORMATS = ("openai", "anthropic", "mcp")
+
+
 def manifest(fmt: str = "openai") -> Any:
     """Tool manifest in ``openai`` / ``anthropic`` / ``mcp`` shape (plus ``x-mst`` routing info)."""
+    if fmt not in FORMATS:
+        raise ValueError(f"不支援的 format：{fmt}（可用：{'、'.join(FORMATS)}）")
     srv = config.get().get("server", {})
     base = f"http://{srv.get('host')}:{srv.get('port')}"
     route = lambda t: {"cli": t["cli"], "http": t["http"], "base_url": base}  # noqa: E731
