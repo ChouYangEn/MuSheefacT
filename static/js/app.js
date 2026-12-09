@@ -1007,7 +1007,8 @@
     if (!state.song) return;
     const { si, plan } = experimentPlan();
     const ov = new Map();
-    if (useOverride) plan.forEach(p => { if (p.name !== p.occ.name) ov.set(p.occ.ref, T.parseChord(p.name)); });
+    // keyed by source position: togglePractice() re-parses, so the chord objects of this plan would no longer match
+    if (useOverride) plan.forEach(p => { if (p.name !== p.occ.name && p.occ.src) ov.set(p.occ.src.ln + ':' + p.occ.src.a, T.parseChord(p.name)); });
     state.chordOverride = ov.size ? ov : null;
     if (!state.practice) togglePractice(true);
     el.selLoopSec.value = String(si); $('#optLoop').checked = true;
@@ -1024,7 +1025,9 @@
     pushSubstUndo(); state.chordOverride = null; if (PR.player.running) PR.stop();
     el.editor.value = SB.applyPlan(el.editor.value, plan); renderNow(); toast(`已套用：${n} 個和弦`); openSubst();
   });
-  $('#mSubst .close').addEventListener('click', () => { if (state.chordOverride) { state.chordOverride = null; if (PR.player.running) PR.stop(); } });
+  // every way of closing the dialog (×, backdrop, [data-close], closeModal) ends the trial progression
+  new MutationObserver(() => { if (!$('#mSubst').classList.contains('open')) clearChordOverride(); }).observe($('#mSubst'), { attributes: true, attributeFilter: ['class'] });
+  function clearChordOverride() { if (state.chordOverride) { state.chordOverride = null; if (PR.player.running) PR.stop(); } }
   function pushSubstUndo() { state.substUndo.push(el.editor.value); $('#btnSubstUndo').disabled = false; }
   $('#btnSubstUndo').addEventListener('click', () => { if (!state.substUndo.length) return; el.editor.value = state.substUndo[0]; state.substUndo = []; renderNow(); openSubst(); toast('已復原'); });
 

@@ -14,7 +14,14 @@
    *  `expand`). Chord-lyric lines become one measure per chord. */
   function collectMeasures(song, tx, ov, expand) {
     tx = tx || (p => p);
-    const ovp = (ref, parsed) => (ov && ov.has(ref) ? ov.get(ref) : parsed);
+    // override map: keyed by the chord object, or by its source position "ln:a" (survives a re-parse)
+    const ovp = (ref, parsed, ln) => {
+      if (!ov) return parsed;
+      if (ov.has(ref)) return ov.get(ref);
+      const src = ref && ref.src; const l = src && src.ln != null ? src.ln : ln;
+      if (src && l != null) { const k = l + ':' + src.a; if (ov.has(k)) return ov.get(k); }
+      return parsed;
+    };
     const out = [];
     const byName = new Map();
     song.sections.forEach((sec, si) => { const k = (sec.name || '').trim().toLowerCase(); if (k && !byName.has(k)) byName.set(k, si); });
@@ -40,7 +47,7 @@
             if (!seg.chord) return;
             const tsig = sec.time || song.time;
             const info = global.MstParser && global.MstParser.chordTokenInfo ? global.MstParser.chordTokenInfo(seg.chord) : { name: seg.chord };
-            const parsed = tx(ovp(seg, T.parseChord(info.name)));
+            const parsed = tx(ovp(seg, T.parseChord(info.name), line.src));
             out.push({ seg, line, sec, si, time: tsig, nominal: measureTicks(tsig), ticks: measureTicks(tsig), notes: [], chords: [{ tick: 0, parsed, seg }], endChords: [], chordOnly: true, directions: [], secStart: first, viaRef });
             first = false;
           });
