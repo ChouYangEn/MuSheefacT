@@ -316,6 +316,7 @@ section('regressions');
   eq(['G#dim', 'F#m7b5', 'C#', 'E', 'G', 'Bb', 'Eb'].map(n => T.chordToNumeral(T.parseChord(n), T.parseKey('Am'), 'roman')), ['#viidim', '#vi7b5', '#III', 'V', 'VII', 'bII', 'bV'], 'theory: minor-key chromatic numerals');
   eq(['# ✓', '# ✓ 1 2', '# ✓ 1  @src image=1 line=2', '# ✓  checked by ear', '# ok, done', '# okay then', '# ? ✓'].map(c => { const ml = P.parse('| 1 2 3 4 | 5 6 7 1 | ' + c).sections[0].lines[0]; return [!!ml.locked, ml.lockedMeasures || null]; }),
     [[true, null], [false, [1, 2]], [false, [1]], [true, null], [true, null], [false, null], [false, null]], 'lock comments with trailing text');
+  eq([T.parseChord('C6/9').quality, T.parseChord('C6/9').bass, T.parseChord('C6/9/E').bass, P.transposeText('key: C\n| [C6/9] 1 |', 2)], ['6/9', null, 'E', 'key: D\n| [D6/9] 1 |'], 'theory: C6/9 is a quality, not a bass');
 }
 
 /* ---------------- summary ---------------- */

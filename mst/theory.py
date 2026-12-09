@@ -105,7 +105,7 @@ def pitch_to_degree(ref_key: Key, pitch: dict[str, Any], prefer_flats: bool = Fa
 
 _NC_RE = re.compile(r"^n\.?c\.?$", re.I)
 _ALT_RE = re.compile(r"^(.*?)\(([^()]*)\)\s*$")
-_CHORD_RE = re.compile(r"^([A-G])([#b]*)([^/]*)(?:/([A-G][#b]*))?$")
+_CHORD_RE = re.compile(r"^([A-G])([#b]*)((?:[^/]|/(?![A-G]))*)(?:/([A-G][#b]*))?$")  # "/" is a bass only before A-G (C6/9)
 
 
 def parse_chord(sym: str | None) -> Chord:

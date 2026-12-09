@@ -236,6 +236,18 @@ def test_lock_comment_with_trailing_text():
     assert lock("# ? ✓") == (False, None)
 
 
+# -- 9. C6/9: "/" is a bass only before A-G
+def test_six_nine_chord():
+    from mst import theory as T
+    from mst.validate import validate
+    c = T.parse_chord("C6/9")
+    assert (c["root"], c["quality"], c["bass"]) == ("C", "6/9", None)
+    assert T.chord_tones(c)["pcs"] == [0, 4, 7, 9, 2]
+    assert T.parse_chord("C6/9/E")["bass"] == "E" and T.parse_chord("D/F#")["bass"] == "F#"
+    assert transpose_text("key: C\n| [C6/9] 1 - - - |\n", 2).endswith("[D6/9] 1 - - - |\n")
+    assert [i["code"] for i in validate("title: x\nkey: C\n| [C6/9] 1 - - - |\n")["issues"]] == []
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline
