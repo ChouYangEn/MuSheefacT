@@ -288,6 +288,26 @@ details.more summary { cursor: pointer; font-weight: 500; padding: 12px 0; min-h
 details.more ul { margin: 0 0 16px; padding-left: 1.2em; color: var(--muted); font-size: 14.5px; display: grid; gap: 8px; }
 details.more b { color: var(--ink); font-weight: 700; }
 
+/* ---------------------------------------------------------------- 怎麼裝 */
+.inst { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.inst > li { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px 24px; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; align-items: start; }
+.inst > li > div { min-width: 0; }
+.inst h3 { font-size: 18px; margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inst p { font-size: 14.5px; color: var(--muted); margin-top: 6px; line-height: 1.7; max-width: 54em; }
+.inst p b { color: var(--ink); }
+.cmds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin-top: 12px; align-items: start; }
+.cmd { min-width: 0; background: var(--sunk); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.cmd-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 4px 6px 4px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; font-weight: 700; color: var(--faint); }
+.cmd pre { margin: 0; padding: 10px 14px 12px; font-family: var(--mono); font-size: 13px; line-height: 1.7; overflow-x: auto; }
+.copy { font: 700 12px/1 var(--body); color: var(--muted); background: var(--surface); border: 1px solid var(--line-2); border-radius: 7px; padding: 0 11px; min-height: 30px; cursor: pointer; white-space: nowrap; }
+.copy:hover { border-color: var(--accent); color: var(--ink); }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.copy.done { color: var(--ok); border-color: var(--ok); }
+@media (max-width: 640px) {
+  .inst > li { grid-template-columns: minmax(0, 1fr); }
+  .inst h3 { margin-top: 12px; }
+}
+
 /* ---------------------------------------------------------------- 匯出 */
 .map-box { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; min-width: 0; }
 table.map { width: 100%; border-collapse: collapse; font-size: 14.5px; }
@@ -348,6 +368,7 @@ footer a { color: var(--muted); }
     <a href="#how">怎麼運作</a>
     <a href="#mst">.mst 格式</a>
     <a href="#screens">實際畫面</a>
+    <a href="#install">安裝</a>
     <a href="#steps">使用步驟</a>
     <a href="#export">匯出</a>
     <a href="#agents">給 AI</a>
@@ -367,6 +388,7 @@ footer a { color: var(--muted); }
     <div class="cta">
       <a class="btn primary" href="https://claude.ai/artifact/7MdpF4wvDdC4ZaXW9yj7F7">完整使用說明</a>
       <a class="btn" href="https://github.com/ChouYangEn/MuSheefacT"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>GitHub</a>
+      <a class="btn" href="#install"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>怎麼裝</a>
     </div>
     <div class="badges">
       <span><i class="dot" style="background:var(--ok)"></i>純文字，可以 diff</span>
@@ -526,6 +548,91 @@ footer a { color: var(--muted); }
   </div>
 </section>
 
+<section class="sec" id="install">
+  <div class="head">
+    <p class="eyebrow">安裝</p>
+    <h2>怎麼裝</h2>
+    <p class="sub">需要 <b>Python 3.11 以上</b>和 git。Windows 雙擊 <code>run.bat</code> 就會裝好並啟動；macOS、Linux 照手動指令。AI 讀圖是選用的，最後再接。</p>
+  </div>
+  <ol class="inst">
+    <li>
+      <span class="nh" aria-hidden="true"><i></i><b>1</b></span>
+      <div>
+        <h3>下載</h3>
+        <p>把專案抓到自己的電腦，進到資料夾裡。</p>
+        <div class="cmds">
+          <div class="cmd"><div class="cmd-bar"><span>終端機</span><button class="copy" type="button">複製</button></div>
+<pre>git clone https://github.com/ChouYangEn/MuSheefacT.git
+cd MuSheefacT</pre></div>
+        </div>
+      </div>
+    </li>
+    <li>
+      <span class="nh" aria-hidden="true"><i></i><b>2</b></span>
+      <div>
+        <h3>啟動</h3>
+        <p><b>Windows</b>：雙擊 <code>run.bat</code>，或在終端機執行它。沒有 <code>.venv</code> 時它會先建立，接著安裝 <code>requirements.txt</code> 的套件，然後執行 <code>app.py</code>。之後每次啟動都用它。<b>macOS、Linux</b>：照「macOS／Linux」那一格的指令手動做一次；之後只要啟用 <code>.venv</code> 再 <code>python app.py</code>。</p>
+        <div class="cmds">
+          <div class="cmd"><div class="cmd-bar"><span>Windows</span><button class="copy" type="button">複製</button></div>
+<pre>run.bat</pre></div>
+          <div class="cmd"><div class="cmd-bar"><span>macOS／Linux</span><button class="copy" type="button">複製</button></div>
+<pre>python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip install -e .
+python app.py</pre></div>
+        </div>
+        <p><code>pip install -e .</code> 會裝上 <code>mst</code> 指令。<code>run.bat</code> 不做這一步，Windows 要用 <code>mst</code> 的話再執行 <code>.venv\Scripts\pip install -e .</code>。</p>
+      </div>
+    </li>
+    <li>
+      <span class="nh" aria-hidden="true"><i></i><b>3</b></span>
+      <div>
+        <h3>確認成功</h3>
+        <p>終端機印出下面這一行，瀏覽器也自動打開 <code>http://127.0.0.1:5002</code>，就是裝好了。瀏覽器沒開的話，自己貼上網址。要換連接埠用 <code>python app.py --port 5003</code>；關掉伺服器按 <code>Ctrl</code>＋<code>C</code>。</p>
+        <div class="cmds">
+          <div class="cmd"><div class="cmd-bar"><span>你會看到</span></div>
+<pre>MuSheefacT 0.2.0 → http://127.0.0.1:5002/  （Ctrl+C 結束）</pre></div>
+        </div>
+      </div>
+    </li>
+    <li>
+      <span class="nh" aria-hidden="true"><i></i><b>4</b></span>
+      <div>
+        <h3>接上 AI <span class="tag">只有讀圖需要</span></h3>
+        <p>開啟 <code>.mst</code>、手寫、移調、練習、匯出都不需要 AI，可以跳過這一步。預設的 provider 是 <code>claude_login</code>，用你自己的 Claude 登入，不需要另外申請 API key：先安裝 Claude Code 並執行一次 <code>claude</code> 登入，再裝 <code>requirements-ai.txt</code> 裡的套件。</p>
+        <div class="cmds">
+          <div class="cmd"><div class="cmd-bar"><span>Windows</span><button class="copy" type="button">複製</button></div>
+<pre>.venv\Scripts\pip install -r requirements-ai.txt</pre></div>
+          <div class="cmd"><div class="cmd-bar"><span>macOS／Linux</span><button class="copy" type="button">複製</button></div>
+<pre>pip install -r requirements-ai.txt</pre></div>
+        </div>
+        <p>要改設定，在專案資料夾新增 <code>config.local.json</code>，只寫要改的項目。<code>ai.ocr.concurrency</code> 是同時辨識幾首（預設 2）；<code>max_budget_usd</code> 是單次呼叫的預算上限（預設 0.5）。讀圖時看到「超過單次預算上限」，就把它調高，例如 2。</p>
+        <div class="cmds">
+          <div class="cmd"><div class="cmd-bar"><span>config.local.json</span><button class="copy" type="button">複製</button></div>
+<pre>{
+  "ai": {
+    "provider": "claude_login",
+    "ocr": { "concurrency": 2 },
+    "providers": {
+      "claude_login": { "max_budget_usd": 2 }
+    }
+  }
+}</pre></div>
+        </div>
+        <p>ClaudeLogin 套件如果是自己下載的資料夾、沒有用 pip 安裝，把 <code>ai.providers.claude_login.path</code> 設成那個資料夾的路徑。要換別的 AI，改 <code>ai.provider</code>，可用的名稱列在 <code>config.default.json</code>。</p>
+      </div>
+    </li>
+    <li>
+      <span class="nh" aria-hidden="true"><i></i><b>5</b></span>
+      <div>
+        <h3>先試試</h3>
+        <p>右上「匯入」→「新的空白樂譜」，打幾個音看譜跟著變；或「匯入」→「讀圖」，把一張樂譜圖片拖進去。接下來照<a href="#steps">使用步驟</a>走。</p>
+      </div>
+    </li>
+  </ol>
+</section>
+
 <section class="sec" id="steps">
   <div class="head">
     <p class="eyebrow">使用步驟</p>
@@ -569,15 +676,7 @@ footer a { color: var(--muted); }
       <p>右上「匯出」選 PNG（每頁一張或合併長圖）、PDF、單檔 HTML 或 <code>.mst</code>；練習列的「輸出音檔」把整首照目前的調、Capo、伴奏型和速度存成 WAV。</p>
     </li>
   </ol>
-  <details class="more">
-    <summary>第一次使用前：環境與 AI 讀圖設定</summary>
-    <ul>
-      <li>需要 <b>Python 3.11 以上</b>。不想用 <code>run.bat</code> 的話：<code>python -m venv .venv</code>，再 <code>pip install -r requirements.txt</code> 與 <code>pip install -e .</code>，最後 <code>python app.py</code>。</li>
-      <li>AI 讀圖：從 <code>requirements-ai.txt</code> 裝你要的 provider 套件，在 <code>config.local.json</code> 設 <code>ai.provider</code>。預設是 <code>claude_login</code>，用你自己的 Claude 登入，不需要另外申請 API key。</li>
-      <li>同時辨識幾首：<code>ai.ocr.concurrency</code>（預設 2）。單次呼叫的預算上限：<code>ai.providers.claude_login.max_budget_usd</code>。</li>
-      <li>沒有設定 AI 也能用：開啟 <code>.mst</code>、手寫、移調、練習、匯出都不需要 AI。</li>
-    </ul>
-  </details>
+  <p class="after">第一次使用前的環境與 AI 讀圖設定，看<a href="#install">怎麼裝</a>。</p>
 </section>
 
 <section class="sec" id="export">
@@ -687,5 +786,35 @@ error 0 / warning 0 / info 0
 </footer>
 
 </div>
+<script>
+/* 怎麼裝：複製按鈕，只複製 <pre> 裡的文字 */
+document.querySelectorAll('.cmd .copy').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var pre = b.closest('.cmd').querySelector('pre');
+    var text = pre ? pre.textContent : '';
+    var done = function (ok) {
+      b.textContent = ok ? '已複製' : '請手動複製';
+      b.classList.toggle('done', ok);
+      clearTimeout(b._t);
+      b._t = setTimeout(function () { b.textContent = '複製'; b.classList.remove('done'); }, 1600);
+    };
+    var legacy = function () {
+      var ok = false;
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        ok = document.execCommand('copy');
+        ta.remove();
+      } catch (e) { ok = false; }
+      done(ok);
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, legacy);
+      else legacy();
+    } catch (e) { legacy(); }
+  });
+});
+</script>
 </body>
 </html>
