@@ -87,18 +87,31 @@
   <span class="note" id="practiceNote"></span>
 </div>
 <main id="main" class="show-editor">
-  <section class="pane-editor" id="paneEditor">
-    <div class="pane-head"><b>MST 文字</b><span id="editorInfo"></span><span class="spacer"></span>
+  <section class="pane-editor" id="paneEditor" data-tab="text">
+    <div class="pane-head insp-tabs">
+      <button class="itab active" data-tab="text" title="MST 文字：任何模式都能改">📝 文字<span id="editorInfo"></span></button>
+      <button class="itab" data-tab="verify" title="讀圖不確定、格式問題、自動檢查">✅ 驗證<span class="ibadge" id="verifyBadge"></span></button>
+      <button class="itab" data-tab="images" title="原稿圖片：可以邊看邊改">🖼 原稿<span class="ibadge" id="imagesBadge"></span></button>
+      <span class="spacer"></span>
       <button class="btn small ghost" id="btnUndoApply" style="display:none">復原套用</button>
       <button class="btn small" id="btnSaveLib" title="存到曲庫">💾 儲存</button>
     </div>
-    <div class="editor-wrap"><div class="gutter" id="gutter"></div><textarea id="editor" spellcheck="false" placeholder="貼上 .mst 文字，或用「匯入 → 讀圖」把 PNG 變成樂譜…"></textarea></div>
-    <div class="warnings" id="warnings"></div>
-    <div class="verify" id="verifyPane">
+    <div class="itab-body tab-text">
+      <div class="editor-wrap"><div class="gutter" id="gutter"></div><textarea id="editor" spellcheck="false" placeholder="貼上 .mst 文字，或用「匯入 → 讀圖」把 PNG 變成樂譜…"></textarea></div>
+      <div class="warnings" id="warnings"></div>
+    </div>
+    <div class="itab-body tab-verify verify" id="verifyPane">
       <div class="vhead"><b>驗證清單</b> <span class="note" id="verifyCount"></span><span class="spacer"></span><button class="btn small" id="btnVerifyRecheck">重新檢查</button></div>
-      <div class="vhint">黃色＝讀圖時不確定的地方（<code># ?</code>）、紅色＝格式問題、藍色＝自動檢查。點清單或譜上的小節：確認正確就按「✓」，有錯就按「去修正」直接在譜上改。全部清空就代表這份譜檢查完畢。</div>
+      <div class="vhint">黃色＝讀圖時不確定的地方（<code># ?</code>）、紅色＝格式問題、藍色＝自動檢查。點清單或譜上的小節：確認正確就按「✓」，有錯就按「去修正」跳到文字分頁那一行。全部清空就代表這份譜檢查完畢。</div>
       <div class="vlist" id="verifyList"></div>
-      <div class="vimgs" id="verifyImgs" style="display:none"><b style="font-size:13px">原稿對照</b><p class="note" style="margin:4px 0 8px">點圖可放大；和右邊的譜逐行比對。</p><div id="verifyImgList"></div></div>
+    </div>
+    <div class="itab-body tab-images vimgs" id="verifyImgs">
+      <div class="vhead"><b>原稿對照</b><span class="spacer"></span>
+        <button class="btn small" data-zoom="-1" title="縮小">－</button><span class="note" id="imgZoomLbl">100%</span><button class="btn small" data-zoom="1" title="放大">＋</button><button class="btn small" data-zoom="0" title="符合寬度">符合寬度</button>
+      </div>
+      <p class="note vimg-hint">按住拖曳移動、點一下放大／縮小、Ctrl＋滾輪縮放；和右邊的譜逐行比對。</p>
+      <div id="verifyImgList"></div>
+      <p class="note vimg-empty" id="imgEmpty">這份譜沒有原稿圖片。用「匯入 → 讀圖」辨識的譜，或曲庫裡存了圖片的歌才會有。</p>
     </div>
   </section>
   <div class="resizer" id="resizer"></div>

@@ -15,7 +15,7 @@
 
   const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', chartStyle: 'beats', capoMode: 'shape', jianpuDo: 'movable', pages: [], dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [] };
   const el = {
-    editor: $('#editor'), pages: $('#pages'), warnings: $('#warnings'), status: $('#status'), info: $('#editorInfo'),
+    paneEditor: $('#paneEditor'), editor: $('#editor'), pages: $('#pages'), warnings: $('#warnings'), status: $('#status'), info: $('#editorInfo'),
     selKey: $('#selKey'), selCapo: $('#selCapo'), selChordStyle: $('#selChordStyle'), selZoom: $('#selZoom'),
     selFinger: $('#selFinger'), optFingers: $('#optFingers'), optLyrics: $('#optLyrics'),
     practiceBar: $('#practiceBar'), btnPlay: $('#btnPlay'), inpBpm: $('#inpBpm'), rngBpm: $('#rngBpm'), selLoopSec: $('#selLoopSec'), selPattern: $('#selPattern'), inpPatternCustom: $('#inpPatternCustom'), practiceNote: $('#practiceNote'),
@@ -76,12 +76,15 @@
     applyZoom();
     el.status.textContent = `${pages.length} 頁 · ${song.notesCount} 音符` + (song.warnings.length ? ` · ${song.warnings.length} 個提醒` : '');
     if (state.practice) { fillLoopSections(); if (PR.player.running) restartPlayback(true); }
-    if (window.MstEdit) { window.MstEdit.attach(pages, song, state.mode); if (state.mode === 'verify') fillVerifyList(); }
+    if (window.MstEdit) { window.MstEdit.attach(pages, song, state.mode); fillVerifyList(); }
+    fillImages();
     updateGutter(); markCaretLine();
   }
   /** empty editor → start screen (the saved draft is kept, not overwritten, and can be restored from here) */
   function showStart() {
     state.song = P.parse(''); state.pages = [];
+    try { fillKeySelect(); } catch (e) { }
+    fillImages(); $('#verifyBadge').textContent = ''; $('#verifyList').innerHTML = ''; $('#verifyCount').textContent = '';
     showWarnings([]); el.info.textContent = ''; el.status.textContent = '';
     el.pages.innerHTML = '';
     const box = document.createElement('div'); box.className = 'preview-empty start';
@@ -115,7 +118,7 @@
     if (mode === 'practice' && !state.practice) togglePractice(true);
     else if (mode !== 'practice' && state.practice) togglePractice(false);
     else renderNow();
-    if (mode === 'verify') { fillVerifyList(); if (window.innerWidth <= 860) showMobile('editor'); }
+    if (mode === 'verify') { setTab(state.sourceImages.length && el.paneEditor.dataset.tab === 'images' ? 'images' : 'verify'); if (window.innerWidth <= 860) showMobile('editor'); }
     if (prev !== mode && window.MstEdit) window.MstEdit.clearSel();
   }
   $$('#modeSeg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -133,17 +136,66 @@
       const tx = document.createElement('span'); tx.textContent = is.text;
       const act = document.createElement('span'); act.className = 'act';
       if (is.kind === 'uncertain') { const ok = document.createElement('button'); ok.className = 'btn small'; ok.textContent = '✓ 正確'; ok.title = '移除這個標記'; ok.addEventListener('click', e => { e.stopPropagation(); window.MstEdit.resolveIssue(is); }); act.appendChild(ok); }
-      const fx = document.createElement('button'); fx.className = 'btn small ghost'; fx.textContent = '去修正'; fx.addEventListener('click', e => { e.stopPropagation(); setMode('edit'); window.MstEdit.selectText(is.ln, 0); el.editor.focus(); revealLine(is.ln); });
+      const fx = document.createElement('button'); fx.className = 'btn small ghost'; fx.textContent = '去修正'; fx.addEventListener('click', e => { e.stopPropagation(); setTab('text'); window.MstEdit.selectText(is.ln, 0); el.editor.focus(); revealLine(is.ln); });
       act.appendChild(fx);
       d.appendChild(tag); d.appendChild(ln); d.appendChild(tx); d.appendChild(act);
       d.addEventListener('click', () => { revealLine(is.ln); });
       list.appendChild(d);
     });
-    const imgs = $('#verifyImgs'), il = $('#verifyImgList');
-    imgs.style.display = state.sourceImages.length ? '' : 'none';
-    il.innerHTML = '';
-    state.sourceImages.forEach(src => { const im = document.createElement('img'); im.src = src; im.addEventListener('click', () => im.classList.toggle('big')); il.appendChild(im); });
+    const vb = $('#verifyBadge'); vb.textContent = issues.length ? String(issues.length) : '✓'; vb.className = 'ibadge' + (issues.length ? '' : ' ok');
   }
+  /* ---------- left inspector tabs: 文字 / 驗證 / 原稿 — independent of the mode, so text stays editable while checking ---------- */
+  function setTab(tab) {
+    if (!['text', 'verify', 'images'].includes(tab)) tab = 'text';
+    el.paneEditor.dataset.tab = tab;
+    $$('#paneEditor .itab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    if (tab === 'verify') fillVerifyList();
+    if (tab === 'text') updateGutter();
+  }
+  $$('#paneEditor .itab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  let imgsShown = null;
+  function fillImages() {
+    if (imgsShown === state.sourceImages) return;
+    imgsShown = state.sourceImages;
+    const il = $('#verifyImgList'); il.innerHTML = '';
+    state.sourceImages.forEach(src => { const im = document.createElement('img'); im.src = src; im.draggable = false; im.alt = ''; il.appendChild(im); });
+    $('#imgEmpty').style.display = state.sourceImages.length ? 'none' : '';
+    $('.vimg-hint').style.display = state.sourceImages.length ? '' : 'none';
+    const ib = $('#imagesBadge'); ib.textContent = state.sourceImages.length ? String(state.sourceImages.length) : ''; ib.className = 'ibadge plain';
+  }
+  /* original images: drag to pan, click toggles 2×, Ctrl+wheel / ＋－ zoom around the cursor */
+  (function () {
+    const il = $('#verifyImgList'), pane = $('#verifyImgs'); // il scrolls both ways
+    let zoom = 1, drag = null;
+    function setZoom(z, cx, cy) {
+      z = Math.max(0.5, Math.min(4, Math.round(z * 100) / 100));
+      const r = il.getBoundingClientRect();
+      if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+      const fx = (il.scrollLeft + cx - r.left) / zoom, fy = (il.scrollTop + cy - r.top) / zoom;
+      zoom = z; il.style.setProperty('--imgz', z); $('#imgZoomLbl').textContent = Math.round(z * 100) + '%';
+      il.scrollLeft = fx * z - (cx - r.left); il.scrollTop = fy * z - (cy - r.top);
+    }
+    $$('#verifyImgs [data-zoom]').forEach(b => b.addEventListener('click', () => { const d = +b.dataset.zoom; setZoom(d === 0 ? 1 : zoom * (d > 0 ? 1.25 : 0.8)); }));
+    pane.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX, e.clientY); }, { passive: false });
+    il.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.tagName !== 'IMG') return;
+      drag = { x: e.clientX, y: e.clientY, sl: il.scrollLeft, st: il.scrollTop, moved: false, id: e.pointerId };
+      e.preventDefault();
+    });
+    window.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      drag.moved = true; il.classList.add('panning');
+      il.scrollLeft = drag.sl - dx; il.scrollTop = drag.st - dy;
+    });
+    const end = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag; drag = null; il.classList.remove('panning');
+      if (!d.moved && e.type === 'pointerup') setZoom(zoom > 1.05 ? 1 : 2, e.clientX, e.clientY);
+    };
+    window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  })();
   /** scroll the preview to the first measure that belongs to text line ln and flash it */
   function revealLine(ln) {
     if (!state.song) return;
