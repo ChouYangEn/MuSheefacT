@@ -167,10 +167,28 @@ def stacked_midis(n: dict[str, Any], key: T.Key) -> list[int]:
 
 def build_timeline(song: Song, key: str | None = None, repeats: bool = True, strum: str | None = None,
                    arp: str | None = None) -> dict[str, Any]:
-    """Timeline: played measures with absolute ticks, melody notes, chord events, beats, pattern slots."""
+    """Timeline: played measures with absolute ticks, melody notes, chord events, beats, pattern slots.
+
+    Per section: melody degrees follow the section ``@key`` (moved with the playback key),
+    ``capo-mode: raise`` adds the capo (section ``@capo`` or header) to every pitch, and
+    ``swing`` (section ``@swing`` or header) delays off-beat eighths.
+    """
     k = T.parse_key(key) if key else song["key"]
-    tx = _tx(song, k)
-    ms = collect_measures(song, tx)
+    semis = T.key_distance(song["key"], k)
+    keys: dict[int, T.Key] = {}
+    for si, sec in enumerate(song["sections"]):
+        raw = (sec.get("attrs") or {}).get("key")
+        keys[si] = T.transpose_key(T.parse_key(str(raw)), semis) if raw else k
+
+    def tx_for(si: int) -> Any:
+        r = capo_raise(song, si)
+        if not r:
+            return _tx(song, k)
+        to_key = T.transpose_key(k, r)
+        return lambda p: (T.transpose_chord(p, semis + r, to_key, song["key"])
+                          if p and not p.get("nc") and not p.get("unparsed") else p)
+
+    ms = collect_measures(song, tx_for=tx_for)
     order = expand_repeats(ms, repeats)
     played: list[dict[str, Any]] = []
     sections: list[dict[str, Any]] = []
@@ -178,7 +196,7 @@ def build_timeline(song: Song, key: str | None = None, repeats: bool = True, str
     last_note: dict[str, Any] | None = None
     for pi, o in enumerate(order):
         m = ms[o["idx"]]
-        pm = _played_measure(m, o, tick, carry, k, song, strum, arp)
+        pm = _played_measure(m, o, tick, carry, keys[m["si"]], song, strum, arp)
         carry = pm.pop("_carry")
         for ev in pm["notes"]:
             if ev.get("tiedFrom") and last_note and last_note["midi"] == ev["midi"]:
@@ -223,25 +241,64 @@ def _played_measure(m: dict[str, Any], o: dict[str, int], tick: int, carry: Any,
     else:
         new_carry = carry
     pm["_carry"] = new_carry
+    sw = swing_of(song, m["si"])
+
+    def swt(t: float) -> float:
+        return swing_tick(t, sw, m["time"])
+
     for i, e in enumerate(events):
         end = events[i + 1]["tick"] if i + 1 < len(events) else m["ticks"]
         if e["parsed"] and not e["parsed"].get("nc") and not e["parsed"].get("unparsed"):
-            pm["chords"].append({"tick": tick + e["tick"], "dur": max(0, end - e["tick"]), "name": T.chord_to_string(e["parsed"]),
-                                 "carried": bool(e.get("carried"))})
+            pm["chords"].append({"tick": tick + swt(e["tick"]), "dur": max(0, swt(end) - swt(e["tick"])),
+                                 "name": T.chord_to_string(e["parsed"]), "carried": bool(e.get("carried"))})
     beat = Q // 2 * 3 if m["time"]["den"] == 8 else Q
     b = 0
     while b * beat < m["ticks"] - 1:
         pm["beats"].append({"tick": tick + b * beat, "accent": b == 0})
         b += 1
+    up = capo_raise(song, m["si"])
     for n in m["notes"]:
         if n["kind"] != "note":
             continue
-        ev = {"tick": tick + n["tick"], "dur": n["ticks"], "midi": midi_of(n, key), "tiedFrom": bool(n.get("tiedFrom"))}
+        t0, t1 = swt(n["tick"]), swt(n["tick"] + n["ticks"])
+        ev = {"tick": tick + t0, "dur": t1 - t0, "midi": midi_of(n, key) + up, "tiedFrom": bool(n.get("tiedFrom"))}
         if n.get("stacked"):
-            ev["stacked"] = stacked_midis(n, key)
+            ev["stacked"] = [p + up for p in stacked_midis(n, key)]
         pm["notes"].append(ev)
     _pattern_slots(pm, m, events, chords, tick, song, strum, arp)
+    for s in pm["slots"]:
+        s["tick"] = tick + swt(s["tick"] - tick)
     return pm
+
+
+def capo_raise(song: Song, si: int) -> int:
+    """Semitones ``capo-mode: raise`` adds to playback (section ``@capo`` overrides the header ``capo``)."""
+    if str(song["meta"].get("capo-mode") or "").strip().lower() != "raise":
+        return 0
+    c = (song["sections"][si].get("attrs") or {}).get("capo") if 0 <= si < len(song["sections"]) else None
+    return c if isinstance(c, int) else int(song["meta"].get("capo") or 0)
+
+
+def swing_of(song: Song, si: int) -> float | None:
+    """Swing ratio for section ``si`` (section ``@swing`` overrides the header ``swing``)."""
+    v = (song["sections"][si].get("attrs") or {}).get("swing") if 0 <= si < len(song["sections"]) else None
+    if isinstance(v, (int, float)):
+        return float(v)
+    v = song["meta"].get("swing")
+    return float(v) if isinstance(v, (int, float)) else None
+
+
+def swing_tick(t: float, sw: float | None, time: dict[str, int]) -> float:
+    """Spec §2.2 swing: an off-beat eighth (half-way through a quarter beat) moves to ``sw`` of the beat.
+
+    Same rule as practice.js swingTick (x/4 meters only); ``t`` is relative to the measure start.
+    """
+    if sw is None or abs(sw - 0.5) < 0.01 or time["den"] != 4:
+        return t
+    off = t % Q
+    if abs(off - Q / 2) < 0.5:
+        return t - off + Q * sw
+    return t
 
 
 def _pattern_slots(pm: dict[str, Any], m: dict[str, Any], events: list[dict[str, Any]], chords: list[dict[str, Any]],

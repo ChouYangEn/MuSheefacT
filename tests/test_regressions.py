@@ -139,6 +139,26 @@ def test_section_tempo_reverts_and_inline_tempo_persists():
         [{"tick": 0, "bpm": 100}, {"tick": 192, "bpm": 60}, {"tick": 384, "bpm": 100}]
 
 
+# -- 2b. section @key, capo-mode raise, swing in playback
+def _midis(t, **kw):
+    from mst.timeline import build_timeline
+    return [n["midi"] for pm in build_timeline(parse(t), **kw)["played"] for n in pm["notes"]]
+
+
+def test_section_key_capo_raise_swing_playback():
+    from mst.timeline import build_timeline
+    assert _midis("key: C\n\n[A]\n| 1 - - - |\n\n[B @key=E]\n| 1 - - - |\n") == [60, 64]
+    assert _midis("key: C\n\n[A]\n| 1 - - - |\n\n[B @key=E]\n| 1 - - - |\n", key="D") == [62, 66]
+    tl = build_timeline(parse("key: C\ncapo: 2\ncapo-mode: raise\n| [C] 1 - - - |\n"))
+    assert tl["played"][0]["notes"][0]["midi"] == 62 and tl["played"][0]["chords"][0]["name"] == "D"
+    tl = build_timeline(parse("key: C\ncapo: 2\n| [C] 1 - - - |\n"))  # shape mode: pitch unchanged
+    assert tl["played"][0]["notes"][0]["midi"] == 60 and tl["played"][0]["chords"][0]["name"] == "C"
+    tl = build_timeline(parse("key: C\nswing: 0.75\n| 1_ 2_ 3 4_ 5_ 6 |\n"))
+    assert [(n["tick"], n["dur"]) for n in tl["played"][0]["notes"]] == [(0, 36), (36, 12), (48, 48), (96, 36), (132, 12), (144, 48)]
+    tl = build_timeline(parse("key: C\nswing: 0.75\n\n[A @swing=0.5]\n| 1_ 2_ 3 4 5 |\n"))
+    assert [n["tick"] for n in tl["played"][0]["notes"]][:2] == [0, 24]
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline
