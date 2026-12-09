@@ -294,9 +294,16 @@
     else if (act === 'open-file') $('#fileOpen').click();
     else if (act === 'read-image') openImport();
   });
+  /** undo stacks / trial chord overrides belong to the previous song: drop them when another song replaces the text */
+  function resetSongUndo() {
+    state.dirtyApply = null; $('#btnUndoApply').style.display = 'none';
+    state.substUndo = []; $('#btnSubstUndo').disabled = true;
+    if (state.chordOverride) { state.chordOverride = null; if (PR.player.running) PR.stop(); }
+  }
   /** open text in the editor; applies the file's v2 display hints (views, capo-mode, transpose-display) */
   function openSongText(text, view) {
     el.editor.value = text; state.libId = null; state.key = ''; state.capo = 0; el.selCapo.value = '0'; state.sourceImages = [];
+    resetSongUndo();
     let hint = null;
     try { hint = P.parse(text); } catch (e) { hint = null; }
     if (hint) {
@@ -407,7 +414,7 @@
       if (res && res.model) { const n = $('#readerStatusNote'); if (n) n.textContent = '實際使用模型：' + res.model; }
       const append = $('#selReadInto').value === 'append' && el.editor.value.trim();
       if (append) el.editor.value = el.editor.value.replace(/\s+$/, '') + '\n\n' + mst;
-      else el.editor.value = mst;
+      else { el.editor.value = mst; resetSongUndo(); }
       state.libId = null;
       const urls = await Promise.all(readFiles.map(fileToDataUrl));
       state.sourceImages = append ? state.sourceImages.concat(urls) : urls;
