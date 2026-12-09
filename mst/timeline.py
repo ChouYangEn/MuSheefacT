@@ -48,22 +48,35 @@ def _has_repeat_bars(ms: list[dict[str, Any]]) -> bool:
     return any(m.get("barStart") == "|:" or m.get("barEnd") in (":|", ":|:") for m in ms)
 
 
-def collect_measures(song: Song, tx: Any = None) -> list[dict[str, Any]]:
-    """Measures in written order; ``>>`` refs and section xN repeats expanded."""
-    tx = tx or (lambda p: p)
+def _passes(ms: list[dict[str, Any]], times: int) -> list[dict[str, Any]]:
+    """``times`` plays of a section without repeat barlines; play r carries ``secPass`` so <1.>/<2.> endings work."""
+    if times <= 1 or _has_repeat_bars(ms):
+        return list(ms)
+    return [dict(m, secPass=r + 1) for r in range(times) for m in ms]
+
+
+def collect_measures(song: Song, tx: Any = None, tx_for: Any = None) -> list[dict[str, Any]]:
+    """Measures in written order; ``>>`` refs and section xN repeats expanded.
+
+    ``tx_for(si)`` (optional) gives the chord transform of section ``si`` (per-section capo raise).
+    A ``>>`` copy keeps its source section ``si`` (key, tempo, strum of the replayed section) and
+    records the referencing section in ``refSi``.
+    """
+    base_tx = tx or (lambda p: p)
     by_name: dict[str, list[dict[str, Any]]] = {}
     out: list[dict[str, Any]] = []
     for si, sec in enumerate(song["sections"]):
-        ms = _melody_measures(sec, si, song, tx)
+        ms = _melody_measures(sec, si, song, tx_for(si) if tx_for else base_tx)
         if sec.get("name"):
             by_name.setdefault(sec["name"], ms)
-        times = max(1, int(sec.get("repeat") or 1)) if ms and not _has_repeat_bars(ms) else 1
-        for _ in range(times):
-            out.extend(ms)
+        out.extend(_passes(ms, max(1, int(sec.get("repeat") or 1)) if ms else 1))
         for line in sec["lines"]:
             if line["type"] == "ref" and line["section"] in by_name:
-                for _ in range(max(1, int(line.get("repeat") or 1))):
-                    copies = [dict(m, si=si, ref=line["section"]) for m in by_name[line["section"]]]
+                src = by_name[line["section"]]
+                reps = max(1, int(line.get("repeat") or 1))
+                for r in range(reps):
+                    extra = {"secPass": r + 1} if reps > 1 and not _has_repeat_bars(src) else {}
+                    copies = [dict(m, refSi=si, ref=line["section"], **extra) for m in src]
                     if copies:
                         copies[0]["refStart"] = True
                     out.extend(copies)
@@ -75,32 +88,44 @@ def _dir_texts(m: dict[str, Any]) -> set[str]:
 
 
 def expand_repeats(ms: list[dict[str, Any]], enabled: bool = True) -> list[dict[str, int]]:
-    """Expand |: :| repeats with 1./2. endings (+ one D.C./D.S. jump). Returns [{idx, pass}]."""
+    """Expand |: :| repeats with numbered endings <1.> <2.> <1.2.> <3.> … (+ one D.C./D.S. jump).
+
+    A repeat is played as many times as its highest ending number (at least twice). Measures of
+    an ``[X x2]`` section without repeat barlines carry ``secPass`` (the play number), which picks
+    their ending. Returns [{idx, pass}].
+    """
     if not enabled:
         return [{"idx": i, "pass": 1} for i in range(len(ms))]
     order: list[dict[str, int]] = []
-    i, rep_start, rep_end, pss, guard, prev_volta = 0, 0, -1, 1, 0, None
+    i, rep_start, rep_end, pss, guard = 0, 0, -1, 1, 0
     jumped = False
-    taken: set[int] = set()  # each :| is taken once (refs re-use measures)
+    done: set[int] = set()  # a :| whose passes are all played
 
-    def volta_has(v: str | None, p: int) -> bool:
-        return not v or p in [int(x) for x in v.split(".") if x]
+    def volta_nums(v: str | None) -> list[int]:
+        return [int(x) for x in (v or "").split(".") if x.isdigit()]
+
+    def total_passes(end: int) -> int:
+        nums = [n for k in range(rep_start, end + 1) for n in volta_nums(ms[k].get("volta"))]
+        k = end + 1
+        while k < len(ms) and ms[k].get("volta"):
+            nums += volta_nums(ms[k]["volta"])
+            k += 1
+        return max([2] + nums)
 
     while i < len(ms) and guard < 5000:
         guard += 1
         m = ms[i]
-        if pss == 2 and rep_end >= 0 and i > rep_end and not m.get("volta") and prev_volta:
-            pss = 1
+        if pss > 1 and rep_end >= 0 and i > rep_end and not m.get("volta"):
+            pss, rep_end = 1, -1  # past the last ending
         if m.get("refStart"):
             rep_start, pss, rep_end = i, 1, -1
         if m.get("barStart") == "|:" and (pss == 1 or i > rep_end) and not jumped:
             rep_start, pss, rep_end = i, 1, -1
-        if not volta_has(m.get("volta"), pss if not jumped else 2):
-            prev_volta = m.get("volta")
+        p = m.get("secPass") or (pss if not jumped else 2)
+        if m.get("volta") and p not in volta_nums(m["volta"]):
             i += 1
             continue
-        order.append({"idx": i, "pass": pss})
-        prev_volta = m.get("volta")
+        order.append({"idx": i, "pass": m.get("secPass") or pss})
         dirs = _dir_texts(m)
         if jumped and "Fine" in dirs:
             break
@@ -110,11 +135,12 @@ def expand_repeats(ms: list[dict[str, Any]], enabled: bool = True) -> list[dict[
                 i = coda
                 continue
         if not jumped and m.get("barEnd") in (":|", ":|:"):
-            if pss == 1 and i not in taken:
-                taken.add(i)
-                pss, rep_end, i = 2, i, rep_start
+            if i not in done and pss < total_passes(i):
+                pss, rep_end, i = pss + 1, i, rep_start
                 continue
-            pss = 1
+            done.add(i)
+            if not (i + 1 < len(ms) and ms[i + 1].get("volta")):
+                pss, rep_end = 1, -1
             if m.get("barEnd") == ":|:":
                 rep_start = i + 1
         if not jumped and dirs & {"D.C.", "D.C. al Fine", "D.C. al Coda", "D.S.", "D.S. al Fine", "D.S. al Coda"}:
@@ -165,9 +191,12 @@ def build_timeline(song: Song, key: str | None = None, repeats: bool = True, str
             e.pop("tiedFrom", None)
         played.append(pm)
         sec = song["sections"][m["si"]]
-        if not sections or sections[-1]["si"] != m["si"]:
+        if not sections or sections[-1]["si"] != m["si"] or m.get("refStart"):
             sections.append({"si": m["si"], "name": sec.get("name") or f"段落 {m['si'] + 1}", "from": pi, "to": pi,
                              "startTick": tick, "pass": o["pass"]})
+            if m.get("refSi") is not None:
+                sections[-1]["refSi"] = m["refSi"]
+            pm["secStart"] = True  # first played measure of a section run (section @tempo applies here)
         else:
             sections[-1]["to"] = pi
         tick += m["ticks"]

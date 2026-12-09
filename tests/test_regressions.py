@@ -96,6 +96,30 @@ def test_apply_plan_keeps_optional_marker():
     assert S.apply_progression(t, 0, "4 5")["text"] == "key: C\n[V]\n| [(F)] 1 2 3 4 | [G] 1 2 3 4 |\n"
 
 
+# -- 7. repeats: third ending, [X x2] voltas
+def _order(t):
+    from mst.timeline import collect_measures, expand_repeats
+    return [(o["idx"], o["pass"]) for o in expand_repeats(collect_measures(parse(t)))]
+
+
+def test_three_endings_and_section_repeat_voltas():
+    assert _order("|: 1 - - - | <1.2.> 2 - - - :| <3.> 3 - - - ||\n") == [(0, 1), (1, 1), (0, 2), (1, 2), (0, 3), (2, 3)]
+    assert _order("|: 1 - - - | <1.> 2 - - - :| <2.> 3 - - - ||\n") == [(0, 1), (1, 1), (0, 2), (2, 2)]
+    assert [i for i, _ in _order("| 1 - - - | 2 - - - <Fine> | |: 3 - - - :| 4 - - - <D.C. al Fine> |\n")] == [0, 1, 2, 2, 3, 0, 1]
+    assert _order("[Chorus x2]\n| 1 - - - | <1.> 2 - - - | <2.> 3 - - - |\n") == [(0, 1), (1, 1), (3, 2), (5, 2)]
+    assert _order("[C]\n| 1 - - - | <1.> 2 - - - | <2.> 3 - - - |\n[V]\n| 5 - - - |\n>> C x2\n") == \
+        [(0, 1), (1, 1), (3, 1), (4, 1), (5, 1), (7, 2), (9, 2)]
+
+
+# -- 6c. >> refs keep the source section (its strum / tempo / key)
+def test_ref_keeps_source_section():
+    from mst.timeline import build_timeline
+    s = parse("[Chorus @strum=DDDD]\n| [G] 1 2 3 4 |\n\n[Verse @strum=UUUU]\n| [C] 1 2 3 4 |\n>> Chorus\n")
+    tl = build_timeline(s)
+    assert ["".join(x["tok"] for x in pm["slots"]) for pm in tl["played"]] == ["DDDD", "UUUU", "DDDD"]
+    assert [x["name"] for x in tl["sections"]] == ["Chorus", "Verse", "Chorus"]
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline
