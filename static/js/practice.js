@@ -320,7 +320,8 @@
   }
   function stop() {
     if (player.timer) { clearInterval(player.timer); player.timer = null; }
-    if (player.running) { player.running = false; A.stopAll(); if (player.onStop) player.onStop(); }
+    if (A.stopAll) A.stopAll(); // also cancels count-in clicks / look-ahead events of a run that is being replaced
+    if (player.running) { player.running = false; if (player.onStop) player.onStop(); }
     if (player.rafId) { cancelAnimationFrame(player.rafId); player.rafId = null; }
     if (player.cursorCb) player.cursorCb(null);
   }
