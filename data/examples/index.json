@@ -32,6 +32,14 @@
     "view": "jianpu"
   },
   {
+    "id": "twinkle-little-star",
+    "title": "Twinkle, Twinkle, Little Star",
+    "subtitle": "一閃一閃小星星（英文原詞）",
+    "key": "C",
+    "file": "data/examples/twinkle-little-star.mst",
+    "view": "staff"
+  },
+  {
     "id": "silent-night",
     "title": "Silent Night",
     "subtitle": "Stille Nacht",

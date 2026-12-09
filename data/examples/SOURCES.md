@@ -1,4 +1,4 @@
-> 公開 repo 收錄其中 6 首。〈小星星〉的中文歌詞公版狀態把握不足，暫時只放在本機 `data/examples/local/`（不進版控），確認後再搬過來。
+> 公開 repo 收錄 7 首。中文〈小星星〉的歌詞公版狀態把握不足，只放在本機 `data/examples/local/`（不進版控）；公開版改收英文原詞的 Twinkle, Twinkle, Little Star。
 
 # Public-domain built-in examples: sources and notes
 
@@ -101,3 +101,12 @@ All words are the original English texts, or anonymous Chinese folk lyrics. No m
   - The only full HYFRYDOL melody I found was a 4-part MIDI. Its note and rhythm grouping didn't line up with 8.7.8.7 in a way I could check.
   - I don't know BEECHER well enough to write it from memory.
 - Rather than ship a doubtful melody, I left it out. That gives 7 songs, within the requested 7–8.
+
+
+## Twinkle, Twinkle, Little Star (`twinkle-little-star.mst`)
+
+- **Words:** Jane Taylor (1783–1824), "The Star", first published in *Rhymes for the Nursery* (1806). Stanza 1 only.
+- **Tune:** French folk melody "Ah! vous dirai-je, maman", first published 1761 (anonymous).
+- **Why public domain:** words published 1806, author died 1824; tune published 1761, anonymous. Public domain everywhere.
+- **Chords:** own simple I–IV–V harmonization.
+- **Confidence:** high. No flagged bars.

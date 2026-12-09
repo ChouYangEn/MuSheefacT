@@ -1,0 +1,22 @@
+mst: 2
+id: twinkle-little-star
+title: Twinkle, Twinkle, Little Star
+subtitle: 一閃一閃小星星（英文原詞）
+key: C
+time: 4/4
+tempo: 100
+lyricist: Jane Taylor (1806)
+composer: French folk melody "Ah! vous dirai-je, maman" (1761)
+copyright: Public Domain
+source: 公版，出處見 data/examples/SOURCES.md
+lang: en
+views: staff, jianpu
+tags: children, nursery rhyme, public domain
+
+[Verse]
+| [C] 1 1 5 5 | [F] 6 6 [C] 5 - | [F] 4 4 [C] 3 3 | [G] 2 2 [C] 1 - |
+w: Twin-kle, twin-kle, lit-tle star, How I won-der what you are!
+| [C] 5 5 [F] 4 4 | [C] 3 3 [G] 2 - | [C] 5 5 [F] 4 4 | [C] 3 3 [G] 2 - |
+w: Up a-bove the world so high, Like a dia-mond in the sky.
+| [C] 1 1 5 5 | [F] 6 6 [C] 5 - | [F] 4 4 [C] 3 3 | [G] 2 2 [C] 1 - |]
+w: Twin-kle, twin-kle, lit-tle star, How I won-der what you are!
