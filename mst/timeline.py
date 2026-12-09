@@ -320,10 +320,8 @@ def _pattern_slots(pm: dict[str, Any], m: dict[str, Any], events: list[dict[str,
                                 "accent": st["tick"] == 0, "seg": st["seg"]})
     elif strum_s:
         pp = PT.parse_pattern(strum_s, m["time"])
-        st_t = PT.step_ticks(pp, m["time"])
-        i = 0
-        while i * st_t < m["ticks"] - 1 and pp["tokens"]:
-            t = i * st_t
-            pm["slots"].append({"tick": tick + t, "tok": pp["tokens"][i % len(pp["tokens"])], "chord": chord_at(t),
-                                "kind": "strum", "accent": i == 0})
-            i += 1
+        full = measure_ticks(m["time"])
+        pickup = pm["idx"] == 0 and not m.get("chordOnly") and m["ticks"] < full  # the song's first, short bar
+        for st in PT.strum_bar_steps(pp, m["ticks"], m["time"], pickup, full):
+            pm["slots"].append({"tick": tick + st["tick"], "tok": st["tok"], "chord": chord_at(st["tick"]),
+                                "kind": "strum", "accent": st["i"] == 0})

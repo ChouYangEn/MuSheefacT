@@ -312,6 +312,7 @@ section('regressions');
   { const t = 'key: C\n[V]\n| [(C)] 1 2 3 4 | [G] 1 2 3 4 |';
     const s = P.parse(t); const plan = SB.planProgression(SB.sectionChords(s, 0), ['F', 'G']);
     eq(SB.applyPlan(t, plan), 'key: C\n[V]\n| [(F)] 1 2 3 4 | [G] 1 2 3 4 |', 'applyPlan keeps [(…)] optional marker'); }
+  eq([PT.strumBarSteps('D-DU-UDU', 72, { num: 4, den: 4 }, true, 192).map(s => s.tok + '@' + s.tick).join(' '), PT.strumBarSteps('D-DU-UDU', 192, { num: 4, den: 4 }).map(s => s.tok).join('')], ['U@0 D@24 U@48', 'D-DU-UDU'], 'patterns: pickup bar strums the pattern tail');
 }
 
 /* ---------------- summary ---------------- */

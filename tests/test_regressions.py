@@ -159,6 +159,16 @@ def test_section_key_capo_raise_swing_playback():
     assert [n["tick"] for n in tl["played"][0]["notes"]][:2] == [0, 24]
 
 
+# -- 15. pickup bar strums the tail of the pattern
+def test_pickup_strum_takes_pattern_tail():
+    from mst import patterns as PT
+    from mst.timeline import build_timeline
+    pm = build_timeline(parse("time: 4/4\nstrum: D-DU-UDU\n\n[A]\n| [G] 5_ 6_ | [C] 1 - - - |\n"))["played"]
+    assert [(x["tick"] - pm[0]["start"], x["tok"]) for x in pm[0]["slots"]] == [(0, "D"), (24, "U")]
+    assert "".join(x["tok"] for x in pm[1]["slots"]) == "D-DU-UDU"
+    assert [s["tok"] for s in PT.strum_bar_steps("D-DU-UDU", 72, {"num": 4, "den": 4}, True, 192)] == ["U", "D", "U"]
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline
