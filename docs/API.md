@@ -11,7 +11,7 @@
 | 400 | 缺欄位（`detail: 缺少欄位：text`）、ops 不是陣列、沒上傳圖片 |
 | 404 | 路徑、資料表、譜例、曲庫 id、工作 id 不存在；`/data/` 下非 `.json`／`.mst` |
 | 502 | AI provider 呼叫失敗（`error: ProviderError`） |
-| 503 | AI provider 不可用（沒裝套件、沒 key、CLI 沒登入）；`hint` 會寫安裝方式 |
+| 503 | AI provider 不可用（沒裝套件、沒 key、CLI 沒登入、`ai.provider` 未設定；OCR 用了不支援圖片的 provider）；`hint` 會寫安裝方式 |
 | 500 | 其他例外 |
 
 ## 靜態與資料

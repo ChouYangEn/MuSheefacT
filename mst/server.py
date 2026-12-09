@@ -278,14 +278,14 @@ def _register_ai(app: Flask) -> None:
     @app.post("/api/ocr")
     def ai_ocr():  # type: ignore[no-untyped-def]
         from .ai import registry
-        from .ai.ocr import ocr_images
+        from .ai.ocr import ocr_images, require_images
         files = request.files.getlist("images[]") or request.files.getlist("images")
         if not files:
             abort(400, description="請上傳 images[]")
         images = [f.read() for f in files]
         form = request.form
         provider = form.get("provider") or None
-        registry.get(provider)  # fail fast (503) when unavailable
+        require_images(registry.get(provider))  # fail fast (503) when unavailable / text-only
         kwargs = {"mode": form.get("mode") or None, "hint": form.get("hint") or "", "model": form.get("model") or None,
                   "provider": provider}
         if form.get("sync") in ("1", "true"):

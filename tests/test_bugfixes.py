@@ -1,11 +1,16 @@
 """Regression tests for reviewer-reported CLI / server / library / AI bugs (A..J)."""
 import base64
+import importlib.machinery
+import io
 import json
+import sys
+import types
 
 import pytest
 from click.testing import CliRunner
 
 from conftest import ROOT
+from mst import config
 from mst import library as L
 from mst.cli import main
 from mst.server import create_app
@@ -123,8 +128,59 @@ def test_json_with_in_place_writes_file(tmp_path, args):
     assert src.read_text(encoding="utf-8") == json.loads(r.output)["text"]
 
 
+def _fake_module(monkeypatch, name, **attrs):
+    """Register an importable fake package module (module_installed() needs a __spec__)."""
+    mod = types.ModuleType(name)
+    mod.__spec__ = importlib.machinery.ModuleSpec(name, None)
+    for k, v in attrs.items():
+        setattr(mod, k, v)
+    monkeypatch.setitem(sys.modules, name, mod)
+    return mod
+
+
+def _text_only_provider(monkeypatch):
+    calls = []
+
+    def ask(prompt, **kw):
+        calls.append(prompt)
+        return types.SimpleNamespace(text="```mst\nmst: 2\nkey: C\n| [C] 1 2 3 4 |\n```", model="fake")
+
+    _fake_module(monkeypatch, "fake_copilot_mod", ask=ask, find_copilot=lambda: "copilot.exe")
+    over = config.current_overrides()
+    over["ai"]["providers"] = {"copilot_login": {"module": "fake_copilot_mod"}}
+    config.reset(over)
+    return calls
+
+
 def test_lib_get_json_with_out(tmp_path):
     L.save("title: G\n", "g-song")
     out = tmp_path / "g.mst"
     r = cli("lib", "get", "g-song", "-o", str(out), "--json")
     assert json.loads(r.output)["id"] == "g-song" and out.read_text(encoding="utf-8") == "title: G\n"
+
+
+# ---- D: OCR with a text-only provider must fail loudly
+
+def _real_png():
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 40), "white").save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_ocr_text_only_provider_cli(monkeypatch, tmp_path):
+    calls = _text_only_provider(monkeypatch)
+    img = tmp_path / "p.png"
+    img.write_bytes(_real_png())
+    r = cli("ocr", str(img), "--provider", "copilot_login", "--json")
+    assert r.exit_code == 4 and "不支援圖片" in json.loads(r.output)["error"]
+    assert calls == []
+
+
+def test_ocr_text_only_provider_server(monkeypatch, client):
+    calls = _text_only_provider(monkeypatch)
+    for sync in ("1", "0"):
+        r = client.post("/api/ocr", data={"images[]": (io.BytesIO(_real_png()), "p.png"), "provider": "copilot_login",
+                                          "sync": sync}, content_type="multipart/form-data")
+        assert r.status_code == 503 and "不支援圖片" in r.get_json()["detail"]
+    assert calls == []
