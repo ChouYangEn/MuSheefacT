@@ -222,6 +222,14 @@ def _decode_images(items: Any) -> list[tuple[str, bytes]]:
     return out
 
 
+def _lib_id(sid: str) -> str:
+    try:
+        return L.safe_id(sid)
+    except ValueError as exc:
+        abort(400, description=str(exc))
+        raise  # unreachable (abort raises)
+
+
 def _register_library(app: Flask) -> None:
     @app.get("/api/library")
     def lib_list():  # type: ignore[no-untyped-def]
@@ -231,7 +239,7 @@ def _register_library(app: Flask) -> None:
 
     @app.get("/api/library/<sid>")
     def lib_get(sid: str):  # type: ignore[no-untyped-def]
-        e = L.get(sid)
+        e = L.get(_lib_id(sid))
         if not e:
             abort(404, description=f"曲庫沒有 {sid}")
         return jsonify(_lib_out(e))
@@ -250,7 +258,7 @@ def _register_library(app: Flask) -> None:
 
     @app.delete("/api/library/<sid>")
     def lib_delete(sid: str):  # type: ignore[no-untyped-def]
-        if not L.delete(sid):
+        if not L.delete(_lib_id(sid)):
             abort(404, description=f"曲庫沒有 {sid}")
         return jsonify({"deleted": True, "id": sid})
 

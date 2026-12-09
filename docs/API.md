@@ -96,7 +96,7 @@ POST /api/chords/analyze {"text": "..."}
 | `PUT /api/library/<id>` | body `{mst \| text, images?: ["data:image/png;base64,..." \| {name,data}]}` → 存檔（圖片存在 `<id>.images/`；只收 png/jpg/webp/gif，副檔名不在白名單就依內容改成正確副檔名；不是圖片 400，且不會寫入 .mst） |
 | `DELETE /api/library/<id>` | `{deleted:true,id}`；不存在 404 |
 
-id 會被正規化（小寫、非 `\w-` 換成 `-`），不會跳出曲庫資料夾。
+id 會被正規化（小寫、非 `\w-` 換成 `-`），不會跳出曲庫資料夾；正規化後是空的（例 `..`、`!!!`）一律 400（GET／PUT／DELETE）。
 
 ## AI
 

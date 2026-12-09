@@ -88,6 +88,7 @@ mst tools-manifest --format mcp > tools.json                      # 給 AI agent
 
 ```text
 mst lib list | get ID [-o OUT] | add FILE [--id ID] | rm ID | search QUERY     （皆可 --json）
+                                                    （ID slugify 後為空，例 ".."、"!!!"：exit 2）
 mst data show chords|patterns|subst|progressions|theory [--grep X] [--json]
 mst data add-chord "Bm7 = x24232 f=x13121 [b=1]"
 mst serve [--port N] [--host H] [--no-browser]

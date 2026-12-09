@@ -16,6 +16,15 @@ def _list_human(rows: list[dict[str, Any]]) -> str:
     return "\n".join(f"{e['id']:24} {e.get('key', ''):4} {e.get('title', '')}  {e.get('subtitle', '')}" for e in rows) or "（空）"
 
 
+def _sid(song_id: str, as_json: bool) -> str:
+    """Validated library id (exit 2 for ids like '..' or '!!!' that slugify to nothing)."""
+    try:
+        return L.safe_id(song_id)
+    except ValueError as exc:
+        fail(str(exc), as_json)
+        raise  # unreachable (fail exits)
+
+
 @main.group("lib")
 def lib_grp() -> None:
     """本機曲庫（config paths.library）。"""
@@ -32,7 +41,7 @@ def lib_list(as_json: bool) -> None:
 @click.option("-o", "out")
 @json_opt
 def lib_get(song_id: str, out: str | None, as_json: bool) -> None:
-    e = L.get(song_id)
+    e = L.get(_sid(song_id, as_json))
     if not e:
         fail(f"找不到 {song_id}", as_json, 1)
     if as_json:
@@ -57,7 +66,7 @@ def lib_add(file: str, song_id: str | None, as_json: bool) -> None:
 @click.argument("song_id")
 @json_opt
 def lib_rm(song_id: str, as_json: bool) -> None:
-    ok = L.delete(song_id)
+    ok = L.delete(_sid(song_id, as_json))
     emit({"deleted": ok, "id": song_id}, as_json, lambda r: ("已刪除 " if ok else "不存在 ") + song_id)
     raise SystemExit(0 if ok else 1)
 

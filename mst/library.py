@@ -30,16 +30,17 @@ def _index_path() -> Path:
 
 
 def slugify(s: str) -> str:
+    """Lower-case id made of word chars and ``-``; ``""`` when nothing usable is left (callers decide)."""
     s = unicodedata.normalize("NFKC", s or "").strip().lower()
     s = _ID_RE.sub("-", s).strip("-_")
-    return s[:80] or "song"
+    return s[:80]
 
 
 def safe_id(song_id: str) -> str:
-    """Validate an id coming from a URL/CLI (no path separators, no traversal)."""
+    """Validate an id coming from a URL/CLI (no path separators, no traversal, not empty after slugify)."""
     sid = slugify(song_id)
     if not sid or sid in (".", ".."):
-        raise ValueError(f"bad id: {song_id!r}")
+        raise ValueError(f"不合法的曲庫 id：{song_id!r}（需含字母、數字或文字）")
     return sid
 
 
@@ -93,7 +94,7 @@ def get(song_id: str) -> dict[str, Any] | None:
 
 def new_id(text: str) -> str:
     meta = parse(text)["meta"]
-    base = slugify(meta.get("id") or meta.get("title") or "song")
+    base = slugify(meta.get("id") or "") or slugify(meta.get("title") or "") or "song"
     sid, n = base, 2
     while (root() / f"{sid}.mst").exists():
         sid, n = f"{base}-{n}", n + 1

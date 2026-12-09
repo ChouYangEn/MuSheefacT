@@ -56,3 +56,32 @@ def test_put_library_bad_image_400(client):
     good = "data:image/png;base64," + base64.b64encode(PNG).decode()
     r = client.put("/api/library/b-song", json={"mst": "title: B\n", "images": [{"name": "x.p?g", "data": good}]})
     assert r.status_code == 200 and r.get_json()["source_images"] == ["01-x.png"]
+
+
+# ---- B: ids that slugify to nothing must not alias the song "song"
+
+@pytest.mark.parametrize("bad", ["..", "!!!", "...", "  ", "-_-"])
+def test_safe_id_rejects_empty_slug(bad):
+    with pytest.raises(ValueError):
+        L.safe_id(bad)
+
+
+def test_cli_rm_bad_id_keeps_song():
+    L.save("title: song\n", "song")
+    for bad in ("!!!", ".."):
+        r = cli("lib", "rm", bad, "--json")
+        assert r.exit_code == 2 and json.loads(r.output)["error"]
+        assert cli("lib", "get", bad).exit_code == 2
+    assert L.get("song")
+
+
+def test_server_bad_id_400(client):
+    L.save("title: song\n", "song")
+    assert client.delete("/api/library/%21%21%21").status_code == 400
+    assert client.get("/api/library/%21%21%21").status_code == 400
+    assert client.put("/api/library/%21%21%21", json={"mst": "title: x\n"}).status_code == 400
+    assert L.get("song")["text"] == "title: song\n"
+
+
+def test_new_id_still_falls_back():
+    assert L.save("title: !!!\n")["id"] == "song"
