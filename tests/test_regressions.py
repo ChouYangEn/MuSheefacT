@@ -65,3 +65,20 @@ def test_beat_check_line_ends_and_overfull():
     assert [i["code"] for i in validate(t)["issues"] if i["severity"] == "error"] == ["beats", "beats"]
     s = parse("| 1 2 3 4 5 |\n")
     assert len(s["warnings"]) == 1  # a single (first == last) measure: overfull still flagged
+
+
+# -- 2a. section @time= (parser)
+def test_section_time_attr_and_restore():
+    s = parse("time: 4/4\n\n[A]\n| 1 2 3 4 |\n\n[B @time=3/4]\n| 1 2 3 | 1 2 3 | 1 2 3 |\n\n[C]\n| 1 2 3 4 | 1 2 3 4 |\n")
+    assert s["warnings"] == []
+    times = [[m["time"]["num"] for m in sec["lines"][0]["measures"]] for sec in s["sections"]]
+    assert times == [[4], [3, 3, 3], [4, 4]]
+    assert s["sections"][1]["lines"][0]["measures"][0]["timeChange"]
+    assert s["sections"][2]["lines"][0]["measures"][0]["timeChange"]
+
+
+# -- 3. <8va> notes are written at sounding pitch
+def test_ottava_not_added_to_playback():
+    from mst.timeline import build_timeline
+    tl = build_timeline(parse("key: C\n| <8va> 1' 1'+3' - - |\n"))
+    assert [(n["midi"], n.get("stacked")) for pm in tl["played"] for n in pm["notes"]] == [(72, None), (72, [76])]

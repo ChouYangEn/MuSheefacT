@@ -131,7 +131,8 @@ def expand_repeats(ms: list[dict[str, Any]], enabled: bool = True) -> list[dict[
 def midi_of(n: dict[str, Any], key: T.Key) -> int | None:
     if n["kind"] != "note":
         return None
-    return T.degree_to_pitch(key, n["degree"], n.get("acc", ""), n.get("oct", 0) + (n.get("ottava") or 0))["midi"]
+    # notes under <8va>/<8vb> are written at sounding pitch (spec §4.3): no octave shift here
+    return T.degree_to_pitch(key, n["degree"], n.get("acc", ""), n.get("oct", 0))["midi"]
 
 
 def stacked_midis(n: dict[str, Any], key: T.Key) -> list[int]:
