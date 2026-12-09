@@ -6,11 +6,11 @@
 
 把一張譜拍下來，變成一份能移調、能播放、能印成五線譜／簡譜／吉他譜的純文字 `.mst`。
 
-### 👉 [**看圖文使用說明（artifact）**](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh) 👈
+### 👉 [**看介紹頁（artifact）**](https://claude.ai/artifact/UavQG1rokdGtBg6VzcZRQ5) 👈
 
-[![MuSheefacT 使用說明](docs/site/img/cover.jpg)](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh)
+[![MuSheefacT 介紹頁](docs/landing/img/readme-cover.jpg)](https://claude.ai/artifact/UavQG1rokdGtBg6VzcZRQ5)
 
-[使用說明](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh) · [完整介紹](https://claude.ai/artifact/7MdpF4wvDdC4ZaXW9yj7F7) · [格式規格](docs/MST-SPEC.md) · [CLI](docs/CLI.md) · [HTTP API](docs/API.md) · [交接文件](docs/HANDOVER.md)
+[介紹頁](https://claude.ai/artifact/UavQG1rokdGtBg6VzcZRQ5) · [完整介紹](https://claude.ai/artifact/7MdpF4wvDdC4ZaXW9yj7F7) · [格式規格](docs/MST-SPEC.md) · [CLI](docs/CLI.md) · [HTTP API](docs/API.md) · [交接文件](docs/HANDOVER.md)
 
 </div>
 
@@ -27,7 +27,7 @@
 | | 用途 | 線上 | 本機備份（可直接用瀏覽器開） |
 |---|---|---|---|
 | 🏠 **門面** | 30 秒看懂這是什麼、為什麼好用、怎麼開始 | [開啟](https://claude.ai/artifact/UavQG1rokdGtBg6VzcZRQ5) | [`docs/landing/`](docs/landing/index.html)（產生程式在 `docs/landing/src/`） |
-| 📘 **使用說明** | 一步一步學會用：五步上手、畫面導覽、每個功能的截圖 | [開啟](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh) | [`docs/site/`](docs/site/index.html) |
+| 📘 **使用說明**（封存） | 五步上手、畫面導覽；線上版已下架，只留本機備份 | — | [`docs/site/`](docs/site/index.html) |
 | 📚 **完整介紹** | 全部功能與參考：八種譜型、格式速查、CLI 與 AI 流程、文件地圖 | [開啟](https://claude.ai/artifact/7MdpF4wvDdC4ZaXW9yj7F7) | [`docs/overview/`](docs/overview/index.html) |
 
 > 改完本機備份後，用 artifact 工具 `publish_files` 重新發佈到同一個網址，讓兩邊一致。

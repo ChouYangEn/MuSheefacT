@@ -139,7 +139,7 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 - **人工檢查通過**：曲庫條目記錄確認當時文字的指紋；之後改過會顯示「確認後有修改」（`POST /api/library/<id>/verify`）。
 - **五線譜**：符槓改照拍子位置分組（VexFlow 的自動分組在附點四分後會錯半拍）；MST v2 新增手動符槓 `=`（連到下一個）／`;`（在此斷開），譜上點音符有按鈕；段落開頭是前一段尾巴（歌詞寫 `_`）時，段落標籤畫在第一個有字的音上方。
 - **每行小節**：照原稿／依段落填滿／2–6 小節；只合併同一段落內的純旋律行，段落標題一定換行。
-- 使用說明 artifact（含無頭瀏覽器截圖）：https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh
+- 說明 artifact：介紹頁 https://claude.ai/artifact/UavQG1rokdGtBg6VzcZRQ5（原始檔 `docs/landing/`，產生程式 `docs/landing/src/build.mjs`）、完整介紹 https://claude.ai/artifact/7MdpF4wvDdC4ZaXW9yj7F7（`docs/overview/`）；舊的「使用說明」artifact 已下架，HTML 封存在 `docs/site/`。
 
 ## 7. 下一步建議
 
