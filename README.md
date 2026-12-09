@@ -10,7 +10,7 @@
 
 [![MuSheetfacT 使用說明](docs/site/img/cover.jpg)](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh)
 
-[使用說明](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh) · [格式規格](docs/MST-SPEC.md) · [CLI](docs/CLI.md) · [HTTP API](docs/API.md) · [交接文件](docs/HANDOVER.md)
+[使用說明](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh) · [完整介紹](https://claude.ai/artifact/7MdpF4wvDdC4ZaXW9yj7F7) · [格式規格](docs/MST-SPEC.md) · [CLI](docs/CLI.md) · [HTTP API](docs/API.md) · [交接文件](docs/HANDOVER.md)
 
 </div>
 
@@ -22,7 +22,14 @@
 |---|---|---|
 | 「匯入 → 讀圖」一次拖很多張，依檔名自動分成「一首一張卡片」、頁序清楚；AI 在背景辨識，可以縮小繼續做別的事。 | 左邊 **✅ 驗證** 列出不確定、拍數不合的地方，**🖼 原稿** 對照原圖；看完按「人工檢查通過」，曲庫就知道這首可以放心用。 | 移調、Capo、切換五線譜／簡譜／吉他譜、每行幾小節；播放練習，匯出 PNG／PDF／HTML／`.mst`。 |
 
-> 使用說明的原始檔在 [`docs/site/`](docs/site/index.html)（可直接用瀏覽器開），改完用 artifact 工具 `publish_files` 重新發佈到同一個網址。
+## 說明文件（artifact）
+
+| | 用途 | 線上 | 本機備份（可直接用瀏覽器開） |
+|---|---|---|---|
+| 📘 **使用說明** | 一步一步學會用：五步上手、畫面導覽、每個功能的截圖 | [開啟](https://claude.ai/artifact/4kAEcTy6goQHBQRAEdQ8wh) | [`docs/site/`](docs/site/index.html) |
+| 📚 **完整介紹** | 全部功能與參考：八種譜型、格式速查、CLI 與 AI 流程、文件地圖 | [開啟](https://claude.ai/artifact/7MdpF4wvDdC4ZaXW9yj7F7) | [`docs/overview/`](docs/overview/index.html) |
+
+> 改完本機備份後，用 artifact 工具 `publish_files` 重新發佈到同一個網址，讓兩邊一致。
 
 ## 有什麼
 
