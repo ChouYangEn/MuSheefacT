@@ -368,7 +368,7 @@ def _h_section(ctx: _Ctx, info: dict[str, Any]) -> bool:
         return False
     name, attrs = _parse_section_attrs(m.group(1).strip())
     repeat = 1
-    rm = re.match(r"^(.*?)\s*[xX×]\s*(\d+)$", name)
+    rm = re.match(r"^(.*?)\s+[xX×]\s*(\d+)$", name)
     if rm:
         name, repeat = rm.group(1).strip(), int(rm.group(2))
     sec = {"name": name, "repeat": repeat, "attrs": attrs, "lines": [], "src": info["ln"]}

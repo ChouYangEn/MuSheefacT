@@ -23,3 +23,9 @@ def test_header_keys_ignored_after_first_section():
     s = parse("title: X\nkey: C\n\n[Verse]\n| 1 2 3 4 |\nkey: G\ncapo: 3\n| 5 6 7 1' |\n")
     assert s["meta"]["key"] == "C" and s["key"]["name"] == "C" and s["meta"]["capo"] == 0
     assert [ln["type"] for ln in s["sections"][0]["lines"]] == ["melody", "text", "text", "melody"]
+
+
+# -- 18. "x" repeat marker needs whitespace before it
+def test_section_name_ending_in_x_digit():
+    s = parse("[Sax 2]\n| 1 2 3 4 |\n[Chorus x2]\n| 1 2 3 4 |\n")
+    assert [(x["name"], x["repeat"]) for x in s["sections"]] == [("Sax 2", 1), ("Chorus", 2)]

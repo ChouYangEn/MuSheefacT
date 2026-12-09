@@ -182,7 +182,7 @@
       else rest.push(tok);
     });
     let name = rest.join(' ').trim(), repeat = 1;
-    const rm = /^(.*?)\s*[xX×]\s*(\d+)$/.exec(name);
+    const rm = /^(.*?)\s+[xX×]\s*(\d+)$/.exec(name);
     if (rm) { name = rm[1].trim(); repeat = +rm[2]; }
     return { name, repeat, attrs };
   }
@@ -288,7 +288,7 @@
       // section reference  >> Chorus x2
       if ((m = /^>>\s*(.+?)\s*$/.exec(line))) {
         let name = m[1], repeat = 1;
-        const rm = /^(.*?)\s*[xX×]\s*(\d+)$/.exec(name);
+        const rm = /^(.*?)\s+[xX×]\s*(\d+)$/.exec(name);
         if (rm) { name = rm[1].trim(); repeat = +rm[2]; }
         ensureSection().lines.push(decorate({ type: 'ref', section: name, repeat, src: ln }));
         lastMelody = null; lastContent = null;

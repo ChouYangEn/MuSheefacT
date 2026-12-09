@@ -297,6 +297,7 @@ section('regressions');
   eq(SB.replaceChord('[A]\n| [A] 1 - - - |', 'A', 'Am', true).text, '[A]\n| [Am] 1 - - - |', 'replaceChord skips section header [A]');
   { const s = P.parse('title: X\nkey: C\n[Verse]\n| 1 2 3 4 |\nkey: G\ncapo: 3\n| 5 6 7 1\' |\n');
     eq([s.meta.key, s.key.name, s.meta.capo, s.sections[0].lines.map(l => l.type)], ['C', 'C', 0, ['melody', 'text', 'text', 'melody']], 'header keys ignored after first section'); }
+  eq(P.parse('[Sax 2]\n| 1 2 3 4 |\n[Chorus x2]\n| 1 2 3 4 |\n>> Sax 2\n').sections.map(x => [x.name, x.repeat]).concat([P.parse('[A]\n>> Sax 2\n').sections[0].lines[0].section]), [['Sax 2', 1], ['Chorus', 2], 'Sax 2'], '[Sax 2] is a name, not Sa x2');
 }
 
 /* ---------------- summary ---------------- */
