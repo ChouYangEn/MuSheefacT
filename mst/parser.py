@@ -562,6 +562,8 @@ def _h_override(ctx: _Ctx, info: dict[str, Any]) -> bool:
         sec = ctx.ensure_section(info["ln"])
         sec["attrs"][k] = v
         sec.setdefault("attrLines", {})[k] = info["ln"]
+        if info["trailing"]:
+            sec.setdefault("attrComments", {})[k] = info["trailing"]
     return True
 
 
@@ -949,6 +951,10 @@ class _LineParser:
                              "src": {"ln": self.ln, "a": tk["a"], "b": tk["b"]}}
         if n.get("stacked"):
             g["stacked"] = n["stacked"]
+        if n.get("dots"):
+            g["dots"] = n["dots"]
+        if n.get("artic"):
+            g["artic"] = n["artic"]
         self.pending_grace.append(g)
 
     def run(self) -> dict[str, Any]:

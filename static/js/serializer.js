@@ -14,7 +14,7 @@
   /** text of one note head (without extensions) */
   function noteToken(n) {
     let t;
-    if (n.kind === 'rest') t = '0' + durTxt(n);
+    if (n.kind === 'rest') t = '0' + durTxt(n) + articTxt(n); // a rest may carry a fermata: 0^
     else if (n.kind === 'slash') t = '/' + durTxt(n);
     else if (n.kind === 'x') t = 'x' + durTxt(n);
     else if (n.stacked && n.stacked.length) t = [n].concat(n.stacked).map(pitchTxt).join('+') + durTxt(n) + articTxt(n);
@@ -23,7 +23,7 @@
     return t;
   }
   /** grace notes may be trimmed objects {degree, acc, oct, underscores, stacked?} (Python shape) */
-  function graceToken(g) { return [g].concat(g.stacked || []).map(pitchTxt).join('+') + '_'.repeat(g.underscores || 0); }
+  function graceToken(g) { return [g].concat(g.stacked || []).map(pitchTxt).join('+') + '_'.repeat(g.underscores || 0) + (g.dots || '') + articTxt(g); }
   function chordTxt(c) { return '[' + (c.optional ? '(' + c.name + ')' : c.name) + ']'; }
 
   /** one melody-type line (melody, v2…v9, rh, lh, bass) → body text */

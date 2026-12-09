@@ -270,6 +270,14 @@ def test_validate_key_spellings():
         assert "key_invalid" in codes(k), k
 
 
+# -- 17. round-trip: rest fermata, grace dot/articulation, section strum: comment
+def test_roundtrip_rest_fermata_grace_and_strum_comment():
+    from mst.serializer import serialize
+    for t in ("| 1 2 0^ 0_ 0_ |\n", "| {g 5_.} 1 2 3 4 |\n", "| {g 5! 6_*} 1 2 3 4 |\n",
+              "[Verse]\nstrum: D-DU-UDU  # main\n| 1 2 3 4 |\n"):
+        assert serialize(parse(t)) == t
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline
