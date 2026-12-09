@@ -295,7 +295,10 @@
     else { if (m.lyricist) creditLines.push(hasLabel(m.lyricist) ? m.lyricist : '詞：' + m.lyricist); if (m.composer) creditLines.push(hasLabel(m.composer) ? m.composer : '曲：' + m.composer); }
     if (m.arranger) creditLines.push('編曲：' + m.arranger);
     if (m.source) creditLines.push(m.source);
-    const h = 30 + (hasSub ? 18 : 0) + Math.max(2, creditLines.length) * 15 + 12;
+    // right-aligned credits never run past the left column: lines wider than 60% of the page wrap
+    const maxW = CONTENT_W * 0.6;
+    const credits = [].concat(...creditLines.map(l => wrapToWidth(l, maxW, 12)));
+    const h = 30 + (hasSub ? 18 : 0) + Math.max(2, credits.length) * 15 + 12;
     return {
       h,
       draw(g) {
@@ -327,9 +330,24 @@
         else if (view === 'jianpu' && dc.capo) { ly += 15; S.text(g, 0, ly, dc.raise ? `Capo ${dc.capo}：指型照譜，實際音高 1=${T.prettyChordName(dc.soundKey.mode === 'minor' ? dc.soundKey.relMajor.tonic : dc.soundKey.tonic)}` : `Capo ${dc.capo}：按 1=${T.prettyChordName(dc.shapeKey.mode === 'minor' ? dc.shapeKey.relMajor.tonic : dc.shapeKey.tonic)} 的指型（和弦已換算）`, { size: 12 }); }
         // right: credits
         let ry = y + 18;
-        creditLines.forEach(l => { S.text(g, CONTENT_W, ry, l, { size: 12, anchor: 'end' }); ry += 15; });
+        credits.forEach(l => { S.text(g, CONTENT_W, ry, l, { size: 12, anchor: 'end' }); ry += 15; });
       },
     };
+  }
+  /** greedy wrap: break at spaces when possible, otherwise between characters (CJK) */
+  function wrapToWidth(text, maxW, size) {
+    if (S.measure(text, size) <= maxW) return [text];
+    const out = []; let line = '';
+    const tokens = text.match(/\S+\s*|\s+/g) || [text];
+    const push = () => { if (line.trim()) out.push(line.trimEnd()); line = ''; };
+    for (const tok of tokens) {
+      if (S.measure(line + tok, size) <= maxW) { line += tok; continue; }
+      if (line) push();
+      if (S.measure(tok, size) <= maxW) { line = tok; continue; }
+      for (const ch of tok) { if (S.measure(line + ch, size) > maxW && line) push(); line += ch; }
+    }
+    push();
+    return out.length ? out : [text];
   }
   function footerBlock(song) {
     const c = song.meta.copyright;
