@@ -298,7 +298,7 @@ body.mode-practice .hits{display:none}
 .rq-lightbox img{flex:1;min-height:0;object-fit:contain;width:100%;background:#fff;border-radius:6px}
 .rq-lb-bar{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px;color:#fff;font-size:13px;flex-wrap:wrap}
 /* bottom-right of the preview pane, above the footer: never over the left inspector (editor / 原稿) */
-.rq-dock{position:fixed;right:24px;bottom:40px;z-index:90;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line-strong);border-radius:999px;padding:7px 14px 7px 10px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:13px;cursor:pointer;max-width:min(420px,calc(100vw - 48px))}
+.rq-dock{position:fixed;right:24px;bottom:40px;z-index:90;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line-strong);border-radius:999px;padding:7px 14px 7px 10px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:13px;cursor:pointer;max-width:min(640px,calc(100vw - 48px))}
 .rq-dock:hover{border-color:var(--accent-2)}
 .rq-dock.has-err{border-color:var(--danger)}
 .rq-dock-bar{width:70px;height:6px;background:var(--panel-2);border-radius:999px;overflow:hidden;flex:none}

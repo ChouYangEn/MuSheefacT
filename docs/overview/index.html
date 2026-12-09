@@ -133,7 +133,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 <main>
   <h1>把一張譜拍下來，變成一份能移調、能播放、能印好幾種版本的文字。</h1>
   <p class="lede">MuSheefacT 是在你自己電腦上執行的樂譜工作台。核心是 <b>MST</b> 純文字格式：同一份 <code>.mst</code> 可以畫成五線譜、簡譜、吉他和弦譜、分散和弦 TAB 等譜型，也可以交給 AI 從圖片讀出來，再由你逐小節確認。這一頁用真實的介面截圖說明每個地方怎麼用；截圖上的編號對應下面的說明，點圖可以放大。</p>
-  <p class="note">怎麼啟動：雙擊專案裡的 <code>run.bat</code>（第一次會自動建立環境），瀏覽器會打開 <code>http://127.0.0.1:5002</code>。截圖裡的歌是內建譜例，讀圖佇列裡的頁面是示意圖。</p>
+  <p class="note">怎麼啟動：雙擊專案裡的 <code>run.bat</code>（第一次會自動建立環境），瀏覽器會打開 <code>http://127.0.0.1:5002</code>。截圖裡的歌是原創示範曲，讀圖佇列裡的頁面是示意圖。</p>
 
   <h2 id="quick">快速上手：從圖片到能練習的譜</h2>
   <p>第一次用，照這四步走一遍就會。每一步的細節在下面的章節。</p>
@@ -148,12 +148,12 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
   <p>每次打開都是乾淨的開始畫面，不會自動載入上一首歌。上次沒存的內容還在，按一下就能拿回來。</p>
   <figure class="shot"><div class="frame"><div class="bar"><i></i><i></i><i></i><span>127.0.0.1 · 開始畫面</span></div>
     <div class="pic"><button class="zoom" type="button"><img src="img/start.jpg" alt="開始畫面截圖：右側中央有讀圖、開啟 .mst、新的空白樂譜、曲庫四顆按鈕，下面是還原上次草稿" width="1800" height="800"></button>
-      <span class="mk" style="left:45.6%;top:50%">1</span><span class="mk" style="left:61%;top:50%">2</span><span class="mk" style="left:68.9%;top:50%">3</span><span class="mk" style="left:78.9%;top:50%">4</span><span class="mk" style="left:57.6%;top:57.2%">5</span></div></div></figure>
+      <span class="mk" style="left:45.6%;top:42.8%">1</span><span class="mk" style="left:61%;top:42.8%">2</span><span class="mk" style="left:68.9%;top:42.8%">3</span><span class="mk" style="left:78.9%;top:42.8%">4</span><span class="mk" style="left:58.1%;top:49.9%">5</span></div></div></figure>
   <ol class="legend">
     <li><b class="n">1</b><span><b>讀圖</b>：打開讀圖佇列，把 PNG／JPG 樂譜交給 AI 轉成 <code>.mst</code>。</span></li>
     <li><b class="n">2</b><span><b>開啟 .mst</b>：讀進電腦裡的 <code>.mst</code> 或之前匯出的 <code>.musheefact.html</code>。</span></li>
     <li><b class="n">3</b><span><b>新的空白樂譜</b>：從範本開始自己寫。</span></li>
-    <li><b class="n">4</b><span><b>曲庫</b>：打開存過的歌和內建譜例。</span></li>
+    <li><b class="n">4</b><span><b>曲庫</b>：打開存過的歌。</span></li>
     <li><b class="n">5</b><span><b>還原上次草稿</b>：只有瀏覽器裡留有草稿時才出現，按鈕上會寫歌名。</span></li>
   </ol>
 
@@ -164,7 +164,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
     <figcaption>頂端工具列（放大）。</figcaption></figure>
   <ol class="legend">
     <li><b class="n">1</b><span><b>譜型分頁</b>：同一份文字切換五線譜、簡譜、吉他譜等。灰色的分頁表示這首歌沒有那一層資料（例如沒寫 <code>tab:</code> 行）。</span></li>
-    <li><b class="n">2</b><span><b>匯入 ▾</b>：讀圖、開啟檔案、內建譜例、新的空白樂譜。</span></li>
+    <li><b class="n">2</b><span><b>匯入 ▾</b>：讀圖、開啟檔案、新的空白樂譜。</span></li>
     <li><b class="n">3</b><span><b>匯出 ▾</b>：PNG、PDF、單檔 HTML、<code>.mst</code>。</span></li>
     <li><b class="n">4</b><span><b>曲庫</b>；旁邊的「格式說明」打開完整的 MST 規格，「設定」顯示目前的設定（唯讀）。</span></li>
     <li><b class="n">5</b><span><b>編輯／驗證／練習</b>三種模式：編輯可以改；驗證逐條確認讀圖結果；練習會鎖住文字，出現播放列。</span></li>
@@ -175,7 +175,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
   </ol>
   <figure class="shot"><div class="frame"><div class="bar"><i></i><i></i><i></i><span>127.0.0.1 · 編輯模式</span></div>
     <div class="pic"><button class="zoom" type="button"><img src="img/staff.jpg" alt="主畫面：左邊 MST 文字有行號，右邊是畫好的五線譜，含和弦、歌詞與段落標籤" width="1800" height="1125" loading="lazy"></button>
-      <span class="mk" style="left:2%;top:22%">1</span><span class="mk" style="left:31.6%;top:22%">2</span></div></div></figure>
+      <span class="mk" style="left:2%;top:12.7%">1</span><span class="mk" style="left:31.6%;top:14.5%">2</span></div></div></figure>
   <ol class="legend">
     <li><b class="n">1</b><span><b>文字分頁</b>：MST 原文，左邊有行號。上方的「驗證」「原稿」分頁在驗證模式和讀圖後最常用；「💾 儲存」存進曲庫。</span></li>
     <li><b class="n">2</b><span><b>預覽</b>：即時畫出的樂譜，右上角的狀態列顯示頁數、音符數和提醒數。</span></li>
@@ -193,7 +193,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
     <thead><tr><th>譜型</th><th>需要的資料</th><th>寫在哪裡</th></tr></thead>
     <tbody>
       <tr><td>五線譜、簡譜</td><td>旋律</td><td>旋律行 <code>| 1 2 3_ 5 |</code> 與歌詞行 <code>w:</code></td></tr>
-      <tr><td>吉他譜、分散譜、簡易和弦五線譜</td><td>和弦＋歌詞</td><td><code>[D]在乾旱無水之[A/C#]地</code>，或旋律行裡的 <code>[D]</code></td></tr>
+      <tr><td>吉他譜、分散譜、簡易和弦五線譜</td><td>和弦＋歌詞</td><td><code>[D]沿著晨光的[A/C#]小徑</code>，或旋律行裡的 <code>[D]</code></td></tr>
       <tr><td>TAB、鋼琴分譜、低音</td><td>明寫聲部</td><td><code>tab:</code>、<code>rh:</code>／<code>lh:</code>、<code>bass:</code> 行</td></tr>
     </tbody>
   </table></div>
@@ -211,13 +211,13 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
     <li><b class="n">5</b><span><b>▶ 辨識這首</b>：只送這一首。右上的「全部合成一首」「每張各自一首」一次重新分組。</span></li>
     <li><b class="n">6</b><span><b>辨識設定</b>：整張讀（快）或逐行精讀（慢，五線譜較準）、模型、開啟時取代或接在後面，以及「完成後自動存進曲庫」。</span></li>
     <li><b class="n">7</b><span><b>開始辨識</b>：所有待辨識的歌依序送出，同時跑幾首由設定決定（截圖裡是 2 首）。</span></li>
-    <li><b class="n">8</b><span><b>— 縮小</b>：視窗收到左下角，辨識在背景繼續；按 × 關掉也不會中斷。</span></li>
+    <li><b class="n">8</b><span><b>— 縮小</b>：視窗收到右下角，辨識在背景繼續；按 × 關掉也不會中斷。</span></li>
   </ol>
 
   <h2 id="queue-run">辨識中、完成與錯誤</h2>
   <p>每首歌各自有進度條和結果。一首失敗不會影響其他首，修好頁面或提示後可以單獨重送。</p>
   <div class="two even">
-    <figure class="shot"><div class="frame"><div class="pic"><button class="zoom" type="button"><img src="img/queue-running.jpg" alt="辨識中：兩首顯示辨識中 46% 與進度條，第三首排隊中" width="1200" height="960" loading="lazy"></button>
+    <figure class="shot"><div class="frame"><div class="pic"><button class="zoom" type="button"><img src="img/queue-running.jpg" alt="辨識中：兩首顯示辨識中 58% 與進度條，第三首排隊中" width="1200" height="960" loading="lazy"></button>
       <span class="mk" style="left:79.4%;top:30%">1</span><span class="mk" style="left:4%;top:47%">2</span><span class="mk" style="left:78.6%;top:83%">3</span></div></div>
       <figcaption>辨識中：<b>1</b> 狀態與百分比、<b>2</b> 進度條與目前讀到第幾頁、<b>3</b> 超過同時數量的排隊等待。每首都能單獨「■ 取消」。</figcaption></figure>
     <figure class="shot"><div class="frame"><div class="pic"><button class="zoom" type="button"><img src="img/queue-done.jpg" alt="完成與失敗：第一首完成，顯示開啟到編輯器與存進曲庫，下方黃框提醒去驗證；第二首失敗" width="1200" height="960" loading="lazy"></button>
@@ -232,18 +232,18 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
   </div>
   <p class="note">讀圖結果一定要對照原圖檢查：五線譜的音高和節奏最容易錯。AI 不確定的地方會在行尾留 <code># ? 原因</code>，開啟後到<a href="#verify">驗證</a>一條一條清掉。</p>
 
-  <h2 id="dock">縮小到左下角，邊辨識邊做別的事</h2>
+  <h2 id="dock">縮小到右下角，邊辨識邊做別的事</h2>
   <div class="two">
-    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/dock.jpg" alt="左下角的小膠囊：1 首辨識中 85%、1 首完成、1 首失敗，右邊是總進度條" width="838" height="186" loading="lazy"></button></div></figure>
-    <div><p>按讀圖佇列右上角的 <span class="kbd">—</span>，視窗縮成左下角的小膠囊，上面即時寫著幾首辨識中、完成、失敗，右邊是總進度。</p><p>這時可以照常編輯或練習別首歌。點一下膠囊就回到佇列。</p></div>
+    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/dock.jpg" alt="右下角的小膠囊：1 首辨識中 85%、1 首完成、1 首失敗，右邊是總進度條" width="838" height="186" loading="lazy"></button></div></figure>
+    <div><p>按讀圖佇列右上角的 <span class="kbd">—</span>，視窗縮成右下角的小膠囊，上面即時寫著幾首辨識中、完成、失敗，右邊是總進度。</p><p>這時可以照常編輯或練習別首歌。點一下膠囊就回到佇列。</p></div>
   </div>
 
   <h2 id="verify">驗證：逐條確認，清空就完成</h2>
   <p>切到「✅ 驗證」，左邊換成驗證清單，譜上要看的小節會標上底色。顏色的意思：</p>
   <div class="chips"><span class="chip y">黃色＝AI 讀圖時不確定（<code># ?</code>）</span><span class="chip r">紅色＝格式或拍數問題</span><span class="chip b">藍色＝自動檢查</span></div>
   <figure class="shot"><div class="frame"><div class="bar"><i></i><i></i><i></i><span>127.0.0.1 · 驗證模式</span></div>
-    <div class="pic"><button class="zoom" type="button"><img src="img/verify.jpg" alt="驗證模式：左邊驗證清單有兩條不確定、一條檢查，右邊譜上對應的小節標成黃色" width="1800" height="1125" loading="lazy"></button>
-      <span class="mk" style="left:12.6%;top:18%">1</span><span class="mk" style="left:1%;top:36.2%">2</span><span class="mk" style="left:20.4%;top:36.4%">3</span><span class="mk" style="left:25%;top:36.4%">4</span><span class="mk" style="left:34.8%;top:54.6%">5</span></div></div></figure>
+    <div class="pic"><button class="zoom" type="button"><img src="img/verify.jpg" alt="驗證模式：左邊驗證清單有兩條不確定，右邊譜上對應的小節標成黃色" width="1800" height="1125" loading="lazy"></button>
+      <span class="mk" style="left:12.6%;top:12.8%">1</span><span class="mk" style="left:1%;top:39.8%">2</span><span class="mk" style="left:20.4%;top:40%">3</span><span class="mk" style="left:25%;top:40%">4</span><span class="mk" style="left:34.8%;top:55%">5</span></div></div></figure>
   <ol class="legend">
     <li><b class="n">1</b><span><b>驗證分頁</b>：數字是還剩幾條。</span></li>
     <li><b class="n">2</b><span><b>一條問題</b>：類型、在第幾行、問題內容。點清單會在譜上捲到那個小節。</span></li>
@@ -254,17 +254,17 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
   <h3>讀圖之後：原稿就在旁邊</h3>
   <p>從讀圖佇列「開啟到編輯器」的歌，會多出「🖼 原稿」分頁，可以把原圖和右邊的譜逐行比對。</p>
   <figure class="shot"><div class="frame"><div class="pic"><button class="zoom" type="button"><img src="img/source.jpg" alt="原稿分頁：左邊是原稿圖片，可縮放；右邊是辨識出來的譜，第一小節紅色、第二小節黃色" width="1800" height="1125" loading="lazy"></button>
-    <span class="mk" style="left:19%;top:18%">1</span><span class="mk" style="left:16%;top:22.6%">2</span><span class="mk" style="left:1.2%;top:93.6%">3</span></div></div></figure>
+    <span class="mk" style="left:18.6%;top:12.8%">1</span><span class="mk" style="left:16%;top:17.3%">2</span><span class="mk" style="left:66.4%;top:93.6%">3</span></div></div></figure>
   <ol class="legend">
     <li><b class="n">1</b><span><b>原稿分頁</b>：數字是幾頁原圖。</span></li>
     <li><b class="n">2</b><span><b>縮放</b>：<span class="kbd">−</span> <span class="kbd">+</span>、符合寬度；按住拖曳移動，點一下放大或縮小，<span class="kbd">Ctrl</span>＋滾輪縮放。</span></li>
-    <li><b class="n">3</b><span>還有別首在背景辨識時，左下角的膠囊會一直在。</span></li>
+    <li><b class="n">3</b><span>還有別首在背景辨識時，右下角的膠囊會一直在。</span></li>
   </ol>
 
   <h2 id="capo">移調與 Capo</h2>
   <p>旋律用首調級數記，所以換調只是改一個設定。Capo 有兩種意思，選錯會差很多：</p>
   <figure class="shot"><div class="frame"><div class="pic"><button class="zoom" type="button"><img src="img/capo.jpg" alt="Capo 選 2、換指型：譜上寫 Key: D Play: C Capo: 2，和弦圖換成 C 調指型" width="1800" height="650" loading="lazy"></button>
-    <span class="mk" style="left:16.1%;top:4.8%">1</span><span class="mk" style="left:20.3%;top:4.8%">2</span><span class="mk" style="left:34.5%;top:40%">3</span><span class="mk" style="left:35.4%;top:57%">4</span></div></div></figure>
+    <span class="mk" style="left:16.1%;top:4.8%">1</span><span class="mk" style="left:20.3%;top:4.8%">2</span><span class="mk" style="left:34.5%;top:44%">3</span><span class="mk" style="left:35.4%;top:57%">4</span></div></div></figure>
   <ol class="legend">
     <li><b class="n">1</b><span><b>Capo</b>：選夾第幾格。</span></li>
     <li><b class="n">2</b><span><b>換指型（音高不變）</b>：聽起來還是原調，和弦換成好按的指型。截圖是 D 調夾 2，改按 C 調指型。<b>升音高（指型不變）</b>：和弦照譜按，夾上去整首變高。</span></li>
@@ -290,32 +290,31 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 
   <h2 id="subst">和弦替代與過渡和弦</h2>
   <div class="two">
-    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/subst.jpg" alt="和弦替代視窗：本曲和弦各有一個替代選單與套用鈕，下方是整段換進行試聽與過渡和弦" width="966" height="1050" loading="lazy"></button></div></figure>
+    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/subst.jpg" alt="和弦替代視窗：本曲和弦各有一個替代選單與套用鈕，下方是整段換進行試聽與過渡和弦" width="950" height="1035" loading="lazy"></button></div></figure>
     <div>
       <p>依本曲原調的級數判斷每個和弦的功能，列出常見的「更好聽」替代。</p>
       <h3>本曲和弦</h3>
-      <p>每個和弦一列，寫著出現幾處。從選單挑一個替代（例如 F → Fadd9、Dm → Dm7）按「套用」，左邊文字直接改寫；勾「同名和弦一起換」會整首一起換。上方「復原全部替代」可以全部退回。</p>
+      <p>每個和弦一列，寫著出現幾處。從選單挑一個替代（例如 D → Dadd9、Em7 → Em9）按「套用」，左邊文字直接改寫；勾「同名和弦一起換」會整首一起換。上方「復原全部替代」可以全部退回。</p>
       <h3>整段換進行試聽</h3>
       <p>選一段，換成另一個和弦進行，先按「▶ 試聽」循環聽，和「▶ 聽原本」比一比，喜歡再「套用到文字」。不套用就不會動到文字。</p>
       <h3>過渡和弦</h3>
-      <p>在兩個和弦之間插入一個，讓低音一階一階走，例如 F → C/E → Dm。「插入」會把它放在前一個和弦之後，同一小節各佔一半。</p>
+      <p>在兩個和弦之間插入一個，讓低音一階一階走，例如 D → D/F♯ → G。「插入」會把它放在前一個和弦之後，同一小節各佔一半。</p>
     </div>
   </div>
 
   <h2 id="library">曲庫</h2>
   <div class="two">
-    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/library.jpg" alt="曲庫視窗：上面是自己存的歌，有開啟與刪除；下面是內建譜例" width="975" height="734" loading="lazy"></button></div><figcaption>截圖裡的曲庫清單是示意資料。</figcaption></figure>
+    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/library.jpg" alt="曲庫視窗：自己存的歌，每首有開啟與刪除" width="975" height="364" loading="lazy"></button></div><figcaption>截圖裡的曲庫清單是示意資料。</figcaption></figure>
     <div>
       <p>編輯器右上角的「💾 儲存」把目前的歌存進曲庫。連著 MuSheefacT 伺服器時存在專案的 <code>data/library/</code>；用讀圖開啟的歌會連原稿圖片一起存（圖片太大時只存文字）。</p>
       <p>讀圖佇列勾「完成後自動存進曲庫」，每首辨識完就自動存，不用一首一首按。</p>
-      <p>下半部是內建譜例，開啟後可以改，也可以另存進曲庫。</p>
     </div>
   </div>
 
   <h2 id="export">匯入與匯出</h2>
   <div class="two even">
-    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/import-menu.jpg" alt="匯入選單：讀圖、開啟檔案、內建譜例四首、新的空白樂譜" width="495" height="551" loading="lazy"></button></div><figcaption><b>匯入 ▾</b>：讀圖、開啟 <code>.mst</code>／<code>.musheefact.html</code>、內建譜例、新的空白樂譜。</figcaption></figure>
-    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/export-menu.jpg" alt="匯出選單：PNG 每頁一張、PNG 長圖、PDF、MuSheefacT HTML、.mst、複製到剪貼簿" width="545" height="415" loading="lazy"></button></div><figcaption><b>匯出 ▾</b>：照目前的譜型、調和 Capo 輸出。</figcaption></figure>
+    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/import-menu.jpg" alt="匯入選單：讀圖、開啟檔案、新的空白樂譜" width="495" height="279" loading="lazy"></button></div><figcaption><b>匯入 ▾</b>：讀圖、開啟 <code>.mst</code>／<code>.musheefact.html</code>、新的空白樂譜。</figcaption></figure>
+    <figure class="shot"><div class="frame"><button class="zoom" type="button"><img src="img/export-menu.jpg" alt="匯出選單：PNG 每頁一張、PNG 長圖、PDF、MuSheefacT HTML、.mst、複製到剪貼簿" width="545" height="414" loading="lazy"></button></div><figcaption><b>匯出 ▾</b>：照目前的譜型、調和 Capo 輸出。</figcaption></figure>
   </div>
   <div class="scroll"><table>
     <thead><tr><th>格式</th><th>用途</th></tr></thead>
@@ -343,21 +342,21 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
   <h2 id="format">格式速查</h2>
   <p>不想看介面也能直接寫。一個最小的例子：</p>
   <pre><code><span class="k">mst:</span> 2
-<span class="k">title:</span> 若有人在基督裡
+<span class="k">title:</span> 晨光小徑
 <span class="k">key:</span> D          <span class="cm"># 旋律用級數，換調只改這裡</span>
 <span class="k">time:</span> 4/4
-<span class="k">tempo:</span> 74
+<span class="k">tempo:</span> 84
 <span class="k">strum:</span> B-DU-UDU  <span class="cm"># D下刷 U上刷 B根音 b第二低音 X切音 -不彈</span>
 <span class="k">chord:</span> G/A = x00003
 
 [Verse]
-| <span class="c">[Bm7]</span> 1 1_ <span class="c">[A/C#]</span> 2. 5,_ 4_~ | <span class="c">[D]</span> 4_ 3_~ 3 - 0_ 1_ |   <span class="s"># ? 第 2 小節附點不確定</span>
-<span class="w">w:</span> 我來到主座前， 生命交由祢掌權，
-<span class="w">lh:</span> | 7,, - 6,, - | 1, - - - |
+| <span class="c">[D]</span> 3 3_ <span class="c">[A/C#]</span> 2. 1_ 2_~ | <span class="c">[Bm7]</span> 2_ 1_~ 1 - 0_ 5,_ |   <span class="s"># ? 第 2 小節附點不確定</span>
+<span class="w">w:</span> 沿著晨光的 小徑，
+<span class="w">lh:</span> | 1, - 7,, - | 6,, - - - |
 
-[Chorus x2 @tempo=78]
-| <span class="c">[G]</span> 5_ 3_ 2__ 3__ 3_~ 3 3__ 5_ 5__~ | <span class="c">[D/F#]</span> 5_ 3_ ( 2_ 1 ) 5,_ 6,_ | <span class="c">[D]</span> 1^ - &lt;Fine&gt; :|
-<span class="w">w:</span> 在基督裡， 若有人 在基督裡， 他是 全新的人，
+[Chorus x2 @tempo=88]
+| <span class="c">[G]</span> 6_ 6_ 5__ 6__ 1'_~ 1' 1'__ 7_ 6__~ | <span class="c">[D/F#]</span> 6 5_ ( 3_ 2 ) 1_ 2_ | <span class="c">[D]</span> 1^ - - - &lt;Fine&gt; :|
+<span class="w">w:</span> 太陽升起來 照亮了 山， 新的一天，
 
 &gt;&gt; Chorus x2</code></pre>
   <div class="scroll"><table>
