@@ -20,6 +20,7 @@
     else if (n.stacked && n.stacked.length) t = [n].concat(n.stacked).map(pitchTxt).join('+') + durTxt(n) + articTxt(n);
     else t = pitchTxt(n) + durTxt(n) + articTxt(n);
     if (n.tie && !n.tieOnExt && !n.tieImplicit && n.kind !== 'rest') t += '~';
+    if (n.beam) t += n.beam === 'join' ? '=' : ';';
     return t;
   }
   /** grace notes may be trimmed objects {degree, acc, oct, underscores, stacked?} (Python shape) */

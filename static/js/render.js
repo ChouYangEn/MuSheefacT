@@ -138,6 +138,44 @@
     return groups;
   }
 
+  /** a section that starts mid-measure: the first measure opens with notes whose lyrics are all explicit `_` (the tail of
+   *  the previous section, e.g. an intro's last beats) and the words begin later in that measure → that first worded note */
+  const TICKS_OF = { w: 192, h: 96, q: 48, '8': 24, '16': 12, '32': 6, '64': 3 };
+  /** beam groups by beat position (VexFlow's generateBeams drifts after a dotted quarter): notes shorter than a
+   *  quarter that start and end inside the same beat (dotted quarter in x/8 compound time) are beamed; rests break a
+   *  beam; MST `=` on a note forces a join with the next note, `;` breaks after it. items: [{sn, n, start, dur, last, beamable}] */
+  function beamGroups(items, tsig, offset) {
+    const unit = tsig.den === 8 && tsig.num % 3 === 0 ? 72 : (tsig.den === 8 ? 48 : 192 / tsig.den);
+    const groups = [];
+    let g = [], gUnit = null, prev = null;
+    const close = () => { if (g.length > 1) groups.push(g.map(x => x.sn)); g = []; gUnit = null; };
+    for (const it of items) {
+      if (!it.beamable) { close(); prev = it; continue; }
+      const st = it.start + offset, u = Math.floor((st + 1e-6) / unit), inside = st + it.dur <= (u + 1) * unit + 1e-6;
+      const forced = prev && prev.beamable && g.length && prev.last && prev.n.beam === 'join';
+      const broke = prev && prev.last && prev.n.beam === 'break';
+      if (g.length && !forced && (broke || gUnit === null || u !== gUnit || !inside)) close();
+      if (!g.length) gUnit = inside ? u : null; // a note crossing the beat only joins by hand (`=`)
+      g.push(it);
+      prev = it;
+    }
+    close();
+    return groups;
+  }
+  function sectionStartNote(line, measures) {
+    const m = measures[0];
+    if (!m || !line.lyrics || !line.lyrics.length) return null;
+    const nV = line.lyrics.length;
+    let skipped = 0;
+    for (const n of m.notes) {
+      if (n.kind !== 'note') continue;
+      const ls = Array.from({ length: nV }, (_, vi) => n.lyric && n.lyric[vi]);
+      if (ls.some(l => l && l.text)) return skipped ? n : null;
+      if (ls.some(l => l && l.ext)) return null;          // a melisma before the words: not a clear pickup
+      if (ls.some(l => l && l.empty)) skipped++;           // explicit `_`; notes taking no word (tied-to) are neutral
+    }
+    return null;
+  }
   function sectionLabelBox(g, x, y, name) {
     const w = S.measure(name, 12, S.FONT_SANS, 'bold') + 10;
     S.rect(g, x, y - 13, w, 18, { stroke: '#111', width: 1, fill: '#fff' });
@@ -354,7 +392,6 @@
     applyV2Needs(line, measures);
     let mw = measureWidths(sub, CONTENT_W, 'staff', extras);
     const keyName = dc.toKey.mode === 'minor' ? dc.toKey.name : dc.toKey.tonic;
-    const beamGroups = song.time.den === 8 ? [new VF.Fraction(3, 8)] : [new VF.Fraction(1, 4)];
     const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
     const LYRIC_PX = lyricPxFor(k);
 
@@ -381,7 +418,8 @@
         stave.setEndBarType(be === ':|' ? BT.REPEAT_END : be === ':|:' ? BT.REPEAT_BOTH : be === '||' ? BT.DOUBLE : be === '|]' ? BT.END : BT.SINGLE);
         if (vctx) stave.setContext(vctx).draw();
         const makeNotes = (notes, isV2, dir) => {
-          const vfNotes = [];
+          const vfNotes = [], beamItems = [];
+          let pos = 0;
           const tupletGroups = new Map();
           notes.forEach(n => {
             const parts = vfDurations(n.ticks);
@@ -410,6 +448,9 @@
                 }
               }
               sn._mst = n;
+              const dt = TICKS_OF[p.dur] * (p.dots ? 1.5 : 1) * (n.tuplet ? n.tuplet.den / n.tuplet.num : 1);
+              beamItems.push({ sn, n, start: pos, dur: dt, last: pi === parts.length - 1, beamable: n.kind !== 'rest' && TICKS_OF[p.dur] < 48 });
+              pos += dt;
               list.push(sn); vfNotes.push(sn);
             });
             (isV2 ? v2Vf : noteVf).set(n, list);
@@ -427,8 +468,9 @@
           const tuplets = [];
           tupletGroups.forEach(tg => tuplets.push(new VF.Tuplet(tg.notes, { num_notes: tg.info.num, notes_occupied: tg.info.den })));
           VF.Accidental.applyAccidentals([voice], keyName);
-          const bg = tsig.den === 8 ? [new VF.Fraction(3, 8)] : [new VF.Fraction(1, 4)];
-          const beams = VF.Beam.generateBeams(vfNotes, dir ? { groups: bg, stem_direction: dir } : { groups: bg, maintain_stem_directions: false });
+          const full = (tsig.num * 192) / tsig.den;
+          const offset = pos < full - 0.5 && kIdx === 0 && isSongStart && line.measures.indexOf(m) === 0 ? full - pos : 0; // a pickup measure ends on the barline
+          const beams = beamGroups(beamItems, tsig, offset).map(g => new VF.Beam(g, !dir));
           return { voice, vfNotes, beams, tuplets };
         };
         const kIdx = line.measures.indexOf(m);
@@ -499,7 +541,8 @@
       h,
       needsSplit,
       draw(g0, pageIdx, pageY) {
-        if (sectionName) sectionLabelBox(g0, 0, 13, sectionName);
+        const startNote = sectionName ? sectionStartNote(line, measures) : null;
+        if (sectionName && !startNote) sectionLabelBox(g0, 0, 13, sectionName);
         const g = labelRow ? S.group(g0, { transform: `translate(0,${labelRow})` }) : g0;
         const holder = document.createElement('div');
         const renderer = new VF.Renderer(holder, VF.Renderer.Backends.SVG);
@@ -611,6 +654,7 @@
             const list = noteVf.get(n);
             const nx = noteX(list[0]) + 5.5 * k;
             n._pos = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + labelRow + staveY + 20 * k, sysTop: pageY + PAGE.mt, sysH: h, staveTop: pageY + PAGE.mt + labelRow + staveY, staveH: 40 * k, headY: pageY + PAGE.mt + labelRow + (list[0].getYs ? list[0].getYs()[0] * k : staveY + 20 * k), w: Math.max(14, (n._slot ? n._slot.total : 20) * (mw.scale || 1)) };
+            if (n === startNote) sectionLabelBox(g0, Math.max(0, nx - 8), 13, sectionName);
             n._lyricPos = [];
             if (opts.showLyrics !== false && n.kind === 'note') for (let vi = 0; vi < nVerses; vi++) {
               const l = n.lyric && n.lyric[vi];
@@ -1320,5 +1364,5 @@
   const VIEWS = {};
   function registerView(name, impl) { VIEWS[name] = impl; }
   const measureTicks = (t) => t.num * (Q * 4 / t.den);
-  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
+  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
 })(typeof window !== 'undefined' ? window : globalThis);

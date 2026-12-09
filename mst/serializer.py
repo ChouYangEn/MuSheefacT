@@ -32,6 +32,11 @@ def _tok_tilde(n: dict[str, Any]) -> str:
     return "~" if n.get("tie") and not n.get("tieImplied") and not n.get("tieOnExt") else ""
 
 
+def _beam(n: dict[str, Any]) -> str:
+    """manual beaming suffix: `=` join to the next note, `;` break after this one"""
+    return {"join": "=", "break": ";"}.get(n.get("beam") or "", "")
+
+
 def note_text(n: dict[str, Any]) -> str:
     """One note/rest/slash/x token as written in a melody line."""
     kind = n["kind"]
@@ -39,13 +44,13 @@ def note_text(n: dict[str, Any]) -> str:
         return "-" + _tok_tilde(n)
     artic = "".join(ARTIC_CHAR.get(a, "") for a in n.get("artic") or [])
     if kind == "rest":
-        return "0" + _dur(n) + artic  # a rest may carry a fermata: 0^
+        return "0" + _dur(n) + artic + _beam(n)  # a rest may carry a fermata: 0^
     if kind == "slash":
-        return "/" + _dur(n) + _tok_tilde(n)
+        return "/" + _dur(n) + _tok_tilde(n) + _beam(n)
     if kind == "x":
-        return "x" + _dur(n)
+        return "x" + _dur(n) + _beam(n)
     pitches = [n] + list(n.get("stacked") or [])
-    return "+".join(pitch_text(p) for p in pitches) + _dur(n) + artic + _tok_tilde(n)
+    return "+".join(pitch_text(p) for p in pitches) + _dur(n) + artic + _tok_tilde(n) + _beam(n)
 
 
 def _grace_text(gs: list[dict[str, Any]]) -> str:

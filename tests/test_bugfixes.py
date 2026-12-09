@@ -439,3 +439,13 @@ def test_library_post_never_overwrites_same_title(client):
     ids = {r["id"] for r in client.get("/api/library").get_json()["items"]}
     assert {a["id"], b["id"]} <= ids
     assert client.post("/api/library", json={}).status_code == 400
+
+
+def test_manual_beam_marks_parse_and_roundtrip():
+    from mst.parser import parse
+    from mst.serializer import serialize
+    s = parse("key: C\n\n| 5. 6_; 5_ 1__= 1__~= 1_ 3_ |\n")
+    notes = [ln for ln in s["sections"][0]["lines"] if ln.get("measures")][0]["measures"][0]["notes"]
+    assert not s["warnings"]
+    assert [n.get("beam") or "" for n in notes] == ["", "break", "", "join", "join", "", ""]
+    assert "| 5. 6_; 5_ 1__= 1__~= 1_ 3_ |" in serialize(s)

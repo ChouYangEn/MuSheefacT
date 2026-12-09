@@ -805,6 +805,9 @@ class _LineParser:
 
     def add_note(self, n: dict[str, Any], tk: dict[str, Any] | None) -> None:
         st = self.state
+        if getattr(self, "pending_beam", None):
+            n["beam"] = self.pending_beam
+            self.pending_beam = None
         if tk:
             n["src"] = {"ln": self.ln, "a": tk["a"], "b": tk["b"]}
         n["tick"] = num(self.tick)
@@ -906,6 +909,9 @@ class _LineParser:
             self.add_note(n, tk)
             return
         self.flush_chords(self.tick, Q)
+        if getattr(self, "pending_beam", None):
+            last["beam"] = self.pending_beam
+            self.pending_beam = None
         last["ext"] = (last.get("ext") or 0) + 1
         last["ticks"] = num(last["ticks"] + Q)
         last.setdefault("extTicks", []).append(num(self.tick))
@@ -920,6 +926,12 @@ class _LineParser:
 
     def on_raw(self, tk: dict[str, Any]) -> None:
         v = tk["v"]
+        self.pending_beam = None
+        # manual beaming: trailing `=` joins this note's beam to the next note, `;` breaks it after this note
+        if len(v) > 1 and v[-1] in "=;":
+            self.pending_beam = "join" if v[-1] == "=" else "break"
+            v = v[:-1]
+            tk = dict(tk, v=v)
         if self.in_grace:
             self.on_grace_note(tk)
             return

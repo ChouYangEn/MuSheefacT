@@ -324,6 +324,16 @@ section('regressions');
   ['| 1 2 0^ 0_ 0_ |', '| {g 5_.} 1 2 3 4 |', '| {g 5! 6_*} 1 2 3 4 |', '[Verse]\nstrum: D-DU-UDU  # main\n| 1 2 3 4 |'].forEach(t => eq(norm(SER.serialize(P.parse(t))), t, 'round-trip ' + JSON.stringify(t)));
 }
 
+/* ---------------- manual beam marks `=` / `;` ---------------- */
+section('beam marks');
+{
+  const s = G.MstParser.parse('key: C\n\n| 5. 6_; 5_ 1__= 1__~= 1_ 3_ |\n');
+  const notes = s.sections[0].lines.find(l => l.measures).measures[0].notes;
+  eq(s.warnings.length, 0, 'beam marks parse without warnings');
+  eq(notes.map(n => n.beam || ''), ['', 'break', '', 'join', 'join', '', ''], 'beam marks land on their notes');
+  ok(G.MstSerializer.serialize(s).includes('| 5. 6_; 5_ 1__= 1__~= 1_ 3_ |'), 'serializer writes the beam marks back');
+}
+
 /* ---------------- read queue: grouping dropped images by file name ---------------- */
 section('readqueue.groupFiles');
 {

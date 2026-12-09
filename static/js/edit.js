@@ -348,7 +348,8 @@
       if (us || dots) { ctx.toast('這是接續上一小節的延長線「-」，只能是整拍；要改成其他長度請先把它改成音符（按 1–7）'); return false; }
       head = '-';
     } else head = noteToken(n, override);
-    const edits = [{ ln, a: n.src.a, b: n.src.b, str: head + (tie && !ext ? '~' : '') }];
+    const beam = override.beam !== undefined ? override.beam : n.beam; // manual beam mark `=` / `;` stays on the head token
+    const edits = [{ ln, a: n.src.a, b: n.src.b, str: head + (tie && !ext ? '~' : '') + (beam === 'join' ? '=' : beam === 'break' ? ';' : '') }];
     const row = lines()[ln] || '';
     const keep = Math.min(ext, oldExt.length);
     for (let i = 0; i < keep; i++) edits.push({ ln, a: oldExt[i].a, b: oldExt[i].b, str: '-' + (tie && i === ext - 1 ? '~' : '') });
@@ -400,6 +401,12 @@
     const nt = v * 1.5, cap = measureCap(o);
     if (nt > cap) { ctx.toast(`${DUR_NAME[v]}加附點＝${fmtBeats(nt)} 拍，超過小節（${fmtBeats(cap)} 拍）`); return; }
     setTotalTicks(o, nt);
+  }
+  /** manual beaming: `=` joins this note's beam to the next note, `;` breaks it after this note (click again = automatic) */
+  function setBeam(o, mode) {
+    const n = o.n; if (!n.src || n.isExt) return;
+    rewriteNote(o, { beam: n.beam === mode ? null : mode });
+    ctx.toast(n.beam === mode ? '改回自動連桁' : mode === 'join' ? '已和下一個音連在一起（=）' : '已在這個音後面斷開（;）');
   }
   function toggleTie(o) {
     const n = o.n;
@@ -468,6 +475,7 @@
     bar.appendChild(group(btn('▲', '音高往上（↑）', () => stepPitch(o, 1)), btn('▼', '音高往下（↓）', () => stepPitch(o, -1)), btn('8va', '高八度（Shift+↑）', () => rewriteNote(o, { oct: n.oct + 1 })), btn('8vb', '低八度（Shift+↓）', () => rewriteNote(o, { oct: n.oct - 1 })), btn('♯', '升記號', () => rewriteNote(o, { acc: n.acc === '#' ? '' : '#' }), n.acc === '#' ? 'on' : ''), btn('♭', '降記號', () => rewriteNote(o, { acc: n.acc === 'b' ? '' : 'b' }), n.acc === 'b' ? 'on' : '')));
     const bd = baseOf(totalTicks(n));
     bar.appendChild(group(...DUR.map(([t, g]) => btn(g, `${t === 192 ? '全' : t === 96 ? '二分' : t === 48 ? '四分' : t === 24 ? '八分' : '十六分'}音符`, () => setDuration(o, t), bd.v === t ? 'on' : '')), btn('·', '附點：再加一半（二分附點＝3 拍）', () => toggleDot(o), bd.dotted ? 'on' : ''), btn('⌒', n.tiedFrom && !n.tie ? '拿掉連到這個音的連結線' : '連結線到下一個音（~）', () => toggleTie(o), (n.tie || n.tiedFrom) ? 'on' : ''), (n.slurStart || n.slurCont || n.slurEnd || n.inSlur) ? btn('(⌒)', '移除這條圓滑線', () => removeSlur(o), 'on') : null));
+    if (n.head < 48 && !n.isExt) bar.appendChild(group(btn('⌐¬', '符槓連到下一個音（=）；再按一次改回自動', () => setBeam(o, 'join'), n.beam === 'join' ? 'on' : ''), btn('⌐ ¬', '符槓在這個音後面斷開（;）；再按一次改回自動', () => setBeam(o, 'break'), n.beam === 'break' ? 'on' : '')));
     bar.appendChild(group(btn('𝄽', '變休止符 / 變回音（0）', () => toggleRest(o), n.kind === 'rest' ? 'on' : ''), btn('½', '切成兩個一半的音', () => splitNote(o)), btn('＋', '在後面插入一個音', () => insertAfter(o)), btn('[C]', '在這個音加和弦', () => addChordAt(o)), btn('✕', '刪除這個音（Delete）', () => deleteNote(o), 'danger')));
     if (noteRange && noteRange.ln === o.line.src) {
       const { list } = rangeNotes();

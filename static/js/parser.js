@@ -519,8 +519,10 @@
       tick = 0;
       lastNote = null;
     }
+    let pendingBeam = null; // `=` / `;` suffix of the token being read
     function addNote(n, tk) {
       if (tk) n.src = { ln, a: tk.a, b: tk.b };
+      if (pendingBeam) { n.beam = pendingBeam; pendingBeam = null; }
       if (grace) { // grace notes take no time; they attach to the next real note
         n.grace = true; n.tick = tick; n.ticks = 0; n.id = ++state.noteId;
         grace.push(n);
@@ -593,7 +595,11 @@
       if (tk.t === '{') { tuplet = { num: tk.num, den: tk.den || (tk.num === 3 ? 2 : (tk.num === 5 || tk.num === 6 || tk.num === 7 ? 4 : 2)), id: ++tupletId, explicitDen: !!tk.den }; continue; }
       if (tk.t === '}') { if (grace) { pendingGrace = (pendingGrace || []).concat(grace); grace = null; } else tuplet = null; continue; }
       if (tk.t === 'err') { warn(ln, '無法解析：' + tk.v); continue; }
-      const v = tk.v;
+      let v = tk.v;
+      pendingBeam = null;
+      // manual beaming: trailing `=` joins this note's beam to the next note, `;` breaks it after this note
+      const bmk = /^(.+?)([=;])$/.exec(v);
+      if (bmk) { v = bmk[1]; pendingBeam = bmk[2] === '=' ? 'join' : 'break'; }
       let m;
       if ((m = EXT_RE.exec(v))) {
         if (grace) { warn(ln, '裝飾音 {g …} 裡不能用延長 -'); continue; }
@@ -606,6 +612,7 @@
           addNote(n, tk);
         } else {
           flushChords(tick, Q);
+          if (pendingBeam) { lastNote.beam = pendingBeam; pendingBeam = null; }
           lastNote.ext = (lastNote.ext || 0) + 1;
           lastNote.ticks += Q;
           lastNote.extTicks = lastNote.extTicks || [];
