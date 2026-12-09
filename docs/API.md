@@ -91,9 +91,10 @@ POST /api/chords/analyze {"text": "..."}
 
 | 方法 路徑 | 說明 |
 |---|---|
-| `GET /api/library?q=` | `{items:[{id,title,subtitle,key,tags,format,file,updated,updatedAt,source_images?}]}` |
+| `GET /api/library?q=` | `{items:[{id,title,subtitle,key,tags,format,file,updated,updatedAt,source_images?,source_image_urls?}]}`；`source_images` 是檔名（例 `01-image1.png`），`source_image_urls` 是同順序的 URL（`/api/library/<id>/images/<name>`） |
 | `GET /api/library/<id>` | 上面欄位＋`text`／`mst` |
-| `PUT /api/library/<id>` | body `{mst \| text, images?: ["data:image/png;base64,..." \| {name,data}]}` → 存檔（圖片存在 `<id>.images/`；只收 png/jpg/webp/gif，副檔名不在白名單就依內容改成正確副檔名；不是圖片 400，且不會寫入 .mst） |
+| `GET /api/library/<id>/images/<name>` | 原圖檔案（依副檔名給 `image/*`）；`<name>` 必須在該曲的 `source_images` 裡，否則 404 |
+| `PUT /api/library/<id>` | body `{mst \| text, images?: ["data:image/png;base64,..." \| "01-image1.png" \| {name, data?}]}` → 存檔（新圖存在 `<id>.images/`；只收 png/jpg/webp/gif，副檔名不在白名單就依內容改成正確副檔名；data URL 不是圖片 400，且不會寫入 .mst）。`images` 裡的純檔名或只有 `name` 的物件代表「保留已存的這張」（不在清單上的名字忽略）；結果＝保留的＋新上傳的（新圖編號接在後面，不會覆蓋），沒列到的舊圖會刪除。沒給 `images`（或全部無效）時已存的圖不變 |
 | `DELETE /api/library/<id>` | `{deleted:true,id}`；不存在 404 |
 
 id 會被正規化（小寫、非 `\w-` 換成 `-`），不會跳出曲庫資料夾；正規化後是空的（例 `..`、`!!!`）一律 400（GET／PUT／DELETE）。

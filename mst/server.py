@@ -239,26 +239,49 @@ def _register_chords(app: Flask) -> None:
 
 
 def _lib_out(e: dict[str, Any]) -> dict[str, Any]:
+    from urllib.parse import quote
     meta = e.get("meta", e)
     out = {**meta, "updatedAt": int(meta.get("updated", 0)) * 1000}
+    if meta.get("source_images"):
+        out["source_image_urls"] = [f"/api/library/{quote(meta['id'])}/images/{quote(n)}" for n in meta["source_images"]]
     if "text" in e:
         out.update(text=e["text"], mst=e["text"])
     return out
 
 
-def _decode_images(items: Any) -> list[tuple[str, bytes]]:
-    out = []
+def _decode_images(items: Any) -> tuple[list[tuple[str, bytes]], list[str]]:
+    """-> (new images [(name, bytes)], names of stored images to keep).
+
+    Data URLs are new uploads (a non-image payload is rejected later with 400). A bare string / ``{name}`` without
+    a payload is a reference to an already stored image, unless it is strict base64 of a real image.
+    """
+    new: list[tuple[str, bytes]] = []
+    keep: list[str] = []
     for i, it in enumerate(items or []):
         name, data = f"image{i + 1}.png", it
         if isinstance(it, dict):
             name, data = str(it.get("name") or name), it.get("data") or it.get("dataUrl") or ""
-        if isinstance(data, str):
-            m = re.match(r"^data:[^;]+;base64,(.*)$", data, re.S)
-            try:
-                out.append((name, base64.b64decode(m.group(1) if m else data)))
-            except ValueError:
+            if not data and it.get("name"):
+                keep.append(name)
                 continue
-    return out
+        if not isinstance(data, str):
+            continue
+        m = re.match(r"^data:[^;,]*;base64,(.*)$", data, re.S)
+        if m:
+            try:
+                new.append((name, base64.b64decode(m.group(1))))
+            except ValueError:
+                abort(400, description=f"圖片 {name} 的 base64 無法解碼")
+            continue
+        try:
+            raw = base64.b64decode(data, validate=True)
+        except ValueError:
+            raw = b""
+        if raw and L.image_kind(raw):
+            new.append((name, raw))
+        else:
+            keep.append(data)  # e.g. "01-image1.png" re-sent by the client
+    return new, keep
 
 
 def _lib_id(sid: str) -> str:
@@ -290,10 +313,18 @@ def _register_library(app: Flask) -> None:
         if not text:
             abort(400, description="缺少欄位：mst（或 text）")
         try:
-            e = L.save(text, sid, _decode_images(b.get("images") or b.get("source_images")))
+            new, keep = _decode_images(b.get("images") or b.get("source_images"))
+            e = L.save(text, sid, new, keep)
         except ValueError as exc:  # bad id / not an image
             abort(400, description=str(exc))
         return jsonify(_lib_out(e))
+
+    @app.get("/api/library/<sid>/images/<name>")
+    def lib_image(sid: str, name: str):  # type: ignore[no-untyped-def]
+        p = L.image_path(_lib_id(sid), name)
+        if not p:
+            abort(404, description=f"曲庫 {sid} 沒有圖片 {name}")
+        return send_from_directory(p.parent, p.name)
 
     @app.delete("/api/library/<sid>")
     def lib_delete(sid: str):  # type: ignore[no-untyped-def]

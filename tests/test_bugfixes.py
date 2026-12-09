@@ -386,3 +386,44 @@ def test_tools_manifest_bad_format(client):
     assert client.get("/api/tools-manifest").status_code == 200
     with pytest.raises(ValueError):
         __import__("mst.ai.design", fromlist=["manifest"]).manifest("bogus")
+
+
+# ---- K: library source images are served; re-sent names keep stored images
+
+def _durl(data):
+    return "data:image/png;base64," + base64.b64encode(data).decode()
+
+
+def test_library_image_route_and_urls(client):
+    png = _real_png()
+    r = client.put("/api/library/k-song", json={"mst": "title: K\n", "images": [_durl(png)]}).get_json()
+    assert r["source_images"] == ["01-image1.png"]
+    assert r["source_image_urls"] == ["/api/library/k-song/images/01-image1.png"]
+    got = client.get("/api/library/k-song").get_json()
+    assert got["source_image_urls"] == r["source_image_urls"]
+    assert client.get("/api/library").get_json()["items"][0]["source_image_urls"] == r["source_image_urls"]
+    img = client.get(got["source_image_urls"][0])
+    assert img.status_code == 200 and img.data == png and img.mimetype == "image/png"
+    for bad in ("../k-song.mst", "..%2Fk-song.mst", "index.json", "02-image2.png", "%2e%2e"):
+        assert client.get(f"/api/library/k-song/images/{bad}").status_code == 404, bad
+    assert client.get("/api/library/%21%21/images/01-image1.png").status_code == 400
+    assert client.get("/api/library/nope/images/01-image1.png").status_code == 404
+
+
+def test_put_resent_names_keep_images(client):
+    png = _real_png()
+    client.put("/api/library/k-song", json={"mst": "title: K\n", "images": [_durl(png), _durl(png)]})
+    names = client.get("/api/library/k-song").get_json()["source_images"]
+    assert names == ["01-image1.png", "02-image2.png"]
+    # client re-sends the bare stored names (and a bogus one): nothing is decoded / overwritten
+    r = client.put("/api/library/k-song", json={"mst": "title: K2\n", "images": names + ["10-image10.png"]}).get_json()
+    assert r["source_images"] == names
+    assert client.get(r["source_image_urls"][1]).data == png
+    # names as {name} objects + one new upload: new file numbered after the kept ones
+    r = client.put("/api/library/k-song", json={"mst": "title: K3\n",
+                                               "images": [{"name": names[1]}, {"name": "new.png", "data": _durl(png)}]}).get_json()
+    assert r["source_images"] == ["02-image2.png", "03-new.png"]
+    assert sorted(p.name for p in (L.root() / "k-song.images").iterdir()) == ["02-image2.png", "03-new.png"]
+    # no images field: unchanged
+    r = client.put("/api/library/k-song", json={"mst": "title: K4\n"}).get_json()
+    assert r["source_images"] == ["02-image2.png", "03-new.png"]

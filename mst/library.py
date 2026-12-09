@@ -121,25 +121,51 @@ def _image_name(i: int, name: str, data: bytes) -> str:
     return f"{i + 1:02d}-{stem.lower()}{suffix}"
 
 
-def save(text: str, song_id: str | None = None, images: list[tuple[str, bytes]] | None = None) -> dict[str, Any]:
-    """Create/overwrite a song. images = [(filename, bytes)] stored under <id>.images/ (source scans)."""
+def _image_no(name: str) -> int:
+    m = re.match(r"^(\d+)-", name)
+    return int(m.group(1)) if m else 0
+
+
+def save(text: str, song_id: str | None = None, images: list[tuple[str, bytes]] | None = None,
+         keep_images: list[str] | None = None) -> dict[str, Any]:
+    """Create/overwrite a song. images = [(filename, bytes)] stored under <id>.images/ (source scans).
+
+    ``keep_images`` = stored names to retain (unknown names ignored). Without new images and without
+    ``keep_images`` the stored images are left as they are; otherwise the result is kept + new (new files are
+    numbered after the kept ones, so they never overwrite them) and files no longer listed are removed.
+    """
     sid = safe_id(song_id) if song_id else new_id(text)
-    planned = [(_image_name(i, name, data), data) for i, (name, data) in enumerate(images or [])]  # validate first
+    idx = load_index()
+    old_imgs = list(idx["songs"].get(sid, {}).get("source_images") or [])
+    kept = [n for n in dict.fromkeys(keep_images or []) if n in old_imgs]
+    start = max([_image_no(n) for n in kept] + [0])
+    planned = [(_image_name(start + i, name, data), data) for i, (name, data) in enumerate(images or [])]  # validate first
     (root() / f"{sid}.mst").write_text(text, encoding="utf-8", newline="")
     extra: dict[str, Any] = {}
-    if planned:
+    if planned or kept:
         img_dir = root() / f"{sid}.images"
         img_dir.mkdir(exist_ok=True)
         for safe, data in planned:
             (img_dir / safe).write_bytes(data)
-        extra["source_images"] = [safe for safe, _ in planned]
-    idx = load_index()
-    old = idx["songs"].get(sid, {})
-    if "source_images" in old and "source_images" not in extra:
-        extra["source_images"] = old["source_images"]
+        extra["source_images"] = kept + [safe for safe, _ in planned]
+        for p in img_dir.iterdir():
+            if p.is_file() and p.name not in extra["source_images"]:
+                p.unlink()
+    elif old_imgs:
+        extra["source_images"] = old_imgs
     idx["songs"][sid] = _entry(sid, text, extra)
     _save_index(idx)
     return idx["songs"][sid]
+
+
+def image_path(song_id: str, name: str) -> Path | None:
+    """Path of a stored source image, only if ``name`` is listed for the song (no traversal possible)."""
+    sid = safe_id(song_id)
+    entry = load_index()["songs"].get(sid) or {}
+    if name not in (entry.get("source_images") or []) or Path(name).name != name or name in (".", ".."):
+        return None
+    p = root() / f"{sid}.images" / name
+    return p if p.is_file() else None
 
 
 def delete(song_id: str) -> bool:
