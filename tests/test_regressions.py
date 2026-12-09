@@ -29,3 +29,16 @@ def test_header_keys_ignored_after_first_section():
 def test_section_name_ending_in_x_digit():
     s = parse("[Sax 2]\n| 1 2 3 4 |\n[Chorus x2]\n| 1 2 3 4 |\n")
     assert [(x["name"], x["repeat"]) for x in s["sections"]] == [("Sax 2", 1), ("Chorus", 2)]
+
+
+# -- 4. bar-initial "-" after a rest / slash / x does not resurrect the last pitched note
+def test_bar_start_ext_after_rest_is_rest():
+    from mst.serializer import serialize
+    for src in ("| 1 2 3 0 | - 5 5 5 |\n", "| 1 2 3 / | - 5 5 5 |\n", "| 1 2 3 x | - 5 5 5 |\n"):
+        s = parse(src)
+        first = s["sections"][0]["lines"][0]["measures"][1]["notes"][0]
+        assert first["kind"] == "rest" and first["isExt"], src
+        assert not s["sections"][0]["lines"][0]["measures"][0]["notes"][2].get("tie")
+        assert serialize(s) == src
+    first = parse("| 1 2 3 4 | - 5 5 5 |\n")["sections"][0]["lines"][0]["measures"][1]["notes"][0]
+    assert first["kind"] == "note" and first["degree"] == 4 and first["tiedFrom"]

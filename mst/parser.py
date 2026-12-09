@@ -798,6 +798,8 @@ class _LineParser:
                 st["lastPitchNote"] = n
         else:
             st["tiePending"] = False
+        # a bar-initial `-` only continues the previous note when nothing (rest / slash / x) came after it
+        st["extendable"] = kind == "note"
         self.flush_chords(self.tick, n["ticks"])
         self.cur["notes"].append(n)
         self.tick = num(self.tick + n["ticks"])
@@ -847,7 +849,7 @@ class _LineParser:
         st = self.state
         last = self.last_note
         if not last:
-            base = st.get("lastPitchNote")
+            base = st.get("lastPitchNote") if st.get("extendable") else None
             if base:
                 n: dict[str, Any] = {"kind": "note", "degree": base["degree"], "acc": base["acc"], "oct": base["oct"],
                                      "head": Q, "ext": 0, "dots": "", "underscores": 0, "tie": tilde, "isExt": True}

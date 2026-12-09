@@ -526,6 +526,8 @@
         // rest clears tie expectation
         state.tiePending = false;
       }
+      // a bar-initial `-` only continues the previous note when nothing (rest / slash / x) came after it
+      state.extendable = n.kind === 'note';
       flushChords(tick, n.ticks);
       cur.notes.push(n);
       tick += n.ticks;
@@ -574,7 +576,7 @@
         if (grace) { warn(ln, '裝飾音 {g …} 裡不能用延長 -'); continue; }
         if (!lastNote) {
           // extension at measure/line start: continuation of previous note (tied)
-          const base = state.lastPitchNote;
+          const base = state.extendable ? state.lastPitchNote : null;
           const n = base ? { kind: 'note', degree: base.degree, acc: base.acc, oct: base.oct, head: Q, ext: 0, dots: '', underscores: 0, tie: !!m[1], isExt: true } : { kind: 'rest', head: Q, ext: 0, dots: '', underscores: 0, isExt: true };
           if (base && base.stacked) n.stacked = base.stacked.map(p => Object.assign({}, p));
           if (base) { if (!base.tie) base.tieImplicit = true; base.tie = true; state.tiePending = true; }
