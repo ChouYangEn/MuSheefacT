@@ -184,8 +184,13 @@ def _deg_of(pc: int, tonic_pc: int, steps: list[int]) -> tuple[int, str]:
     iv = mod(pc - tonic_pc, 12)
     if iv in steps:
         return steps.index(iv) + 1, ""
+    if steps == MINOR_STEPS:
+        # minor: raised 3 / 6 / 7 (harmonic & melodic minor: C# F# G# in Am) are written #III #vi #vii
+        for i in (2, 5, 6):
+            if mod(steps[i] + 1, 12) == iv:
+                return i + 1, "#"
     for i, s in enumerate(steps):
-        if mod(s - 1, 12) == iv:
+        if i and mod(s - 1, 12) == iv:  # never "b1"
             return i + 1, "b"
     for i, s in enumerate(steps):
         if mod(s + 1, 12) == iv:

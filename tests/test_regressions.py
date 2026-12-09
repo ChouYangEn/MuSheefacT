@@ -213,6 +213,15 @@ def test_midi_time_signature_changes_and_tuplet_ticks():
     assert ons == [round(480 * k / 7) for k in range(7)] + [480, 960, 1440, 1920]
 
 
+# -- 8. minor-key chromatic numerals
+def test_minor_key_numerals():
+    from mst import theory as T
+    am = T.parse_key("Am")
+    got = [T.chord_to_numeral(T.parse_chord(n), am) for n in ["G#dim", "F#m7b5", "C#", "E", "G", "Bb", "Eb"]]
+    assert got == ["#viidim", "#vi7b5", "#III", "V", "VII", "bII", "bV"]
+    assert T.chord_to_numeral(T.parse_chord("Bb"), T.parse_key("C")) == "bVII"
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline
