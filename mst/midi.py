@@ -4,6 +4,7 @@ Channels / programs / velocities come from config ``export.midi``.
 """
 from __future__ import annotations
 
+import math
 import struct
 from typing import Any
 
@@ -31,15 +32,22 @@ def _track(events: list[tuple[int, int, bytes]]) -> bytes:
     body = bytearray()
     last = 0
     for t, _o, data in events:
+        t = _round(t)
         body += vlq(t - last) + data
         last = t
     body += vlq(0) + b"\xff\x2f\x00"
     return b"MTrk" + struct.pack(">I", len(body)) + bytes(body)
 
 
-def _note(t: int, dur: int, ch: int, note: int, vel: int) -> list[tuple[int, int, bytes]]:
+def _round(x: float) -> int:
+    return int(math.floor(x + 0.5))
+
+
+def _note(t: float, dur: float, ch: int, note: int, vel: int) -> list[tuple[int, int, bytes]]:
+    """Note on/off at ABSOLUTE ticks rounded once (tuplet / swing ticks are fractional), so deltas never drift."""
     note = max(0, min(127, note))
-    return [(t, 1, bytes([0x90 | ch, note, vel])), (t + max(1, dur), 0, bytes([0x80 | ch, note, 0]))]
+    on, off = _round(t), _round(t + dur)
+    return [(on, 1, bytes([0x90 | ch, note, vel])), (max(on + 1, off), 0, bytes([0x80 | ch, note, 0]))]
 
 
 def _meta_track(song: Song, scale: int, bpm: int, tl: dict[str, Any]) -> bytes:
@@ -48,13 +56,21 @@ def _meta_track(song: Song, scale: int, bpm: int, tl: dict[str, Any]) -> bytes:
     ev.append((0, 0, b"\xff\x03" + vlq(len(title)) + title))
     mpq = int(60_000_000 / max(1, bpm))
     ev.append((0, 0, b"\xff\x51\x03" + mpq.to_bytes(3, "big")))
-    t = song["time"]
-    den_pow = max(0, (t["den"]).bit_length() - 1)
-    ev.append((0, 0, bytes([0xFF, 0x58, 0x04, t["num"], den_pow, 24, 8])))
+    prev = None
+    for pm in tl["played"] or [{"start": 0, "time": song["time"]}]:
+        t = pm.get("time") or song["time"]
+        if t != prev:  # time signature at the start and wherever it changes (<3/4>, section @time=)
+            ev.append((pm["start"] * scale, 0, _time_sig(t)))
+            prev = t
     for pm in tl["played"]:
         for d in pm.get("tempo_changes", []):
             ev.append((d["tick"] * scale, 0, b"\xff\x51\x03" + int(60_000_000 / d["bpm"]).to_bytes(3, "big")))
     return _track(ev)
+
+
+def _time_sig(t: dict[str, int]) -> bytes:
+    den_pow = max(0, int(t["den"]).bit_length() - 1)
+    return bytes([0xFF, 0x58, 0x04, max(1, min(255, int(t["num"]))), den_pow, 24, 8])
 
 
 def _chord_pitches(name: str, octave: int) -> list[int]:

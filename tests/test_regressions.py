@@ -169,6 +169,50 @@ def test_pickup_strum_takes_pattern_tail():
     assert [s["tok"] for s in PT.strum_bar_steps("D-DU-UDU", 72, {"num": 4, "den": 4}, True, 192)] == ["U", "D", "U"]
 
 
+# -- 14 / 16. MIDI: time-signature changes, no tuplet drift
+def _midi_events(data):
+    import struct
+    i, tracks = 14, []
+    while i < len(data):
+        ln = struct.unpack(">I", data[i + 4:i + 8])[0]
+        tracks.append(data[i + 8:i + 8 + ln])
+        i += 8 + ln
+    out = []
+    for tr in tracks:
+        i = t = 0
+        ev = []
+        while i < len(tr):
+            d = 0
+            while True:
+                c = tr[i]
+                i += 1
+                d = (d << 7) | (c & 0x7F)
+                if not c & 0x80:
+                    break
+            t += d
+            st = tr[i]
+            if st == 0xFF:
+                ln = tr[i + 2]
+                ev.append((t, "meta", tr[i + 1], bytes(tr[i + 3:i + 3 + ln])))
+                i += 3 + ln
+            else:
+                ev.append((t, st, tr[i + 1]))
+                i += 2 if (st & 0xF0) in (0xC0, 0xD0) else 3
+        out.append(ev)
+    return out
+
+
+def test_midi_time_signature_changes_and_tuplet_ticks():
+    from mst.midi import song_to_midi
+    tr = _midi_events(song_to_midi(parse("time: 4/4\n| 1 2 3 4 | <3/4> 1 2 3 | 1 2 3 |\n"), click=False))
+    assert [(e[0], e[3][:2]) for e in tr[0] if e[2] == 0x58] == [(0, b"\x04\x02"), (1920, b"\x03\x02")]
+    tr = _midi_events(song_to_midi(parse("time: 4/4\n[A @time=3/4]\n| 1 2 3 |\n[B]\n| 1 2 3 4 |\n"), click=False))
+    assert [(e[0], e[3][:2]) for e in tr[0] if e[2] == 0x58] == [(0, b"\x03\x02"), (1440, b"\x04\x02")]
+    tr = _midi_events(song_to_midi(parse("tempo: 60\n| {7 1__ 2__ 3__ 4__ 5__ 6__ 7__} 1 2 3 | 1 - - - |\n"), click=False))
+    ons = [e[0] for e in tr[1] if e[1] == 0x90]
+    assert ons == [round(480 * k / 7) for k in range(7)] + [480, 960, 1440, 1920]
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline
