@@ -294,9 +294,16 @@
     else if (act === 'open-file') $('#fileOpen').click();
     else if (act === 'read-image') openImport();
   });
+  /** undo stacks / trial chord overrides belong to the previous song: drop them when another song replaces the text */
+  function resetSongUndo() {
+    state.dirtyApply = null; $('#btnUndoApply').style.display = 'none';
+    state.substUndo = []; $('#btnSubstUndo').disabled = true;
+    if (state.chordOverride) { state.chordOverride = null; if (PR.player.running) PR.stop(); }
+  }
   /** open text in the editor; applies the file's v2 display hints (views, capo-mode, transpose-display) */
   function openSongText(text, view) {
     el.editor.value = text; state.libId = null; state.key = ''; state.capo = 0; el.selCapo.value = '0'; state.sourceImages = [];
+    resetSongUndo();
     let hint = null;
     try { hint = P.parse(text); } catch (e) { hint = null; }
     if (hint) {
@@ -407,7 +414,7 @@
       if (res && res.model) { const n = $('#readerStatusNote'); if (n) n.textContent = '實際使用模型：' + res.model; }
       const append = $('#selReadInto').value === 'append' && el.editor.value.trim();
       if (append) el.editor.value = el.editor.value.replace(/\s+$/, '') + '\n\n' + mst;
-      else el.editor.value = mst;
+      else { el.editor.value = mst; resetSongUndo(); }
       state.libId = null;
       const urls = await Promise.all(readFiles.map(fileToDataUrl));
       state.sourceImages = append ? state.sourceImages.concat(urls) : urls;
@@ -578,7 +585,8 @@
     if (!state.song) return;
     const title = state.song.meta.title || '未命名';
     const rec = { title, key: state.song.key.name, mst: el.editor.value, id: state.song.meta.id || undefined };
-    const imgs = state.sourceImages.filter(Boolean); const bytes = imgs.reduce((a, u) => a + u.length, 0);
+    // only newly added images (data URLs) are uploaded; images already in the library are referenced by URL and kept server-side
+    const imgs = state.sourceImages.filter(u => typeof u === 'string' && /^data:/.test(u)); const bytes = imgs.reduce((a, u) => a + u.length, 0);
     if (imgs.length && bytes < 900000) rec.images = imgs;
     try {
       const r = await API.library.save(state.libId, rec);
@@ -621,7 +629,7 @@
           try {
             const full = it.mst || it.text ? it : await API.library.get(it.id);
             openSongText(full.mst || full.text || '');
-            state.libId = it.id; state.sourceImages = full.images || full.source_images || [];
+            state.libId = it.id; state.sourceImages = API.library.imageUrls(full, it.id);
             closeModal('#mLib');
           } catch (e) { toast('無法開啟：' + (e.message || e)); }
         });
@@ -658,7 +666,7 @@
   }
   $('#btnSpec').addEventListener('click', async () => {
     $('#specBody').innerHTML = '<p class="note">載入中…</p>'; openModal('#mSpec');
-    try { $('#specBody').innerHTML = mdToHtml(await API.spec()); } catch (e) { $('#specBody').innerHTML = '<p>（規格載入失敗：' + (e.message || e) + '）</p>'; }
+    try { $('#specBody').innerHTML = mdToHtml(await API.spec()); } catch (e) { const pe = document.createElement('p'); pe.textContent = '（規格載入失敗：' + (e.message || e) + '）'; $('#specBody').innerHTML = ''; $('#specBody').appendChild(pe); }
   });
   /* ---------- settings (read-only view of the public config) ---------- */
   $('#btnSettings').addEventListener('click', async () => {
@@ -942,7 +950,7 @@
     sg.passing.forEach(g => {
       const row = document.createElement('div'); row.className = 'pass-row';
       const b = document.createElement('b'); b.textContent = `${T.prettyChordName(g.from)} → ${T.prettyChordName(g.to)}`;
-      const ins = document.createElement('span'); ins.innerHTML = `插入 <b>${T.prettyChordName(g.insert)}</b>`;
+      const ins = document.createElement('span'); ins.appendChild(document.createTextNode('插入 ')); const insB = document.createElement('b'); insB.textContent = T.prettyChordName(g.insert); ins.appendChild(insB);
       const why = document.createElement('small'); why.textContent = g.why + `（${g.pairs.length} 處）`;
       const btn = document.createElement('button'); btn.className = 'btn small'; btn.textContent = '插入';
       btn.addEventListener('click', () => {
@@ -987,7 +995,8 @@
     plan.forEach((p, i) => {
       const sp = document.createElement('span'); sp.style.marginRight = '10px';
       const changed = p.name !== p.occ.name;
-      sp.innerHTML = `<b style="font-family:'Times New Roman',serif;color:${changed ? '#1a4f8a' : '#8a2a1a'}">${T.prettyChordName(p.occ.name)}</b>${changed ? ' → <b style="font-family:\'Times New Roman\',serif;color:#1f7a3a">' + T.prettyChordName(p.name) + '</b>' : ''}`;
+      const b0 = document.createElement('b'); b0.style.fontFamily = "'Times New Roman',serif"; b0.style.color = changed ? '#1a4f8a' : '#8a2a1a'; b0.textContent = T.prettyChordName(p.occ.name); sp.appendChild(b0);
+      if (changed) { sp.appendChild(document.createTextNode(' → ')); const b1 = document.createElement('b'); b1.style.fontFamily = "'Times New Roman',serif"; b1.style.color = '#1f7a3a'; b1.textContent = T.prettyChordName(p.name); sp.appendChild(b1); }
       box.appendChild(sp);
     });
     if (!names.length) { const sm = document.createElement('small'); sm.textContent = '（選一個進行，或自訂）'; box.appendChild(sm); }
@@ -998,7 +1007,8 @@
     if (!state.song) return;
     const { si, plan } = experimentPlan();
     const ov = new Map();
-    if (useOverride) plan.forEach(p => { if (p.name !== p.occ.name) ov.set(p.occ.ref, T.parseChord(p.name)); });
+    // keyed by source position: togglePractice() re-parses, so the chord objects of this plan would no longer match
+    if (useOverride) plan.forEach(p => { if (p.name !== p.occ.name && p.occ.src) ov.set(p.occ.src.ln + ':' + p.occ.src.a, T.parseChord(p.name)); });
     state.chordOverride = ov.size ? ov : null;
     if (!state.practice) togglePractice(true);
     el.selLoopSec.value = String(si); $('#optLoop').checked = true;
@@ -1015,7 +1025,9 @@
     pushSubstUndo(); state.chordOverride = null; if (PR.player.running) PR.stop();
     el.editor.value = SB.applyPlan(el.editor.value, plan); renderNow(); toast(`已套用：${n} 個和弦`); openSubst();
   });
-  $('#mSubst .close').addEventListener('click', () => { if (state.chordOverride) { state.chordOverride = null; if (PR.player.running) PR.stop(); } });
+  // every way of closing the dialog (×, backdrop, [data-close], closeModal) ends the trial progression
+  new MutationObserver(() => { if (!$('#mSubst').classList.contains('open')) clearChordOverride(); }).observe($('#mSubst'), { attributes: true, attributeFilter: ['class'] });
+  function clearChordOverride() { if (state.chordOverride) { state.chordOverride = null; if (PR.player.running) PR.stop(); } }
   function pushSubstUndo() { state.substUndo.push(el.editor.value); $('#btnSubstUndo').disabled = false; }
   $('#btnSubstUndo').addEventListener('click', () => { if (!state.substUndo.length) return; el.editor.value = state.substUndo[0]; state.substUndo = []; renderNow(); openSubst(); toast('已復原'); });
 

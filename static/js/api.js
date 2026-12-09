@@ -199,13 +199,25 @@
       if (await hasBackend()) { const d = await apiJson('GET', '/api/library/' + encodeURIComponent(id)); return d && d.song ? d.song : d; }
       return lsList().find(x => x.id === id) || null;
     },
-    /** rec: {title, key, mst, images?}; id null → new (slug of title / meta id) */
+    /** rec: {title, key, mst, images?}; id null → new: POST so the server picks a free id (never overwrites a same-titled song) */
     async save(id, rec) {
       const now = Date.now();
       if (await hasBackend()) {
-        const sid = id || slug(rec.id || rec.title);
-        const d = await apiJson('PUT', '/api/library/' + encodeURIComponent(sid), Object.assign({}, rec, { updatedAt: now }));
-        return Object.assign({ id: sid, source: 'api' }, d || {});
+        const body = Object.assign({}, rec, { updatedAt: now });
+        let sid = id, d;
+        if (sid) d = await apiJson('PUT', '/api/library/' + encodeURIComponent(sid), body);
+        else {
+          try { d = await apiJson('POST', '/api/library', body); }
+          catch (e) {
+            if (e.status !== 404 && e.status !== 405) throw e;
+            // server without a create route: choose an unused slug ourselves, then PUT
+            const taken = new Set((await library.list()).items.map(x => String(x.id)));
+            const base = slug(rec.id || rec.title); sid = base;
+            for (let n = 2; taken.has(sid); n++) sid = base + '-' + n;
+            d = await apiJson('PUT', '/api/library/' + encodeURIComponent(sid), body);
+          }
+        }
+        return Object.assign({ source: 'api' }, d || {}, { id: (d && d.id) || sid });
       }
       const list = lsList();
       const sid = id || ('l' + now.toString(36));
@@ -214,6 +226,13 @@
       if (i >= 0) list[i] = row; else list.unshift(row);
       lsSave(list);
       return { id: sid, source: 'local' };
+    },
+    /** displayable URLs for a library record's source images (data URLs pass through; bare names → image route) */
+    imageUrls(rec, id) {
+      if (!rec) return [];
+      if (Array.isArray(rec.source_image_urls)) return rec.source_image_urls.slice();
+      const sid = id || rec.id;
+      return (rec.images || rec.source_images || []).filter(Boolean).map(n => /^(data:|blob:|https?:|\/)/.test(n) ? n : '/api/library/' + encodeURIComponent(sid) + '/images/' + encodeURIComponent(n));
     },
     async remove(id) {
       if (await hasBackend()) { await apiJson('DELETE', '/api/library/' + encodeURIComponent(id)); return true; }

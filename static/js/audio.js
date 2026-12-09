@@ -129,11 +129,14 @@
     return (BUF[k] = toBuffer(data));
   }
 
-  let live = { strum: null, bass: null };
+  // live.srcs: every source started (or scheduled ahead) and not yet ended — stopAll silences all of them
+  let live = { strum: null, bass: null, srcs: new Set() };
   function play(buf, t, gain, dest) {
     const src = ctx.createBufferSource(); src.buffer = buf;
     const g = ctx.createGain(); g.gain.value = gain;
     src.connect(g); g.connect(dest || master); src.start(t);
+    const v = { src, g }, srcs = live.srcs; srcs.add(v);
+    src.onended = () => { srcs.delete(v); try { src.disconnect(); g.disconnect(); } catch (e) { } };
     return g;
   }
   function damp(v, t, tc) { if (v) { try { v.gain.setTargetAtTime(0, t, tc); } catch (e) { } } }
@@ -164,7 +167,17 @@
   }
   function playTone(midi, t, seconds, gain, dest) { play(toneBuffer(midi, seconds), t, gain || 0.8, dest || melodyGain); }
   function playBlock(midis, t, seconds, gain) { midis.forEach((m, i) => play(toneBuffer(m, seconds), t + i * 0.012, (gain || 0.6) / Math.sqrt(midis.length), chordGain)); }
-  function stopAll() { if (!ctx) return; const t = ctx.currentTime; damp(live.strum, t, 0.02); damp(live.bass, t, 0.02); }
+  /** silence everything: sounding notes fade out in ~30 ms, events already scheduled ahead (look-ahead) never start */
+  function stopAll() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    live.srcs.forEach(v => {
+      try { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.01); } catch (e) { }
+      try { v.src.stop(t + 0.05); } catch (e) { try { v.src.disconnect(); v.g.disconnect(); } catch (e2) { } }
+    });
+    live.srcs.clear();
+    live.strum = null; live.bass = null;
+  }
   function now() { return ctx ? ctx.currentTime : performance.now() / 1000; }
   function warm(frets, mode) {
     if (!ctx || !frets) return;
@@ -176,7 +189,7 @@
    *  voice chain + buffer cache on `c`, then restores the live context untouched. fn must schedule synchronously. */
   function withContext(c, fn) {
     const saved = { ctx, master, metroGain, chordGain, melodyGain, BUF, live };
-    ctx = c; BUF = {}; live = { strum: null, bass: null }; build(c);
+    ctx = c; BUF = {}; live = { strum: null, bass: null, srcs: new Set() }; build(c);
     try { return fn(); } finally { ({ ctx, master, metroGain, chordGain, melodyGain, BUF, live } = saved); }
   }
 

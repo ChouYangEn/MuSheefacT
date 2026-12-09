@@ -290,7 +290,9 @@ function compareSong(js, py) {
   return d;
 }
 
-/* ---------------- summary ---------------- */
+/* ---------------- frontend UI-layer tests (tests/js/frontend.js) + summary ---------------- */
+require('./frontend.js')({ ok, eq, section }).catch(e => ok(false, 'frontend tests crashed', e && e.stack)).then(() => {
 console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped`);
 if (failed) { console.log('\nFAILURES:\n- ' + failures.join('\n- ')); process.exit(1); }
 process.exit(0);
+});
