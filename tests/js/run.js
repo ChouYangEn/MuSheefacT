@@ -314,6 +314,8 @@ section('regressions');
     eq(SB.applyPlan(t, plan), 'key: C\n[V]\n| [(F)] 1 2 3 4 | [G] 1 2 3 4 |', 'applyPlan keeps [(…)] optional marker'); }
   eq([PT.strumBarSteps('D-DU-UDU', 72, { num: 4, den: 4 }, true, 192).map(s => s.tok + '@' + s.tick).join(' '), PT.strumBarSteps('D-DU-UDU', 192, { num: 4, den: 4 }).map(s => s.tok).join('')], ['U@0 D@24 U@48', 'D-DU-UDU'], 'patterns: pickup bar strums the pattern tail');
   eq(['G#dim', 'F#m7b5', 'C#', 'E', 'G', 'Bb', 'Eb'].map(n => T.chordToNumeral(T.parseChord(n), T.parseKey('Am'), 'roman')), ['#viidim', '#vi7b5', '#III', 'V', 'VII', 'bII', 'bV'], 'theory: minor-key chromatic numerals');
+  eq(['# ✓', '# ✓ 1 2', '# ✓ 1  @src image=1 line=2', '# ✓  checked by ear', '# ok, done', '# okay then', '# ? ✓'].map(c => { const ml = P.parse('| 1 2 3 4 | 5 6 7 1 | ' + c).sections[0].lines[0]; return [!!ml.locked, ml.lockedMeasures || null]; }),
+    [[true, null], [false, [1, 2]], [false, [1]], [true, null], [true, null], [false, null], [false, null]], 'lock comments with trailing text');
 }
 
 /* ---------------- summary ---------------- */

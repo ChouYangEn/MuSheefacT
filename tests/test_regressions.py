@@ -222,6 +222,20 @@ def test_minor_key_numerals():
     assert T.chord_to_numeral(T.parse_chord("Bb"), T.parse_key("C")) == "bVII"
 
 
+# -- lock comments with trailing text
+def test_lock_comment_with_trailing_text():
+    def lock(c):
+        ml = parse("| 1 2 3 4 | 5 6 7 1 | " + c + "\n")["sections"][0]["lines"][0]
+        return bool(ml.get("locked")), ml.get("lockedMeasures")
+    assert lock("# ✓") == (True, None)
+    assert lock("# ✓ 1 2") == (False, [1, 2])
+    assert lock("# ✓ 1  @src image=1 line=2") == (False, [1])
+    assert lock("# ✓  checked by ear") == (True, None)
+    assert lock("# ok, done") == (True, None)
+    assert lock("# okay then") == (False, None)
+    assert lock("# ? ✓") == (False, None)
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline

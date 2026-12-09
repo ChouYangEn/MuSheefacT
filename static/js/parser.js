@@ -49,6 +49,9 @@
     return toks;
   }
   /** split a trailing comment off a line: `... # note` / `... # ? doubt`. `#4` (accidental) is not a comment. */
+  // `# ✓` locks a line, `# ✓ 1 3` measures 1 and 3; free text may follow (`# ✓ 1  @src image=1`, `# ✓  note`).
+  // [2] = measure numbers ('' = whole line), [3] = the rest. Same pattern as mst/grammar.py LOCK_RE.
+  const LOCK_RE = /^(✓|✔|ok|done|確認|已確認)(?![A-Za-z_])\s*((?:\d[\d,]*(?:[\s,]+\d[\d,]*)*(?=\s|$))?)(.*)$/i;
   const COMMENT_RE = /(^|\s)#(?=\s|\?|$)/;
   function splitComment(raw) {
     const m = COMMENT_RE.exec(raw);
@@ -266,7 +269,7 @@
       const col0 = raw.indexOf(line);
       const tail = trailing(raw0, sc);
       // `# ✓` locks the whole line; `# ✓ 1 3` locks measures 1 and 3 of this line (1-based)
-      const lockM = sc.comment && !sc.comment.uncertain ? /^(✓|✔|ok|done|確認|已確認)\s*([\d\s,]*)$/i.exec(sc.comment.text) : null;
+      const lockM = sc.comment && !sc.comment.uncertain ? LOCK_RE.exec(sc.comment.text) : null;
       const lockedLine = !!(lockM && !lockM[2].trim());
       const lockedMeasures = lockM && lockM[2].trim() ? lockM[2].split(/[\s,]+/).filter(Boolean).map(Number) : null;
       if (sc.comment) {

@@ -50,7 +50,9 @@ OTTAVA_RE = re.compile(r"^8v([ab])(?:\s*(end))?$", re.I)
 TIMESIG_RE = re.compile(r"^(\d+)\s*/\s*(\d+)$")
 TEMPO_DIR_RE = re.compile(r"^=\s*(\d+)$")
 COMMENT_RE = re.compile(r"(^|\s)#(?=\s|\?|$)")
-LOCK_RE = re.compile(r"^(✓|✔|ok|done|確認|已確認)\s*([\d\s,]*)$", re.I)
+# `# ✓` locks a line, `# ✓ 1 3` measures 1 and 3; free text may follow (`# ✓ 1  @src image=1`, `# ✓  note`).
+# Group 2 = measure numbers ('' = whole line), group 3 = the rest. Same pattern as static/js/parser.js LOCK_RE.
+LOCK_RE = re.compile(r"^(✓|✔|ok|done|確認|已確認)(?![A-Za-z_])\s*((?:\d[\d,]*(?:[\s,]+\d[\d,]*)*(?=\s|$))?)(.*)$", re.I)
 TAG_RE = re.compile(r"@(src|ai)((?:\s+[\w.-]+=\S+)*)")
 
 CJK_CLASS = "⺀-⿟　-〿㐀-䶿一-鿿豈-﫿＀-￯"
