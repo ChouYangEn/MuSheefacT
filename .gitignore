@@ -19,3 +19,6 @@ exports/
 # MuSheefect backend
 .cache/
 exports/
+
+# Claude Code agent worktrees
+.claude/worktrees/
