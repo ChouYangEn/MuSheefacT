@@ -29,21 +29,21 @@
 ```bat
 run.bat                                  # 建 .venv、裝套件、啟動 Flask、開瀏覽器
 .venv\Scripts\python -m pytest -q        # Python 測試
-node tests\js\run.js                     # JS 解析器／序列化測試（對 data/examples 與 tests/fixtures）
+node tests\js\run.js                     # JS 解析器／序列化測試（對 tests/fixtures 與 tests/fixtures/songs）
 .venv\Scripts\mst --help                 # CLI
 ```
 
-手動驗收清單：開四份內建譜例 → 五種視圖都能畫；練習模式有聲、游標跟著走；驗證模式能清掉 `# ?`；匯出 PNG/PDF/HTML；`mst transpose` 與瀏覽器移調結果一致。
+手動驗收清單：用「開啟檔案」開 `tests/fixtures/songs/` 的四首測試歌 → 五種視圖都能畫；練習模式有聲、游標跟著走；驗證模式能清掉 `# ?`；匯出 PNG/PDF/HTML；`mst transpose` 與瀏覽器移調結果一致。
 
 ## 4. 原始 artifact 還沒搬完的東西
 
-- **內建譜例只拿到 4/14**：`in-christ-staff`, `in-christ-jianpu`, `abide-guitar`, `all-for-you`。另外 10 份（still, in-the-highest, rangwo, our-god, strengthened, i-believe, offer-my-life, vessel, goodness-of-god, jingwei）在 artifact 的 `examples/*.mst.txt`。補法：在 claude.ai 開 artifact → 曲庫 → 開啟 → 匯出 .mst，存到 `data/examples/<id>.mst`，並把 `data/examples/index.json` 裡該筆的 `file` 填上、移除 `missing`。
+- **內建譜例**：原 artifact 的譜例都是有版權的詩歌，公開 repo 一份都不附（見 §6.9）；擁有者自己的譜例放不進版控的 `data/examples/local/`。
 - `vendor/vexflow.js` 未複製（第三方）：前端預設走 CDN（`config.vendor.vexflow`），離線用 `scripts/fetch_vendor.py` 下載到 `static/vendor/`。
 - artifact 的 `claude.use('db')` 共用曲庫沒有搬（本專案改用本機檔案曲庫 `data/library/`）。原 artifact 裡若有存過的歌，請從那邊匯出。
 
 ## 5. 設計上的關鍵決定（為什麼這樣做）
 
-1. **Python 與 JS 各一份核心、同一組資料與 fixtures**：瀏覽器需要即時渲染（VexFlow 只有 JS），CLI／AI 需要不開瀏規器就能解析、驗證、改寫。兩邊都遵守 `schemas/song.schema.json`，用 `data/examples` round-trip 測等價。
+1. **Python 與 JS 各一份核心、同一組資料與 fixtures**：瀏覽器需要即時渲染（VexFlow 只有 JS），CLI／AI 需要不開瀏規器就能解析、驗證、改寫。兩邊都遵守 `schemas/song.schema.json`，用 `tests/fixtures/songs/` 的原創測試歌與 `tests/fixtures/*.mst` round-trip 測等價。
 2. **資料全部外移**（`data/*.json`）：使用者明確要求 data-injection、不寫死。要加和弦指法、刷法、替代規則、prompt、模型名，只改 JSON／config，不改程式。
 3. **MST v2 向下相容**：沒有 `mst:` 行就是 v1；新 token 在舊工具只會變警告。新增的層（`tab:` `rh:/lh:` `bass:`）讓明寫譜型不必靠自動配置。
 4. **AI provider 一檔一後端、延遲 import**：使用者說套件之後會「換一輪」。換的時候只動 `mst/ai/providers/*.py` 與 `config.ai.providers`。
@@ -71,7 +71,7 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 3. 和弦知識全部塞在 `data/subst_rules.json.alternatives`（每條有 `kind`）；research §3.1 建議拆成頂層鍵，之後改 `mst/subst.py` 的 `alt_rules()`／`table()` 即可。
 4. `mst render` 出 PNG/PDF 需 Playwright（未安裝）；WAV 只能瀏覧器匯出。
 5. `--style` 只記錄不加權；lyric reflow 沒做；uke／bass 沒有內建指法庫；OCR job 只在記憶體。
-6. 刻意差異：`insertPassing` 修了原 JS 把 `[A/C#]` 之後整行當註解砍掉的 bug（in-christ-staff 會多出 2 個過渡和弦建議）。
+6. 刻意差異：`insertPassing` 修了原 JS 把 `[A/C#]` 之後整行當註解砍掉的 bug（含升記號斜線和弦的行因此會多出過渡和弦建議）。
 
 ### 6.3 前端缺口（摘自 docs/notes/frontend.md）
 
@@ -122,11 +122,11 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 
 | 譜型 | 音高＋時值 | 歌詞字 | 和弦 | 和弦落點 | 整小節完全正確 |
 |---|---|---|---|---|---|
-| 簡譜（全然為你） | 145/145 | 114/114 | 27/27 | 27/27 | 33/33 |
-| 吉他和弦譜（住在祢裡面） | — | 96/96 | 29/29 | 29/29 | —（只差兩處空白，代理已自行標 `# ?`） |
-| 五線譜（若有人在基督裡，三次） | 229/229 | 170/170 | 53/53 | 51/53 | 29/37 → 31/37 → 修好延音線後 36/37 |
+| 簡譜（譜例 A） | 145/145 | 114/114 | 27/27 | 27/27 | 33/33 |
+| 吉他和弦譜（譜例 B） | — | 96/96 | 29/29 | 29/29 | —（只差兩處空白，代理已自行標 `# ?`） |
+| 五線譜（譜例 C，三次） | 229/229 | 170/170 | 53/53 | 51/53 | 29/37 → 31/37 → 修好延音線後 36/37 |
 
-五線譜的差異全部追到**渲染器**而不是讀錯：(1) 延音線在音符很密時只畫約 4px 寬、等於看不見——已修（`render.tie_reach`）；(2) 和弦落在長音中間時，渲染器把它畫到下一個音上方；(3) 圓滑線在音符很密時畫成小勾，起點看不清。(2)(3) 尚未修。注意：`docs/MST-SPEC.md` §13 的完整範例就是這首歌的片段，五線譜盲測有部分答案曝光。
+五線譜的差異全部追到**渲染器**而不是讀錯：(1) 延音線在音符很密時只畫約 4px 寬、等於看不見——已修（`render.tie_reach`）；(2) 和弦落在長音中間時，渲染器把它畫到下一個音上方；(3) 圓滑線在音符很密時畫成小勾，起點看不清。(2)(3) 尚未修。（當時 `docs/MST-SPEC.md` §13 的完整範例就是譜例 C 的片段，五線譜盲測有部分答案曝光；§13 現在已換成原創範例。三份譜例因版權已自公開 repo 移除，見 §6.9。）
 
 限制：測試圖是本專案自己畫的、比真實掃描或手機照片乾淨；真實圖片尚未測過。
 
@@ -141,10 +141,17 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 - **每行小節**：照原稿／依段落填滿／2–6 小節；只合併同一段落內的純旋律行，段落標題一定換行。
 - 說明 artifact：介紹頁 https://claude.ai/artifact/UavQG1rokdGtBg6VzcZRQ5（原始檔 `docs/landing/`，產生程式 `docs/landing/src/build.mjs`）、完整介紹 https://claude.ai/artifact/7MdpF4wvDdC4ZaXW9yj7F7（`docs/overview/`）；舊的「使用說明」artifact 已下架，HTML 封存在 `docs/site/`。
 
+### 6.9 內建譜例因版權移出公開 repo（2026-12-09）
+
+- 原本當內建譜例與測試資料的三首詩歌（含其簡譜版）有版權，已從公開 repo 移除：`data/examples/` 裡的 `.mst`、由它們產生的 `tests/fixtures/*.expected.json`，以及整個舊 artifact 快照 `reference/artifact-src/`（它的 `examples/` 與 `index.html` 內嵌這些歌）。規格、CLI 說明、skill 裡引用的歌詞與旋律片段都換成自編的。
+- **內建譜例 = 公開 + 本機**：`data/examples/index.json`（進版控；目前是 `[]`，之後只放公領域歌曲）先列，再列 `data/examples/local/index.json`（不進版控，格式相同；`file` 可寫 `data/examples/local/x.mst` 或只寫 `x.mst`）。本機項目帶 `local: true`，匯入選單與曲庫對話框標「本機」；id 與公開的撞名時本機那筆改叫 `local-<id>`。兩個 index 都可以不存在，就是空清單。實作：`mst/datafiles.py examples_index()`、`static/js/api.js examples()`（靜態模式同規則）。
+- `.gitignore` 排除 `data/examples/local/` 與 `reference/artifact-src/`：擁有者的本機副本留在原處、不會被提交。`scripts/extract_reference_data.cjs` 需要本機的 `reference/artifact-src/` 才跑得動（一次性工具）。
+- 測試改用自編的四首歌 `tests/fixtures/songs/`：`morning-path-staff`（五線譜：弱起、延音線、圓滑線、十六分、附點、長音中和弦、兩段歌詞＋`wt:`、反覆＋房號、`<Fine>`、`<To Chorus>`、`v2:`）、`little-river-jianpu`（簡譜風格，刻意留兩個 3.5 拍小節並標 `# ?`）、`vineyard-guitar`（ChordPro 和弦歌詞，含 `|` 小節提示）、`counting-stars`（跨小節延音線與圓滑線、`|]`）。`tests/fixtures/v2-full.mst`、`tests/js/fixtures/v2-features.mst` 也換成原創旋律，v2 功能涵蓋不變。改了歌要跑 `scripts/make_fixtures.py` 與 `tests/js/gen_timeline_fixture.py`。
+
 ## 7. 下一步建議
 
 1. 用真實的掃描／照片樂譜跑 mst-ocr skill，以 `scripts/compare_mst.py` 計分；修渲染器的長音中和弦位置與密集圓滑線（§6.7）。
-2. 補齊 10 份譜例（§4），讓 fixtures 覆蓋更多符號。
+2. 加入公領域詩歌當公開內建譜例（`data/examples/` + `index.json`），或寫更多原創測試歌（`tests/fixtures/songs/`），讓 fixtures 覆蓋更多符號。
 3. 依 `docs/research/chord-features.md` 把 P0 以外的和弦功能落地（`mst/subst.py` + `static/js/subst.js` 同步）。
 4. provider 套件換新一輪時：改 adapter、跑 `mst ai providers` 與 `tests/test_ai_*`。
 5. 前端若要重新設計 UI，先在 `docs/PLAN.md §7` 記決定；目前刻意沿用原版面。

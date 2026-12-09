@@ -17,12 +17,12 @@ mst transpose FILE (-k KEY | -s N) [--capo N] [--mode shape|raise] [-o OUT] [--j
 ```
 
 ```bash
-mst parse data/examples/in-christ-staff.mst
-#  若有人在基督裡  key=D  time=4/4  tempo=74  format=v1
-#    [Intro] 行數 1  小節 4 ...
+mst parse tests/fixtures/songs/morning-path-staff.mst
+#  晨光小路  key=D  time=4/4  tempo=76  format=v1
+#    [Verse] 行數 2  小節 9 ...
 mst parse song.mst --json --schema > song.json      # 同時用 schemas/song.schema.json 驗證
-mst validate data/examples/in-christ-jianpu.mst
-#  error   第 15 行 [beats] 這行第 1 小節只有 3.5 拍（拍號 4/4）
+mst validate tests/fixtures/songs/little-river-jianpu.mst
+#  error   第 15 行 [beats] 這行第 2 小節只有 3.5 拍（拍號 4/4）
 mst fmt old.mst --upgrade -i                         # 加上 mst: 2 並正規化（註解、# ✓ 都保留）
 mst transpose song.mst -k E -o song-E.mst            # 依調名
 mst transpose song.mst -s -2 --capo 2 --mode shape   # 降兩個半音並標 capo 2
@@ -40,8 +40,8 @@ mst patterns list [--time 4/4] [--kind all|strum|arp] [--json]
 ```
 
 ```bash
-mst chords suggest data/examples/abide-guitar.mst
-#  [D] ×7
+mst chords suggest tests/fixtures/songs/vineyard-guitar.mst
+#  [D] ×8
 #      → Dadd9      更開闊、現代（主和弦最常用的美化）
 #  過渡和弦：
 #    G → [D/F#] → Em  ×1（放得下 1）  IV → I/3 → ii：低音 4→3→2
@@ -49,7 +49,7 @@ mst chords apply song.mst --op '{"op":"replace","from":"G","to":"Gmaj7"}' -i
 mst chords apply song.mst --op '{"op":"passing","from":"D","to":"G","insert":"D/F#"}'
 mst chords apply song.mst --op '{"op":"progression","section":1,"spec":"1 5 6m 4"}'
 mst chords simplify song.mst --known "G C D Em Am"   # 只用我會的和弦（必要時建議 capo）
-mst chords capo data/examples/in-christ-jianpu.mst   # capo 3：彈 C 調手型 ...
+mst chords capo tests/fixtures/songs/little-river-jianpu.mst   # capo 3：彈 C 調手型 ...
 mst chords analyze song.mst                          # 級數、功能（在家／出門／想回家）、調性偵測、旋律衝突
 ```
 `--known` 預設組：`c_6p2`（C 調 6＋2）、`g_6p2`、`open8`、`g_family`、`learn_c`。`--style` 目前只記錄，不影響結果。
@@ -97,8 +97,8 @@ mst serve [--port N] [--host H] [--no-browser]
 ```
 
 ```bash
-mst lib add song.mst            # 已存入 住在祢裡面（id 由 id:／title: 產生；重複時加 -2、-3）
-mst lib search 葡萄
+mst lib add song.mst            # 已存入 葡萄園的午後（id 由 id:／title: 產生；重複時加 -2、-3）
+mst lib search 樹蔭
 mst data show chords --grep Bm7
 mst data add-chord "Cadd9 = x32033"   # 寫進 data/chords.json
 mst serve --port 5010 --no-browser
