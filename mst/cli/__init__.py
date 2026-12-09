@@ -12,7 +12,7 @@ from .. import __version__, config
 
 
 def _utf8_stdio() -> None:
-    for s in (sys.stdout, sys.stderr):
+    for s in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(s, "reconfigure"):
             try:
                 s.reconfigure(encoding="utf-8")
@@ -27,7 +27,7 @@ _utf8_stdio()
 
 def read_text(path: str) -> str:
     if path == "-":
-        return sys.stdin.read()
+        return sys.stdin.buffer.read().decode("utf-8-sig") if hasattr(sys.stdin, "buffer") else sys.stdin.read()
     return Path(path).read_text(encoding="utf-8")
 
 
