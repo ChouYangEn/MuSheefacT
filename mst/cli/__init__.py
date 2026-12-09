@@ -38,6 +38,17 @@ def write_text(path: str | None, text: str) -> None:
         Path(path).write_text(text, encoding="utf-8", newline="")
 
 
+def output(path: str | None, text: str, as_json: bool, obj: Any) -> None:
+    """Write ``text`` to ``path`` (``-i``/``-o``) first; then print JSON (``--json``) or the text when no file was given."""
+    to_file = bool(path) and path != "-"
+    if to_file:
+        write_text(path, text)
+    if as_json:
+        emit(obj, True)
+    elif not to_file:
+        write_text(None, text)
+
+
 def emit(obj: Any, as_json: bool, human: Callable[[Any], str] | None = None) -> None:
     """Print ``obj`` as JSON (``--json``) or through the human formatter."""
     if as_json or human is None:

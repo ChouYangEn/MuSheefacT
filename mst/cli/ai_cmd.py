@@ -6,7 +6,7 @@ from typing import Any
 
 import click
 
-from . import emit, fail, json_opt, main, read_text, write_text
+from . import emit, fail, json_opt, main, output, read_text, write_text
 
 
 def _provider_error(exc: Exception, as_json: bool) -> None:
@@ -69,10 +69,7 @@ def compose_cmd(prompt: str, provider: str | None, model: str | None, out: str |
     res = _compose(prompt, None, provider, model, as_json)
     if res is None:
         return
-    if as_json:
-        emit(res, True)
-    else:
-        write_text(out, res["text"])
+    output(out, res["text"], as_json, res)
 
 
 @ai_grp.command("fix")
@@ -89,10 +86,7 @@ def fix_cmd(file: str, instruction: str, provider: str | None, model: str | None
     res = _compose(instruction, read_text(file), provider, model, as_json)
     if res is None:
         return
-    if as_json:
-        emit(res, True)
-    else:
-        write_text(file if in_place else out, res["text"])
+    output(file if in_place else out, res["text"], as_json, res)
 
 
 @ai_grp.command("providers")

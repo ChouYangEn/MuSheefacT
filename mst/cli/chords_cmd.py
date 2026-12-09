@@ -10,7 +10,7 @@ from .. import chords as C
 from .. import patterns as PT
 from .. import subst as S
 from ..parser import parse, parse_time
-from . import emit, fail, json_opt, main, read_text, write_text
+from . import emit, fail, json_opt, main, output, read_text
 
 
 @main.group("chords")
@@ -61,10 +61,7 @@ def apply_cmd(file: str, ops: tuple[str, ...], out: str | None, in_place: bool, 
     except ValueError as exc:
         fail(f"--op 不是合法 JSON：{exc}", as_json)
     res = S.apply_ops(read_text(file), parsed_ops)
-    if as_json:
-        emit(res, True)
-    else:
-        write_text(file if in_place else out, res["text"])
+    output(file if in_place else out, res["text"], as_json, res)
 
 
 @chords_grp.command("simplify")
@@ -82,7 +79,7 @@ def simplify_cmd(file: str, known: str | None, level: str, no_capo: bool, out: s
         names = preset["chords"] if preset else known.replace(",", " ").split()
     res = S.simplify(read_text(file), names, level, try_capo=not no_capo)
     if as_json:
-        emit(res, True)
+        output(out, res["text"], True, res)
         return
     for c in res["changes"]:
         click.echo(f"{c['from']} → {c['to'] or '（刪除）'}  {c['why']}", err=True)
@@ -90,7 +87,7 @@ def simplify_cmd(file: str, known: str | None, level: str, no_capo: bool, out: s
         click.echo("仍不在清單內：" + " ".join(res["unresolved"]), err=True)
     if res["capo"]:
         click.echo(f"建議 capo {res['capo']}", err=True)
-    write_text(out, res["text"])
+    output(out, res["text"], False, res)
 
 
 @chords_grp.command("capo")

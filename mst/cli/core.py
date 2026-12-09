@@ -13,7 +13,7 @@ from ..parser import parse, transpose_text
 from ..serializer import fmt as fmt_text
 from ..serializer import set_header
 from ..validate import validate
-from . import emit, fail, json_opt, main, read_text, write_text
+from . import emit, fail, json_opt, main, output, read_text
 
 
 def _song_summary(song: dict[str, Any]) -> str:
@@ -73,10 +73,7 @@ def fmt_cmd(file: str, upgrade: bool, in_place: bool, out: str | None, as_json: 
     """正規化 .mst（保留註解與 # ✓ 鎖定）；--upgrade 升級 v1→v2。"""
     src = read_text(file)
     text = fmt_text(src, upgrade)
-    if as_json:
-        emit({"text": text, "changed": text != src}, True)
-        return
-    write_text(file if in_place else out, text)
+    output(file if in_place else out, text, as_json, {"text": text, "changed": text != src})
 
 
 def _semis_for(text: str, key: str | None, semis: int | None) -> int:
@@ -111,10 +108,7 @@ def transpose_cmd(file: str, key: str | None, semis: int | None, capo: int | Non
     text = read_text(file)
     n = _semis_for(text, key, semis)
     res = transpose_full(text, n, capo, mode)
-    if as_json:
-        emit({"text": res, "semis": n, "key": parse(res)["key"]["name"]}, True)
-    else:
-        write_text(out, res)
+    output(out, res, as_json, {"text": res, "semis": n, "key": parse(res)["key"]["name"]})
 
 
 @main.command("render")

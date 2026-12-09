@@ -9,7 +9,7 @@ import click
 
 from .. import datafiles
 from .. import library as L
-from . import emit, fail, json_opt, main, read_text, write_text
+from . import emit, fail, json_opt, main, output, read_text
 
 
 def _list_human(rows: list[dict[str, Any]]) -> str:
@@ -44,10 +44,7 @@ def lib_get(song_id: str, out: str | None, as_json: bool) -> None:
     e = L.get(_sid(song_id, as_json))
     if not e:
         fail(f"找不到 {song_id}", as_json, 1)
-    if as_json:
-        emit(e, True)
-    else:
-        write_text(out, e["text"])
+    output(out, e["text"], as_json, e)
 
 
 @lib_grp.command("add")

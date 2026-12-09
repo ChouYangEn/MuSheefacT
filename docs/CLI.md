@@ -2,7 +2,7 @@
 
 > 安裝：`run.bat` 會建立 `.venv` 並安裝 `requirements.txt`；要用 `mst` 指令再執行一次 `.venv\Scripts\pip install -e .`。
 > 也可以不安裝：`.venv\Scripts\python -m mst ...`。
-> 每個子命令都支援 `--json`（機器可讀，給 AI agent／腳本）。所有檔案以 UTF-8 讀寫；`FILE` 寫 `-` 代表 stdin。
+> 每個子命令都支援 `--json`（機器可讀，給 AI agent／腳本）；有 `-o OUT`／`-i` 時先寫檔，再把 JSON 印到 stdout。所有檔案以 UTF-8 讀寫；`FILE` 寫 `-` 代表 stdin。
 > 全域選項：`mst --set KEY=VALUE ...`（覆蓋設定，可重複；值可寫 JSON），例：`mst --set ai.provider=echo ocr page.jpg`。
 > 結束碼：0 成功；1 驗證有 error／找不到；2 參數錯；3 需要瀏覽器或可選套件；4 AI provider 不可用或呼叫失敗。
 

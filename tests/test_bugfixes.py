@@ -85,3 +85,46 @@ def test_server_bad_id_400(client):
 
 def test_new_id_still_falls_back():
     assert L.save("title: !!!\n")["id"] == "song"
+
+
+# ---- C: --json must still honour -i / -o
+
+def _copy(tmp_path, name="s.mst"):
+    p = tmp_path / name
+    p.write_text((ROOT / "data" / "examples" / "abide-guitar.mst").read_text(encoding="utf-8"), encoding="utf-8")
+    return p
+
+
+@pytest.mark.parametrize("args", [
+    ("fmt", "{src}", "--upgrade", "-o", "{out}"),
+    ("transpose", "{src}", "-s", "2", "-o", "{out}"),
+    ("chords", "apply", "{src}", "--op", '{{"op":"replace","from":"D","to":"Dadd9"}}', "-o", "{out}"),
+    ("chords", "simplify", "{src}", "--known", "D G A", "-o", "{out}"),
+    ("ai", "fix", "{src}", "keep", "-o", "{out}"),
+    ("ai", "compose", "a song", "-o", "{out}"),
+])
+def test_json_with_out_writes_file(tmp_path, args):
+    src, out = _copy(tmp_path), tmp_path / "out.mst"
+    r = cli(*[a.format(src=src, out=out) for a in args], "--json")
+    assert r.exit_code == 0, r.output
+    res = json.loads(r.output)
+    assert out.read_text(encoding="utf-8") == res["text"]
+
+
+@pytest.mark.parametrize("args", [
+    ("fmt", "{src}", "--upgrade", "-i"),
+    ("chords", "apply", "{src}", "--op", '{{"op":"replace","from":"D","to":"Dadd9"}}', "-i"),
+    ("ai", "fix", "{src}", "keep", "-i"),
+])
+def test_json_with_in_place_writes_file(tmp_path, args):
+    src = _copy(tmp_path)
+    r = cli(*[a.format(src=src) for a in args], "--json")
+    assert r.exit_code == 0, r.output
+    assert src.read_text(encoding="utf-8") == json.loads(r.output)["text"]
+
+
+def test_lib_get_json_with_out(tmp_path):
+    L.save("title: G\n", "g-song")
+    out = tmp_path / "g.mst"
+    r = cli("lib", "get", "g-song", "-o", str(out), "--json")
+    assert json.loads(r.output)["id"] == "g-song" and out.read_text(encoding="utf-8") == "title: G\n"
