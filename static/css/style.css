@@ -46,6 +46,23 @@ textarea#editor{flex:1;border:none;resize:none;padding:10px 12px;font-family:var
 .pages svg{box-shadow:0 2px 14px rgba(0,0,0,.18);background:#fff;display:block}
 .preview-empty{color:var(--ink-soft);text-align:center;margin-top:60px;line-height:1.8}
 .mobile-tabs{display:none}
+/* desktop header in one row at 1280px: tighter gaps and tabs; the view tabs shrink and scroll if still short of room */
+@media (min-width:861px) and (max-width:1599px){
+  header.top{gap:8px;padding:7px 12px}
+  .brand{margin-right:2px}
+  .seg button{padding:6px 10px;font-size:13.5px}
+  .modeseg button{padding:6px 9px}
+  header.top>.btn,header.top .menu>.btn{padding:6px 9px}
+}
+@media (min-width:861px) and (max-width:1499px){ header.top .brand span{display:none} }
+@media (min-width:1100px){
+  header.top{flex-wrap:nowrap}
+  header.top>*{flex:none}
+  header.top>.spacer{flex:1 1 0;min-width:0}
+  .seg#viewSeg{flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .seg#viewSeg::-webkit-scrollbar{display:none}
+  .seg#viewSeg button{flex:none;white-space:nowrap}
+}
 @media (max-width:860px){
   html,body{height:100%}
   body{display:flex;flex-direction:column;overflow:hidden}
@@ -62,6 +79,9 @@ textarea#editor{flex:1;border:none;resize:none;padding:10px 12px;font-family:var
   .opts,.practice{flex-wrap:nowrap !important;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:8px !important;padding:5px 8px !important;scrollbar-width:none;min-height:0}
   .opts::-webkit-scrollbar,.practice::-webkit-scrollbar{display:none}
   .opts label,.opts .chk,.practice label,.practice .grp{white-space:nowrap;flex:none}
+  .opts>*,.practice>*{flex:none}
+  .opts #status{white-space:nowrap;padding-right:8px}
+  .opts #status:empty{display:none}
   .opts .spacer,.opts .sep{display:none}
   .opts .ctl,.practice .ctl{font-size:14px;padding:6px 8px}
   .practice{align-items:center}
@@ -272,16 +292,21 @@ body.mode-practice .hits{display:none}
 .rq-lightbox{position:absolute;inset:0;background:rgba(20,16,10,.92);border-radius:14px;display:flex;flex-direction:column;z-index:5;padding:12px}
 .rq-lightbox img{flex:1;min-height:0;object-fit:contain;width:100%;background:#fff;border-radius:6px}
 .rq-lb-bar{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px;color:#fff;font-size:13px;flex-wrap:wrap}
-.rq-dock{position:fixed;left:14px;bottom:40px;z-index:90;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line-strong);border-radius:999px;padding:7px 14px 7px 10px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:13px;cursor:pointer;max-width:calc(100vw - 28px)}
+/* bottom-right of the preview pane, above the footer: never over the left inspector (editor / 原稿) */
+.rq-dock{position:fixed;right:24px;bottom:40px;z-index:90;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line-strong);border-radius:999px;padding:7px 14px 7px 10px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:13px;cursor:pointer;max-width:min(420px,calc(100vw - 48px))}
 .rq-dock:hover{border-color:var(--accent-2)}
 .rq-dock.has-err{border-color:var(--danger)}
 .rq-dock-bar{width:70px;height:6px;background:var(--panel-2);border-radius:999px;overflow:hidden;flex:none}
 .rq-dock-bar>span{display:block;height:100%;width:0;background:var(--accent-2);transition:width .3s}
-@media (max-width:760px){.rq-dock{bottom:120px}.rq-page{width:96px}.rq-page img{height:112px}}
+@media (max-width:760px){.rq-page{width:96px}.rq-page img{height:112px}}
+/* phone: above the bottom tab bar on the left, clear of the play FAB on the right */
+@media (max-width:860px){.rq-dock{right:auto;left:10px;bottom:62px;max-width:calc(100vw - 100px)}}
 .rq-song.st-done .rq-page,.rq-song.st-running .rq-page{width:72px;padding:3px}
 .rq-song.st-done .rq-page img,.rq-song.st-running .rq-page img{height:86px}
 .rq-song.st-done .rq-fname,.rq-song.st-running .rq-fname{display:none}
 .rq-song.st-done .rq-pno,.rq-song.st-running .rq-pno{top:5px;left:5px;font-size:10.5px;padding:0 5px}
+/* the start screen / placeholder lives in #pages, which applyZoom() scales to fit an A4 page: undo that */
+#pages:has(> .preview-empty){transform:none !important;width:auto !important;margin:0 !important}
 .preview-empty.start b{font-family:var(--font-serif);font-size:22px;color:var(--accent)}
 .start-acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
 .start-draft{margin-top:14px}
