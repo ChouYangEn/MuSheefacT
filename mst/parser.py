@@ -286,7 +286,8 @@ class _Ctx:
         self.last_melody: dict[str, Any] | None = None
         self.last_line: dict[str, Any] | None = None
         self.state: dict[str, Any] = {"tiePending": False, "inSlur": False, "slurFirst": False, "lastPitchNote": None,
-                                      "noteId": 0, "uncertain": False, "curTime": {"num": 4, "den": 4}, "ottava": 0}
+                                      "noteId": 0, "uncertain": False, "curTime": {"num": 4, "den": 4}, "ottava": 0,
+                                      "headerTime": {"num": 4, "den": 4}, "pendingTimeChange": False}
 
     def warn(self, ln: int, msg: str, extra: dict[str, Any] | None = None) -> None:
         w = {"line": ln + 1, "msg": msg}
@@ -379,6 +380,12 @@ def _h_section(ctx: _Ctx, info: dict[str, Any]) -> bool:
         name, repeat = rm.group(1).strip(), int(rm.group(2))
     sec = {"name": name, "repeat": repeat, "attrs": attrs, "lines": [], "src": info["ln"]}
     _attach_meta(sec, info)
+    # section-local time signature (@time=); a section without one goes back to the header's
+    st = ctx.state
+    new_time = parse_time(str(attrs["time"])) if attrs.get("time") else st["headerTime"]
+    if new_time != st["curTime"]:
+        st["pendingTimeChange"] = True
+    st["curTime"] = new_time
     ctx.section = sec
     ctx.song["sections"].append(sec)
     ctx.last_melody = ctx.last_line = None
@@ -560,7 +567,7 @@ def _h_header(ctx: _Ctx, info: dict[str, Any]) -> bool:
         else:
             song["meta"][k] = v
             if k == "time":
-                ctx.state["curTime"] = parse_time(v)
+                ctx.state["curTime"] = ctx.state["headerTime"] = parse_time(v)
         return True
     song["headerLines"].append(entry)
     song["meta"]["extra"][k] = v
@@ -730,8 +737,12 @@ class _LineParser:
         self.slur_open_a: int | None = None
 
     def new_measure(self) -> dict[str, Any]:
-        return {"notes": [], "chords": [], "directions": [], "volta": None, "barStart": None, "barEnd": None,
-                "ticks": 0, "time": self.state["curTime"]}
+        mm = {"notes": [], "chords": [], "directions": [], "volta": None, "barStart": None, "barEnd": None,
+              "ticks": 0, "time": self.state["curTime"]}
+        if self.state.get("pendingTimeChange") and not self.line.get("sub"):
+            mm["timeChange"] = mm["sectionTime"] = True  # first measure after a section @time= switch
+            self.state["pendingTimeChange"] = False
+        return mm
 
     @staticmethod
     def has_content(mm: dict[str, Any]) -> bool:
