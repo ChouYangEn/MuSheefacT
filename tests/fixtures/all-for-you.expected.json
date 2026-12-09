@@ -736,6 +736,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 71,
          "src": {
           "a": 67,
           "b": 70,
@@ -2356,6 +2357,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 81,
          "src": {
           "a": 77,
           "b": 80,
@@ -3231,6 +3233,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 82,
          "src": {
           "a": 79,
           "b": 81,
@@ -6348,6 +6351,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 82,
          "src": {
           "a": 79,
           "b": 81,

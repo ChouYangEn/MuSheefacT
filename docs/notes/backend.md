@@ -43,7 +43,7 @@ run.bat                                   :: 建 .venv（若無）→ pip instal
 - `note.stacked` 只放**第二個以後**的音（第一個音仍是 note 的 degree/acc/oct）。
 - `{g ...}` 裝飾音附在**下一個音**的 `note.grace = [{degree,acc,oct,underscores,src}]`，不佔拍、不進 measure.notes。
 - `<8va>`/`<loco>`/`<3/4>` 不進 `directions`，改記在 `measure.marks`（避免畫成文字）；其餘 `<...>` 在 directions 並帶 `kind`（text/dynamic/tempo/breath/structure）與 `src`。
-- 新增欄位：`song.format`、`song.headerLines`、`song.trivia`、`song.lineCount`、`section.attrs/src/implicit`、`chord.optional`、`segment.optional`、`line.translations`、`line.strum/arp`（行內覆蓋）、`line.origin`（@src）、`line.ai`（@ai）、`line.comment`（行尾註解原文）、`note.artic`、`note.tieImplied/tieOnExt/slurSrcA`（serializer 用）、`measure.voltaSrc/barStartShared`。
+- 新增欄位：`song.format`、`song.headerLines`、`song.trivia`、`song.lineCount`、`section.attrs/src/implicit`、`chord.optional`、`segment.optional`、`line.translations`、`line.strum/arp`（行內覆蓋）、`line.origin`（@src）、`line.ai`（@ai）、`line.comment`（行尾註解原文）、`note.artic`、`note.tieImplied/tieOnExt/slurSrcA/slurEndA/slurOpenPrev`（serializer 用）、`measure.voltaSrc/barStartShared/slurOpen`（行尾的 `(`）。
 - `meta.chords['@uke'] = {name: spec}`：帶 `@樂器` 的自訂指法分開存（前端列和弦表時要略過 `@` 開頭的鍵）。
 - 位置是 **Python code point**；JS 是 UTF-16。只有 BMP 以外字元（emoji、CJK 擴充 B）會不同。
 

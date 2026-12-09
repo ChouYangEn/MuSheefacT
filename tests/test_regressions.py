@@ -294,3 +294,14 @@ def test_repeat_without_start_bar_and_ref_with_repeat_bars():
     assert _order(t) == [(0, 1), (1, 1), (0, 2), (1, 2), (2, 1), (3, 1), (4, 1), (3, 2), (4, 2), (5, 1), (6, 1), (5, 2), (6, 2)]
     assert [(x["name"], x["from"], x["to"]) for x in build_timeline(parse(t))["sections"]] == \
         [("C", 0, 3), ("V", 4, 4), ("C", 5, 8), ("C", 9, 12)]
+
+
+# -- serializer: slur end stays where written; dangling '(' at a line end is kept
+def test_slur_round_trip_positions():
+    from mst.serializer import serialize
+    for t in ["key: C\n| 1 - - ( 2 | 3 ) - - - |\n", "key: C\n| 1 ( 2 - - | 3 - ) 4 - |\n",
+              "key: C\n| 1 2 3 4 ( |\n| 5 ) 6 7 1 |\n", "key: C\n| 1 2 3 4 (\n| 5 ) 6 7 1 |\n"]:
+        assert serialize(parse(t)) == t
+    s = parse("key: C\n| 1 2 3 4 ( |\n| 5 ) 6 7 1 |\n")
+    n = s["sections"][0]["lines"][1]["measures"][0]["notes"][0]
+    assert n.get("slurStart") and n.get("slurEnd")  # the slur still starts on the next line's first note

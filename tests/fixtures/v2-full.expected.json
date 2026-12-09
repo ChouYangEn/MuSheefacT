@@ -2647,6 +2647,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 68,
          "src": {
           "a": 66,
           "b": 67,
@@ -3148,6 +3149,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 135,
          "src": {
           "a": 130,
           "b": 134,
@@ -3560,6 +3562,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 37,
          "src": {
           "a": 33,
           "b": 34,

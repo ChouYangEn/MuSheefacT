@@ -829,6 +829,8 @@ class _LineParser:
                     st["slurFirst"] = False
                     if self.slur_open_a is not None:
                         n["slurSrcA"] = self.slur_open_a
+                    else:
+                        n["slurOpenPrev"] = True  # the `(` ends the previous line (kept there by the serializer)
                 else:
                     n["slurCont"] = True
             if kind == "note":
@@ -973,8 +975,11 @@ class _LineParser:
                 self.slur_open_a = tk["a"]
             elif t == ")":
                 st["inSlur"] = st["slurFirst"] = False
-                if st.get("lastPitchNote"):
-                    st["lastPitchNote"]["slurEnd"] = True
+                last = st.get("lastPitchNote")
+                if last:
+                    last["slurEnd"] = True
+                    if (last.get("src") or {}).get("ln") == self.ln:
+                        last["slurEndA"] = tk["a"]  # where `)` was written (`3 ) - -` vs `3 - - )`)
             elif t == "{":
                 den = tk["den"] or (2 if tk["num"] == 3 else (4 if tk["num"] in (5, 6, 7) else 2))
                 self.tuplet_id += 1
@@ -995,8 +1000,12 @@ class _LineParser:
         if self.pending_grace:
             self.warn(self.ln, "裝飾音群後面沒有音符")
             self.line["danglingGrace"] = self.pending_grace
+        dangling_slur = st["inSlur"] and st["slurFirst"] and self.slur_open_a is not None
         if self.has_content(self.cur) or self.pending_chords:
             self.close_measure(None)
+        if dangling_slur and self.line["measures"]:
+            # `(` at the end of the line: the slur starts on the next line's first note
+            self.line["measures"][-1]["slurOpen"] = {"a": self.slur_open_a}
         self.implicit_slashes()
         return self.line
 

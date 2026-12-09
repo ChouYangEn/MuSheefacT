@@ -2361,6 +2361,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 76,
          "src": {
           "a": 73,
           "b": 75,
@@ -2417,6 +2418,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 86,
          "src": {
           "a": 83,
           "b": 85,
@@ -3312,6 +3314,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 87,
          "src": {
           "a": 84,
           "b": 86,
@@ -3368,6 +3371,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 97,
          "src": {
           "a": 94,
           "b": 96,
@@ -4005,6 +4009,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 48,
          "src": {
           "a": 45,
           "b": 47,
@@ -4748,6 +4753,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 34,
          "src": {
           "a": 30,
           "b": 33,
@@ -5094,6 +5100,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 80,
          "src": {
           "a": 77,
           "b": 79,
@@ -5741,6 +5748,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 48,
          "src": {
           "a": 45,
           "b": 47,
@@ -6556,6 +6564,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 34,
          "src": {
           "a": 30,
           "b": 33,
@@ -6902,6 +6911,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 80,
          "src": {
           "a": 77,
           "b": 79,
@@ -7539,6 +7549,7 @@
          "ottava": 0,
          "slurCont": true,
          "slurEnd": true,
+         "slurEndA": 48,
          "src": {
           "a": 45,
           "b": 47,

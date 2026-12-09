@@ -487,6 +487,7 @@
     let tupletId = 0;
     let grace = null;    // collecting {g ...} notes
     let pendingGrace = null;
+    let slurOpenA = null; // column of a `(` written on this line
 
     function newMeasure() {
       const mm = { notes: [], chords: [], directions: [], volta: null, barStart: null, barEnd: null, ticks: 0, time: state.curTime };
@@ -534,10 +535,10 @@
       if (n.kind === 'note') {
         n.tiedFrom = !!state.tiePending;
         state.tiePending = false;
-        if (state.inSlur) { if (state.slurFirst) { n.slurStart = true; state.slurFirst = false; } else n.slurCont = true; }
+        if (state.inSlur) { if (state.slurFirst) { n.slurStart = true; state.slurFirst = false; if (slurOpenA == null) n.slurOpenPrev = true; } else n.slurCont = true; }
         state.lastPitchNote = n;
       } else if (n.kind === 'slash') {
-        if (state.inSlur) { if (state.slurFirst) { n.slurStart = true; state.slurFirst = false; } else n.slurCont = true; }
+        if (state.inSlur) { if (state.slurFirst) { n.slurStart = true; state.slurFirst = false; if (slurOpenA == null) n.slurOpenPrev = true; } else n.slurCont = true; }
         state.tiePending = false;
       } else {
         // rest clears tie expectation
@@ -581,8 +582,13 @@
         cur.directions.push(d);
         continue;
       }
-      if (tk.t === '(') { state.inSlur = true; state.slurFirst = true; continue; }
-      if (tk.t === ')') { state.inSlur = false; state.slurFirst = false; if (state.lastPitchNote) state.lastPitchNote.slurEnd = true; continue; }
+      if (tk.t === '(') { state.inSlur = true; state.slurFirst = true; slurOpenA = tk.a; continue; }
+      if (tk.t === ')') {
+        state.inSlur = false; state.slurFirst = false;
+        const last = state.lastPitchNote;
+        if (last) { last.slurEnd = true; if (last.src && last.src.ln === ln) last.slurEndA = tk.a; } // where `)` was written (`3 ) - -` vs `3 - - )`)
+        continue;
+      }
       if (tk.t === '{g') { grace = []; continue; }
       if (tk.t === '{') { tuplet = { num: tk.num, den: tk.den || (tk.num === 3 ? 2 : (tk.num === 5 || tk.num === 6 || tk.num === 7 ? 4 : 2)), id: ++tupletId, explicitDen: !!tk.den }; continue; }
       if (tk.t === '}') { if (grace) { pendingGrace = (pendingGrace || []).concat(grace); grace = null; } else tuplet = null; continue; }
@@ -643,7 +649,10 @@
     }
     if (grace) { /* unclosed {g …: reported once below, like the Python parser */ pendingGrace = (pendingGrace || []).concat(grace); grace = null; }
     if (pendingGrace && pendingGrace.length) { warn(ln, '裝飾音 {g …} 後面沒有音符'); lineObj.danglingGrace = pendingGrace; }
+    const danglingSlur = state.inSlur && state.slurFirst && slurOpenA != null;
     if (hasContent(cur) || pendingChords.length) closeMeasure(null);
+    // `(` at the end of the line: the slur starts on the next line's first note
+    if (danglingSlur && lineObj.measures.length) lineObj.measures[lineObj.measures.length - 1].slurOpen = { a: slurOpenA };
     // chord-only measures → implicit slashes
     for (const mm of lineObj.measures) {
       const mt = measureTicks(mm.time || song.time || { num: 4, den: 4 });

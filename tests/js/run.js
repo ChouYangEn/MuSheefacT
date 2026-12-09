@@ -294,6 +294,9 @@ function compareSong(js, py) {
 /* ---------------- regressions (bugs fixed in both parsers) ---------------- */
 section('regressions');
 {
+  // slur round-trip: `)` stays where it was written; a dangling `(` at the end of a line is kept
+  ['key: C\n| 1 - - ( 2 | 3 ) - - - |\n', 'key: C\n| 1 ( 2 - - | 3 - ) 4 - |\n', 'key: C\n| 1 2 3 4 ( |\n| 5 ) 6 7 1 |\n', 'key: C\n| 1 2 3 4 (\n| 5 ) 6 7 1 |\n']
+    .forEach(t => eq(SER.serialize(P.parse(t)), t, 'slur round-trip ' + JSON.stringify(t)));
   eq(P.transposeText('key: C\n[Chorus]\n[C]hi\n[Bridge x2 @key=D] # b\n| [F] 1 |\n[A]\n', 2), 'key: D\n[Chorus]\n[D]hi\n[Bridge x2 @key=E] # b\n| [G] 1 |\n[A]\n', 'transposeText skips section header lines');
   eq(SB.replaceChord('[A]\n| [A] 1 - - - |', 'A', 'Am', true).text, '[A]\n| [Am] 1 - - - |', 'replaceChord skips section header [A]');
   { const s = P.parse('title: X\nkey: C\n[Verse]\n| 1 2 3 4 |\nkey: G\ncapo: 3\n| 5 6 7 1\' |\n');

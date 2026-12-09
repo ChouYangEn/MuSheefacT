@@ -43,7 +43,7 @@
         if (n.implicit) return;
         const a = n.src ? n.src.a : null;
         const endPos = n.extSrc && n.extSrc.length ? n.extSrc[n.extSrc.length - 1].a : a;
-        if (n.slurStart) put(a == null ? null : a - 0.5, '(', n.tick, 2);
+        if (n.slurStart && !n.slurOpenPrev) put(a == null ? null : a - 0.5, '(', n.tick, 2); // slurOpenPrev: the `(` ends the previous line
         if (n.tuplet && isFirstOfTuplet(m, n)) put(a == null ? null : a - 0.4, '{' + n.tuplet.num + (n.tuplet.explicitDen ? ':' + n.tuplet.den : ''), n.tick, 3);
         if (n.grace && n.grace.length) put(a == null ? null : a - 0.3, '{g ' + n.grace.map(graceToken).join(' ') + '}', n.tick, 4);
         let head;
@@ -56,8 +56,9 @@
         });
         if (!n.extSrc && n.ext) for (let k = 0; k < n.ext; k++) put(null, '-' + (k === n.ext - 1 && n.tieOnExt ? '~' : ''), n.tick + n.head + k * 48, 6);
         if (n.tuplet && isLastOfTuplet(m, n)) put(endPos == null ? null : endPos + 0.4, '}', n.tick + n.ticks - 0.01, 7);
-        if (n.slurEnd) put(endPos == null ? null : endPos + 0.5, ')', n.tick + n.ticks - 0.005, 8);
+        if (n.slurEnd) put(n.slurEndA != null ? n.slurEndA : (endPos == null ? null : endPos + 0.5), ')', n.tick + n.ticks - 0.005, 8);
       });
+      if (m.slurOpen) put(m.slurOpen.a, '(', Infinity, 11); // dangling `(` at the end of the line
       if (synthetic) items.sort((x, y) => (x.tick - y.tick) || (x.prio - y.prio) || (x.seq - y.seq));
       else items.sort((x, y) => (x.pos - y.pos) || (x.seq - y.seq));
       items.forEach(it => { if (it.text === '}' && out.length) out[out.length - 1] += '}'; else out.push(it.text); });

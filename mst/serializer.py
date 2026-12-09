@@ -81,6 +81,8 @@ def _measure_elements(mm: dict[str, Any]) -> list[dict[str, Any]]:
         add(chord_token(c["name"], bool(c.get("optional"))), c.get("src"), math.inf if c.get("atEnd") else c.get("tick", 0), 0)
     if not mm.get("implicit"):
         _note_elements(mm, add)
+    if mm.get("slurOpen"):
+        add("(", mm["slurOpen"], math.inf, 6)  # dangling `(` at the end of the line
     return els
 
 
@@ -98,7 +100,7 @@ def _note_elements(mm: dict[str, Any], add: Any) -> None:
             continue
         src = n.get("src")
         tick = n.get("tick", 0)
-        if n.get("slurStart"):
+        if n.get("slurStart") and not n.get("slurOpenPrev"):
             open_src = {"a": n["slurSrcA"]} if n.get("slurSrcA") is not None else src
             add("(", open_src, tick, 0.4, 0.0 if n.get("slurSrcA") is not None else -0.4)
         tp = n.get("tuplet")
@@ -123,7 +125,10 @@ def _note_elements(mm: dict[str, Any], add: Any) -> None:
         if tp and tup_last.get(tp["id"]) == i:
             add("}", end_src, end_tick, 2, 0.1)
         if n.get("slurEnd"):
-            add(")", end_src, end_tick, 2.1, 0.2)
+            if n.get("slurEndA") is not None:
+                add(")", {"a": n["slurEndA"]}, end_tick, 2.1)
+            else:
+                add(")", end_src, end_tick, 2.1, 0.2)
 
 
 def _order(els: list[dict[str, Any]]) -> list[str]:
