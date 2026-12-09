@@ -42,3 +42,14 @@ def test_bar_start_ext_after_rest_is_rest():
         assert serialize(s) == src
     first = parse("| 1 2 3 4 | - 5 5 5 |\n")["sections"][0]["lines"][0]["measures"][1]["notes"][0]
     assert first["kind"] == "note" and first["degree"] == 4 and first["tiedFrom"]
+
+
+# -- 11. standalone punctuation in lyrics attaches to the previous syllable
+def test_lyrics_standalone_punctuation():
+    def lyr(t):
+        s = parse(t)
+        return [n["lyric"][0]["text"] for m in s["sections"][0]["lines"][0]["measures"] for n in m["notes"]
+                if n.get("lyric")], s["warnings"]
+    assert lyr("| 1 2 3 4 |\nw: 我來 ， 了 啊\n") == (["我", "來，", "了", "啊"], [])
+    assert lyr("| 1 2 3 4 |\nw: love , joy peace hope\n") == (["love,", "joy", "peace", "hope"], [])
+    assert lyr("| 1 2 3 4 |\nw: 「我 來 了 啊\n") == (["「我", "來", "了", "啊"], [])

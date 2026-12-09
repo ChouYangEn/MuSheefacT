@@ -299,6 +299,7 @@ section('regressions');
     eq([s.meta.key, s.key.name, s.meta.capo, s.sections[0].lines.map(l => l.type)], ['C', 'C', 0, ['melody', 'text', 'text', 'melody']], 'header keys ignored after first section'); }
   eq(P.parse('[Sax 2]\n| 1 2 3 4 |\n[Chorus x2]\n| 1 2 3 4 |\n>> Sax 2\n').sections.map(x => [x.name, x.repeat]).concat([P.parse('[A]\n>> Sax 2\n').sections[0].lines[0].section]), [['Sax 2', 1], ['Chorus', 2], 'Sax 2'], '[Sax 2] is a name, not Sa x2');
   eq(['| 1 2 3 0 | - 5 5 5 |', '| 1 2 3 / | - 5 5 5 |', '| 1 2 3 4 | - 5 5 5 |'].map(t => P.parse(t).sections[0].lines[0].measures[1].notes[0].kind), ['rest', 'rest', 'note'], 'bar-initial - after a rest/slash is a rest');
+  eq([P.splitLyrics('我來 ， 了 啊').map(s => s.text), P.splitLyrics('love , joy').map(s => s.text)], [['我', '來，', '了', '啊'], ['love,', 'joy']], 'lyrics: standalone punctuation attaches to previous syllable');
 }
 
 /* ---------------- summary ---------------- */

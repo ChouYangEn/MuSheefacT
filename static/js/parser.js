@@ -8,6 +8,7 @@
     'mst', 'id', 'views', 'instrument', 'tuning', 'capo-mode', 'swing', 'transpose-display', 'tags']);
   const CJK = /[⺀-⿟　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
   const PUNCT = /^[，。、！？；：,.!?;:…「」『』()（）～~\-—–"'’”]+$/;
+  const isLyricPunct = c => PUNCT.test(c) || (/[　-〿＀-￯]/.test(c) && !/[０-９Ａ-Ｚａ-ｚ]/.test(c));
 
   /** tokens carry a/b = char range in the string (so edits can be made in the text) */
   function tokenizeMelody(s, base) {
@@ -88,6 +89,9 @@
       const w = wm[0], off = base + wm.index;
       if (w === '-') { out.push({ text: '', ext: true, a: off, b: off + 1 }); continue; }
       if (w === '_') { out.push({ text: '', empty: true, a: off, b: off + 1 }); continue; }
+      // standalone punctuation (`我來 ， 了`, `love , joy`) belongs to the previous syllable
+      const prev = out[out.length - 1];
+      if (prev && !prev.ext && !prev.empty && Array.from(w).every(isLyricPunct) && !/[(（「『“‘\[]/.test(w)) { prev.text += w; prev.b = off + w.length; continue; }
       if (w.includes('+') && w.length > 1) { out.push({ text: w.replace(/\+/g, ''), raw: w, a: off, b: off + w.length, force: w.startsWith('=') }); continue; } // 放+手 = two characters on one note
       if (w.startsWith('=') && w.length > 1) { out.push({ text: w.slice(1), raw: w, a: off, b: off + w.length, force: true }); continue; }   // =字 = sing this on a tied / slurred note too
       // hyphenated latin syllables: Ho-ly → Ho- , ly

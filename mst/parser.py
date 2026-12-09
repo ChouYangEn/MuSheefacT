@@ -147,6 +147,12 @@ def split_lyrics(s: str, base: int = 0) -> list[dict[str, Any]]:
         if w == "_":
             out.append({"text": "", "empty": True, "a": off, "b": off + 1})
             continue
+        if (out and not out[-1].get("ext") and not out[-1].get("empty") and all(_is_punct(c) for c in w)
+                and not OPEN_RE.search(w)):
+            # standalone punctuation (`我來 ， 了`, `love , joy`) belongs to the previous syllable
+            out[-1]["text"] += w
+            out[-1]["b"] = off + len(w)
+            continue
         if "+" in w and len(w) > 1:
             out.append({"text": w.replace("+", ""), "raw": w, "a": off, "b": off + len(w), "force": w.startswith("=")})
             continue
