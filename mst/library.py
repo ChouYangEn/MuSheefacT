@@ -18,6 +18,7 @@ _IMAGE_MAGIC: tuple[tuple[bytes, str], ...] = (
     (b"\x89PNG", ".png"), (b"\xff\xd8\xff", ".jpg"), (b"GIF87a", ".gif"), (b"GIF89a", ".gif"),
 )
 _IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+SCHEMA = 2  # index.json format version; bump only together with a migration in mst/migrate.py
 
 
 def root() -> Path:
@@ -46,12 +47,16 @@ def safe_id(song_id: str) -> str:
 
 
 def load_index() -> dict[str, Any]:
+    """The index; ``schema`` = its format version (missing on an existing file = 1, see mst/migrate.py)."""
     p = _index_path()
     if not p.is_file():
-        return {"songs": {}}
+        return {"schema": SCHEMA, "songs": {}}
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
-        return data if isinstance(data.get("songs"), dict) else {"songs": {}}
+        if not isinstance(data, dict) or not isinstance(data.get("songs"), dict):
+            return {"schema": SCHEMA, "songs": {}}
+        data.setdefault("schema", 1)  # an old index keeps saying so until the migration has run
+        return data
     except (ValueError, OSError):
         return rebuild_index()
 
@@ -78,7 +83,7 @@ def text_sha(text: str) -> str:
 
 
 def rebuild_index() -> dict[str, Any]:
-    idx: dict[str, Any] = {"songs": {}}
+    idx: dict[str, Any] = {"schema": SCHEMA, "songs": {}}
     for f in sorted(root().glob("*.mst")):
         idx["songs"][f.stem] = _entry(f.stem, f.read_text(encoding="utf-8"))
     _save_index(idx)
@@ -189,6 +194,8 @@ def verified_state(e: dict[str, Any]) -> dict[str, Any]:
     v = e.get("verified")
     if not v:
         return {"verified": False}
+    if not isinstance(v, dict):  # an old shape the migration has not normalised yet: shown as needing a re-check
+        return {"verified": True, "verifiedAt": 0, "verifiedStale": True}
     return {"verified": True, "verifiedAt": int(v.get("at", 0)) * 1000, "verifiedStale": bool(e.get("sha")) and v.get("sha") != e.get("sha")}
 
 

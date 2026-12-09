@@ -86,6 +86,7 @@ def create_app() -> Flask:
     app = Flask(__name__, static_folder=str(static_dir), static_url_path="")
     app.config["MAX_CONTENT_LENGTH"] = int(cfg.get("server", {}).get("max_upload_mb", 40)) * 1024 * 1024
     app.json.ensure_ascii = False  # type: ignore[attr-defined]
+    app.config["MIGRATION"] = _auto_migrate(cfg)
     _register_errors(app)
     _register_static(app, static_dir)
     _register_core(app)
@@ -94,6 +95,20 @@ def create_app() -> Flask:
     _register_ai(app)
     _register_export(app)
     return app
+
+
+def _auto_migrate(cfg: dict[str, Any]) -> dict[str, Any] | None:
+    """Run the adjuster (mst/migrate.py) before serving: relocate the library, upgrade stored data formats."""
+    if not cfg.get("migrate", {}).get("auto", True):
+        return None
+    from . import migrate
+    try:
+        rep = migrate.run_pending()
+    except Exception as exc:  # noqa: BLE001 - never block the app; run_pending already restores on failure
+        return {"ok": False, "errors": [{"store": "*", "error": f"{type(exc).__name__}: {exc}"}], "notices": []}
+    if rep.get("ran") or rep.get("errors") or (rep.get("relocation") or {}).get("action") in ("moved", "conflict"):
+        print(migrate.format_report(rep), flush=True)
+    return rep
 
 
 def _register_errors(app: Flask) -> None:
@@ -138,7 +153,18 @@ def _register_core(app: Flask) -> None:
         cur = next((p for p in provs if p["default"]), None)
         pub["ai"]["supports_images"] = bool(cur and cur["supports_images"])
         pub["ai"]["available"] = bool(cur and cur["available"])
-        return jsonify({**pub, "version": __version__, "providers": provs, "data": list(datafiles.DATA_NAMES)})
+        mig = app.config.get("MIGRATION") or {}
+        notices = list(mig.get("notices") or []) + [{"id": "migrate-error-" + e["store"], "level": "warn",
+                                                    "message": f"資料調整失敗（{e['store']}），已還原原本的資料：{e['error']}"}
+                                                   for e in mig.get("errors") or []]
+        lib = {"path": str(config.path("library")), "default": config.library_is_default()}
+        return jsonify({**pub, "version": __version__, "providers": provs, "data": list(datafiles.DATA_NAMES),
+                        "library": lib, "notices": notices})
+
+    @app.get("/api/update")
+    def api_update():  # type: ignore[no-untyped-def]
+        from . import update
+        return jsonify(update.check_latest(force=request.args.get("force") in ("1", "true")))
 
     @app.get("/api/data/<name>")
     def api_data(name: str):  # type: ignore[no-untyped-def]
@@ -451,4 +477,5 @@ def run(open_browser: bool | None = None) -> None:
     if want:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     print(f"MuSheefacT {__version__} → {url}  （Ctrl+C 結束）", flush=True)
+    print(f"曲庫：{config.path('library')}", flush=True)
     app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)

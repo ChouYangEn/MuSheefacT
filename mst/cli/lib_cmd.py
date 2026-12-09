@@ -13,7 +13,8 @@ from . import emit, fail, json_opt, main, output, read_text
 
 
 def _list_human(rows: list[dict[str, Any]]) -> str:
-    return "\n".join(f"{e['id']:24} {e.get('key', ''):4} {e.get('title', '')}  {e.get('subtitle', '')}" for e in rows) or "（空）"
+    body = "\n".join(f"{e['id']:24} {e.get('key', ''):4} {e.get('title', '')}  {e.get('subtitle', '')}" for e in rows) or "（空）"
+    return f"曲庫：{L.root()}\n{body}"
 
 
 def _sid(song_id: str, as_json: bool) -> str:
@@ -27,7 +28,17 @@ def _sid(song_id: str, as_json: bool) -> str:
 
 @main.group("lib")
 def lib_grp() -> None:
-    """本機曲庫（config paths.library）。"""
+    """本機曲庫（config paths.library；預設在「文件」資料夾的 MuSheefacT/library，`mst lib path` 顯示實際位置）。"""
+
+
+@lib_grp.command("path")
+@json_opt
+def lib_path(as_json: bool) -> None:
+    """顯示曲庫實際所在的資料夾。"""
+    from .. import config
+    p = config.path("library")
+    emit({"path": str(p), "default": config.library_is_default(), "exists": p.is_dir()}, as_json,
+         lambda d: d["path"] + ("" if d["default"] else "（config paths.library 自訂）"))
 
 
 @lib_grp.command("list")

@@ -3,7 +3,12 @@
 Env var names: ``MST_`` + dotted key path upper-cased with ``.`` replaced by ``__``
 (e.g. ``MST_SERVER__PORT=5003``, ``MST_AI__PROVIDER=echo``). Values are parsed as JSON
 when possible, otherwise kept as strings. ``MST_ROOT`` overrides the project root and
-``MST_CONFIG_LOCAL`` the local config file path.
+``MST_CONFIG_LOCAL`` the local config file path, ``MST_DOCUMENTS_DIR`` the user's Documents folder
+(tests; normally found via the Windows shell-folder API / registry, else ``~/Documents``).
+
+Path values may start with ``{documents}`` (the user's Documents folder) or ``~`` (home); other relative paths
+are relative to the project root. The default library lives in ``{documents}/MuSheefacT/library`` so that
+updating the program (git pull / a new build) never touches user data.
 """
 from __future__ import annotations
 
@@ -17,7 +22,10 @@ ROOT = Path(os.environ.get("MST_ROOT") or Path(__file__).resolve().parent.parent
 DEFAULT_FILE = ROOT / "config.default.json"
 LOCAL_FILE = Path(os.environ.get("MST_CONFIG_LOCAL") or ROOT / "config.local.json")
 ENV_PREFIX = "MST_"
-_RESERVED_ENV = {"MST_ROOT", "MST_CONFIG_LOCAL"}
+_RESERVED_ENV = {"MST_ROOT", "MST_CONFIG_LOCAL", "MST_DOCUMENTS_DIR"}
+DOCUMENTS_TOKEN = "{documents}"
+APP_FOLDER = "MuSheefacT"  # folder name under Documents (exact spelling)
+LEGACY_LIBRARY = "data/library"  # library location before 0.3.0 (inside the program folder)
 
 _cache: dict[str, Any] | None = None
 _overrides: dict[str, Any] = {}
@@ -124,11 +132,68 @@ def current_overrides() -> dict[str, Any]:
     return copy.deepcopy(_overrides)
 
 
-def path(name: str, cfg: dict[str, Any] | None = None) -> Path:
-    """Resolve ``paths.<name>`` against the project root (absolute paths kept)."""
-    cfg = cfg or get()
-    p = Path(cfg["paths"][name])
+def _windows_documents() -> Path | None:
+    """The real Documents folder on Windows (it may be redirected, e.g. to OneDrive)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD), ("Data3", wintypes.WORD),
+                        ("Data4", ctypes.c_ubyte * 8)]
+
+        # FOLDERID_Documents {FDD39AD0-238F-46AF-ADB4-6C85480369C7}
+        fid = GUID(0xFDD39AD0, 0x238F, 0x46AF, (ctypes.c_ubyte * 8)(0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7))
+        out = ctypes.c_wchar_p()
+        shell32 = ctypes.windll.shell32  # type: ignore[attr-defined]
+        if shell32.SHGetKnownFolderPath(ctypes.byref(fid), 0, None, ctypes.byref(out)) == 0 and out.value:
+            p = Path(out.value)
+            ctypes.windll.ole32.CoTaskMemFree(out)  # type: ignore[attr-defined]
+            return p
+    except Exception:  # noqa: BLE001 - any failure falls through to the registry
+        pass
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+            val, _ = winreg.QueryValueEx(k, "Personal")
+        return Path(os.path.expandvars(val)) if val else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def documents_dir() -> Path:
+    """The user's Documents folder (``MST_DOCUMENTS_DIR`` overrides; tests always set it)."""
+    env = os.environ.get("MST_DOCUMENTS_DIR")
+    if env:
+        return Path(env)
+    if os.name == "nt":
+        p = _windows_documents()
+        if p:
+            return p
+    return Path.home() / "Documents"
+
+
+def resolve_path(value: str) -> Path:
+    """``{documents}/x`` → Documents/x; ``~/x`` → home/x; absolute kept; other relative → project root."""
+    v = str(value)
+    if v.startswith(DOCUMENTS_TOKEN):
+        return documents_dir() / v[len(DOCUMENTS_TOKEN):].lstrip("/\\")
+    p = Path(v).expanduser()
     return p if p.is_absolute() else ROOT / p
+
+
+def path(name: str, cfg: dict[str, Any] | None = None) -> Path:
+    """Resolve ``paths.<name>`` (see :func:`resolve_path`)."""
+    cfg = cfg or get()
+    return resolve_path(cfg["paths"][name])
+
+
+def library_is_default(cfg: dict[str, Any] | None = None) -> bool:
+    """True when ``paths.library`` is the shipped default (nobody configured a custom location)."""
+    cfg = cfg or get()
+    default = _read_json(DEFAULT_FILE).get("paths", {}).get("library")
+    return cfg.get("paths", {}).get("library") == default
 
 
 def ensure_dirs(cfg: dict[str, Any] | None = None) -> None:
@@ -148,6 +213,7 @@ def public_subset(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
         "render": cfg.get("render", {}),
         "vendor": cfg.get("vendor", {}),
         "practice": cfg.get("practice", {}),
+        "update": {"check": bool(cfg.get("update", {}).get("check", True)), "repo": cfg.get("update", {}).get("repo", "")},
         "ai": {"provider": ai.get("provider"), "model": ai.get("model", {}), "ocr": {"mode": ai.get("ocr", {}).get("mode"),
                                                                            "concurrency": ai.get("ocr", {}).get("concurrency", 2)}},
     }
