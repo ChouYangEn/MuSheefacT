@@ -93,7 +93,7 @@ POST /api/chords/analyze {"text": "..."}
 |---|---|
 | `GET /api/library?q=` | `{items:[{id,title,subtitle,key,tags,format,file,updated,updatedAt,source_images?}]}` |
 | `GET /api/library/<id>` | 上面欄位＋`text`／`mst` |
-| `PUT /api/library/<id>` | body `{mst \| text, images?: ["data:image/png;base64,..." \| {name,data}]}` → 存檔（圖片存在 `<id>.images/`） |
+| `PUT /api/library/<id>` | body `{mst \| text, images?: ["data:image/png;base64,..." \| {name,data}]}` → 存檔（圖片存在 `<id>.images/`；只收 png/jpg/webp/gif，副檔名不在白名單就依內容改成正確副檔名；不是圖片 400，且不會寫入 .mst） |
 | `DELETE /api/library/<id>` | `{deleted:true,id}`；不存在 404 |
 
 id 會被正規化（小寫、非 `\w-` 換成 `-`），不會跳出曲庫資料夾。

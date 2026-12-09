@@ -46,7 +46,10 @@ def lib_get(song_id: str, out: str | None, as_json: bool) -> None:
 @click.option("--id", "song_id", help="指定 id（預設由 id:/title: 產生）")
 @json_opt
 def lib_add(file: str, song_id: str | None, as_json: bool) -> None:
-    e = L.save(read_text(file), song_id)
+    try:
+        e = L.save(read_text(file), song_id)
+    except ValueError as exc:
+        fail(str(exc), as_json)
     emit(e, as_json, lambda r: f"已存入 {r['id']}")
 
 

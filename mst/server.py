@@ -242,7 +242,10 @@ def _register_library(app: Flask) -> None:
         text = b.get("mst") or b.get("text")
         if not text:
             abort(400, description="缺少欄位：mst（或 text）")
-        e = L.save(text, sid, _decode_images(b.get("images") or b.get("source_images")))
+        try:
+            e = L.save(text, sid, _decode_images(b.get("images") or b.get("source_images")))
+        except ValueError as exc:  # bad id / not an image
+            abort(400, description=str(exc))
         return jsonify(_lib_out(e))
 
     @app.delete("/api/library/<sid>")

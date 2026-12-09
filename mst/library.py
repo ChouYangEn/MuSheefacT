@@ -12,6 +12,11 @@ from . import config
 from .parser import parse
 
 _ID_RE = re.compile(r"[^\w\-]+", re.UNICODE)
+# image signature -> canonical extension (source scans stored next to a song)
+_IMAGE_MAGIC: tuple[tuple[bytes, str], ...] = (
+    (b"\x89PNG", ".png"), (b"\xff\xd8\xff", ".jpg"), (b"GIF87a", ".gif"), (b"GIF89a", ".gif"),
+)
+_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 
 
 def root() -> Path:
@@ -95,20 +100,38 @@ def new_id(text: str) -> str:
     return sid
 
 
+def image_kind(data: bytes) -> str | None:
+    """Canonical extension for PNG/JPEG/GIF/WebP bytes (by signature), else None."""
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return next((ext for magic, ext in _IMAGE_MAGIC if data.startswith(magic)), None)
+
+
+def _image_name(i: int, name: str, data: bytes) -> str:
+    """Stored filename: slugified stem + whitelisted suffix (no ``?``/``:`` → no OSError, no NTFS streams)."""
+    kind = image_kind(data or b"")
+    if not kind:
+        raise ValueError(f"不是支援的圖片格式（png/jpg/webp/gif）：{name}")
+    clean = re.sub(r'[:?*<>|"]', "-", name or "")
+    suffix = Path(clean).suffix.lower()
+    if suffix not in _IMAGE_EXTS:
+        suffix = kind
+    stem = re.sub(r"[^\w\-]+", "-", Path(clean).stem, flags=re.U).strip("-_")[:60] or "image"
+    return f"{i + 1:02d}-{stem.lower()}{suffix}"
+
+
 def save(text: str, song_id: str | None = None, images: list[tuple[str, bytes]] | None = None) -> dict[str, Any]:
     """Create/overwrite a song. images = [(filename, bytes)] stored under <id>.images/ (source scans)."""
     sid = safe_id(song_id) if song_id else new_id(text)
+    planned = [(_image_name(i, name, data), data) for i, (name, data) in enumerate(images or [])]  # validate first
     (root() / f"{sid}.mst").write_text(text, encoding="utf-8", newline="")
     extra: dict[str, Any] = {}
-    if images:
+    if planned:
         img_dir = root() / f"{sid}.images"
         img_dir.mkdir(exist_ok=True)
-        names = []
-        for i, (name, data) in enumerate(images):
-            safe = f"{i + 1:02d}-{slugify(Path(name).stem)}{Path(name).suffix.lower()[:5] or '.png'}"
+        for safe, data in planned:
             (img_dir / safe).write_bytes(data)
-            names.append(safe)
-        extra["source_images"] = names
+        extra["source_images"] = [safe for safe, _ in planned]
     idx = load_index()
     old = idx["songs"].get(sid, {})
     if "source_images" in old and "source_images" not in extra:
