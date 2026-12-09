@@ -141,6 +141,62 @@ module.exports = async function frontendTests(h) {
     eq(API.library.imageUrls({ id: 'a b', source_images: ['01-p.png', 'data:image/png;base64,xx'] }), ['/api/library/a%20b/images/01-p.png', 'data:image/png;base64,xx'], 'api: library image names → image route URLs');
     eq(API.library.imageUrls({ source_image_urls: ['/u/1.png'], source_images: ['1.png'] }), ['/u/1.png'], 'api: source_image_urls preferred');
   }
+
+  /* ---------------- migrate.js (localStorage adjuster) ---------------- */
+  section('frontend: migrate.js localStorage migrations');
+  {
+    const fakeLs = init => {
+      const m = new Map(Object.entries(init || {}));
+      return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), _m: m };
+    };
+    const G = load(['migrate.js']);
+    const M = G.MstMigrate;
+    eq(M.STEPS.map(s => s.to), M.STEPS.map((s, i) => i + 1), 'migrate: steps are consecutive versions 1..N');
+    // old browser data: no mst.schema, obsolete keys, old library rows
+    const ls = fakeLs({
+      'mst.draft': 'title: x\n', 'mst.jianpuDo': 'fixed', 'mst.hintJianpuDo': '1',
+      'mst.lib': JSON.stringify([{ id: 'a', title: 'A', text: 'title: A\n', updatedAt: 5, verified: true }, { id: 'b', mst: 'title: B\n', verified: { at: 9, mst: 'title: B\n' } }, null]),
+    });
+    const r = M.run(ls);
+    eq([r.from, r.to, r.ran.length, !!r.error], [0, M.SCHEMA, M.STEPS.length, false], 'migrate: old data runs every step');
+    eq(ls.getItem('mst.schema'), String(M.SCHEMA), 'migrate: mst.schema stamped');
+    eq([ls.getItem('mst.jianpuDo'), ls.getItem('mst.hintJianpuDo'), ls.getItem('mst.draft')], [null, null, 'title: x\n'], 'migrate: obsolete keys dropped, draft kept');
+    const lib = JSON.parse(ls.getItem('mst.lib'));
+    eq(lib, [{ id: 'a', title: 'A', updatedAt: 5, verified: { at: 5, mst: null }, mst: 'title: A\n' }, { id: 'b', mst: 'title: B\n', verified: { at: 9, mst: 'title: B\n' } }], 'migrate: library rows text→mst, verified normalised');
+    const snapshot = JSON.stringify([...ls._m]);
+    const r2 = M.run(ls);
+    eq([r2.ran.length, JSON.stringify([...ls._m]) === snapshot], [0, true], 'migrate: second run is a no-op');
+    // a failing step stops at the last good version and is retried next time
+    const ls3 = fakeLs({ 'mst.lib': '[]' });
+    const orig = M.STEPS[1].run; M.STEPS[1].run = () => { throw new Error('boom'); };
+    const r3 = M.run(ls3);
+    eq([r3.to, ls3.getItem('mst.schema'), /boom/.test(r3.error || '')], [1, '1', true], 'migrate: failure keeps the last completed version');
+    M.STEPS[1].run = orig;
+    eq(M.run(ls3).to, M.SCHEMA, 'migrate: failed step retried on the next run');
+    eq(M.run(null).ran.length, 0, 'migrate: no localStorage → nothing, no throw');
+  }
+
+  /* ---------------- old standalone export still opens ---------------- */
+  section('frontend: old standalone .html export');
+  {
+    // a minimal export written by an older version: old meta name, embedded song + config + data tables
+    const els = {
+      'mst-data-config': { textContent: JSON.stringify({ render: { default_view: 'jianpu', signature: 'Mustisheet ‧ 僅供個人學習使用' } }) },
+      'mst-data-theory': { textContent: JSON.stringify(readJson('theory')) },
+      'mst-embedded': { textContent: 'title: 舊匯出\nkey: C\n\n[A]\n| 1 2 3 4 |\n' },
+    };
+    const document = { getElementById: id => els[id] || null, querySelector: () => null };
+    const G = load(['theory.js', 'parser.js', 'api.js'], { document, location: { protocol: 'file:' }, fetch: async () => { throw new Error('offline'); } });
+    const cfg = await G.MstApi.config();
+    eq([G.MstApi.state.configSource, cfg.render.default_view, await G.MstApi.hasBackend()], ['embedded', 'jianpu', false], 'old export: embedded config read, no backend');
+    const th = await G.MstApi.data('theory');
+    ok(th && th.chord_intervals, 'old export: embedded data table read');
+    const song = G.MstParser.parse(els['mst-embedded'].textContent);
+    eq([song.meta.title, song.warnings.length], ['舊匯出', 0], 'old export: embedded v1 song parses');
+    const appJs = fs.readFileSync(path.join(JS, 'app.js'), 'utf8');
+    ok(['musheefact', 'musheetfact', 'musheefect', 'mustisheet'].every(n => appJs.includes(`meta[name="${n}-standalone"]`)), 'old export: every standalone meta name ever written is accepted');
+    eq(await G.MstApi.update(), null, 'update check: skipped without a backend (standalone/static)');
+  }
 };
 
 if (require.main === module) {
