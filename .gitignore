@@ -22,3 +22,6 @@ exports/
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# 使用者轉寫的譜（多半有版權，不進版控）
+transcriptions/
