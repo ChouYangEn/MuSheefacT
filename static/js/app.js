@@ -35,6 +35,9 @@
   function safeName(s) { return (s || 'musheefact').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'musheefact'; }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  // browser data adjuster (static/js/migrate.js): upgrade what older versions left in localStorage before anything reads it
+  const LS_MIGRATION = window.MstMigrate ? window.MstMigrate.run() : null;
+  if (LS_MIGRATION && LS_MIGRATION.error) console.warn('localStorage migration stopped:', LS_MIGRATION.error);
 
   /* ---------- key / capo selects ---------- */
   // key choices = data/theory.json transpose_key_names (major / minor spellings)
@@ -358,7 +361,7 @@
     $('#optChartWrap').style.display = chords ? '' : 'none';
   }
   // 簡譜 digits are scale degrees of the key shown (1=do … 5=sol … 7=ti); they never change with transposition or capo.
-  try { localStorage.removeItem('mst.jianpuDo'); localStorage.removeItem('mst.hintJianpuDo'); } catch (e) {}
+  // (the old mst.jianpuDo / mst.hintJianpuDo keys are removed by static/js/migrate.js)
   function hintJianpuDo() {}
   el.selKey.addEventListener('change', () => { state.key = el.selKey.value; renderNow(); hintJianpuDo(); });
   $('#btnKeyUp').addEventListener('click', () => shiftKey(1));
@@ -691,7 +694,9 @@
     });
     try {
       const r = await API.library.list();
-      note.textContent = r.source === 'api' ? `本機曲庫（data/library）· ${r.items.length} 首` : `瀏覽器曲庫（只存在這個瀏覽器；連上 MuSheefacT 伺服器時會改存 data/library）· ${r.items.length} 首`;
+      const libPath = CFG && CFG.library && CFG.library.path;
+      note.textContent = r.source === 'api' ? `本機曲庫（${libPath || '伺服器的曲庫資料夾'}）· ${r.items.length} 首` : `瀏覽器曲庫（只存在這個瀏覽器；連上 MuSheefacT 伺服器時會改存到伺服器的曲庫資料夾）· ${r.items.length} 首`;
+      if (libPath) note.title = '曲庫資料夾在程式資料夾外面，更新程式不會動到它；要換位置，在 config.local.json 設 paths.library';
       if (!r.items.length) list.innerHTML = '<div class="lib-item"><div class="t"><small>還沒有歌。按左上方「💾 儲存」把目前的歌存進來。</small></div></div>';
       r.items.forEach(it => {
         const d = document.createElement('div'); d.className = 'lib-item';
@@ -763,6 +768,7 @@
     const dataSrc = Object.keys(st.dataSource).map(k => `${k}: <code>${esc(st.dataSource[k])}</code>`).join('<br>');
     $('#settingsBody').innerHTML = '<table class="cfg-table">' +
       row('版本', c.version || '—') +
+      (c.library && c.library.path ? row('曲庫資料夾', `<code>${esc(c.library.path)}</code>${c.library.default ? '' : '（config paths.library 自訂）'}`, true) : '') +
       row('伺服器', (c.server ? `${c.server.host || '127.0.0.1'}:${c.server.port || '—'}` : '—') + (st.backend ? '（已連線）' : '（未連線：靜態模式）')) +
       row('設定來源', `<code>${esc(st.configSource)}</code>`, true) +
       row('AI provider', ai.provider || '—') +
@@ -775,8 +781,56 @@
       row('簽名', c.render ? c.render.signature : '—') +
       row('練習預設', c.practice ? `♩=${c.practice.default_bpm}、預備拍 ${c.practice.count_in ? '開' : '關'}` : '—') +
       row('資料來源', dataSrc || '—', true) + '</table>';
+    $('#btnCheckUpdate').style.display = STANDALONE || !st.backend ? 'none' : '';
+    $('#updateResult').textContent = STANDALONE || !st.backend ? '' : (lastUpdate ? updateSummary(lastUpdate) : '');
     openModal('#mSettings');
   });
+  /* ---------- update check (GET /api/update; server caches it, so this is cheap) ---------- */
+  let lastUpdate = null;
+  function updateSummary(u) {
+    if (!u) return '';
+    if (u.newer) return `有新版本 v${u.latest}（目前 v${u.current}）`;
+    if (u.disabled) return '自動檢查已關閉（config update.check）';
+    if (u.latest) return `已是最新版本（v${u.current}）`;
+    return '查不到最新版本' + (u.error ? '：' + u.error : '');
+  }
+  function showUpdate(u) {
+    lastUpdate = u;
+    const pill = $('#updatePill');
+    if (!u || !u.newer) { pill.hidden = true; return; }
+    pill.hidden = false; pill.textContent = `有新版本 v${u.latest}`; pill.title = '按一下看怎麼更新';
+    if (lsGet('mst.updateSeen') !== u.latest) { toast(`MuSheefacT 有新版本 v${u.latest}（頁尾可看怎麼更新）`, 5000); lsSet('mst.updateSeen', u.latest); }
+  }
+  function openUpdateDialog() {
+    const u = lastUpdate || {};
+    $('#updateTitle').textContent = u.newer ? `有新版本 v${u.latest}` : '更新';
+    const body = $('#updateBody'); body.textContent = `目前版本 v${u.current || (CFG && CFG.version) || '?'}。`;
+    if (u.url) { const a = document.createElement('a'); a.href = u.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '到 GitHub 看這一版'; body.appendChild(document.createTextNode(' ')); body.appendChild(a); }
+    $('#updateNotes').textContent = u.notes ? '更新內容：\n' + u.notes : '';
+    openModal('#mUpdate');
+  }
+  $('#updatePill').addEventListener('click', openUpdateDialog);
+  $('#btnCheckUpdate').addEventListener('click', async () => {
+    const out = $('#updateResult'); out.textContent = '檢查中…';
+    const u = await API.update(true);
+    if (!u) { out.textContent = '沒有連上伺服器，無法檢查'; return; }
+    showUpdate(u); out.textContent = updateSummary(u);
+    if (u.newer) openUpdateDialog();
+  });
+  async function autoCheckUpdate() {
+    if (STANDALONE || !CFG || !(CFG.update && CFG.update.check) || !API.state.backend) return;
+    try { showUpdate(await API.update(false)); } catch (e) { /* quiet */ }
+  }
+  /** one-time notices from the server (e.g. the library moved, or two libraries need a decision) */
+  function showServerNotices() {
+    const list = (CFG && CFG.notices) || [];
+    let seen = [];
+    try { seen = JSON.parse(lsGet('mst.noticesSeen') || '[]'); } catch (e) { seen = []; }
+    const fresh = list.filter(n => n && n.id && !seen.includes(n.id));
+    if (!fresh.length) return;
+    toast(fresh.map(n => (n.level === 'warn' ? '⚠️ ' : '') + n.message).join('\n'), 12000);
+    lsSet('mst.noticesSeen', JSON.stringify(seen.concat(fresh.map(n => n.id)).slice(-50)));
+  }
   /* ---------- practice mode ---------- */
   function fillPatternSelect() {
     const sel = el.selPattern; const cur = sel.value;
@@ -1165,6 +1219,7 @@
     else showStart();
     if (STANDALONE) { $('#btnLibrary').style.display = 'none'; $$('#menuImport [data-act="read-image"]').forEach(b => b.style.display = 'none'); $('#exampleMenu').innerHTML = ''; }
     else fillExampleMenu();
+    if (!STANDALONE) { showServerNotices(); autoCheckUpdate(); }
     if (window.innerWidth <= 860) showMobile('preview');
     document.fonts && document.fonts.ready.then(() => scheduleRender(50));
   }
