@@ -120,6 +120,25 @@ def test_ref_keeps_source_section():
     assert [x["name"] for x in tl["sections"]] == ["Chorus", "Verse", "Chorus"]
 
 
+# -- 6. tempo map: section @tempo reverts, <=N> lasts to the next section
+def _tempos(t):
+    from mst import midi as M
+    from mst.timeline import build_timeline
+    s = parse(t)
+    tl = build_timeline(s)
+    M._tempo_changes(s, tl)
+    return [c for pm in tl["played"] for c in pm["tempo_changes"]]
+
+
+def test_section_tempo_reverts_and_inline_tempo_persists():
+    assert _tempos("tempo: 60\n\n[A @tempo=120]\n| 1 2 3 4 |\n\n[B]\n| 1 2 3 4 |\n") == \
+        [{"tick": 0, "bpm": 120}, {"tick": 192, "bpm": 60}]
+    assert _tempos("tempo: 60\n\n[A @tempo=120]\n| 1 2 3 <=90> 4 |\n| 1 2 3 4 |\n") == \
+        [{"tick": 0, "bpm": 120}, {"tick": 144, "bpm": 90}]
+    assert _tempos("tempo: 60\n[C @tempo=100]\n| 1 2 3 4 |\n[V]\n| 1 2 3 4 |\n>> C\n") == \
+        [{"tick": 0, "bpm": 100}, {"tick": 192, "bpm": 60}, {"tick": 384, "bpm": 100}]
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline

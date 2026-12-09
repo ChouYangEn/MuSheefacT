@@ -76,7 +76,7 @@ def song_to_midi(song: Song, key: str | None = None, bpm: int | None = None, cli
     scale = max(1, ppq // Q)
     bpm = int(bpm or song["meta"].get("tempo") or config.get().get("practice", {}).get("default_bpm", 80))
     tl = build_timeline(song, key=key, repeats=repeats)
-    _tempo_changes(song, tl)
+    _tempo_changes(song, tl, bpm)
     mel_ch, ch_ch, cl_ch = int(cfg.get("melody_channel", 0)), int(cfg.get("chord_channel", 1)), int(cfg.get("click_channel", 9))
     mel: list[tuple[int, int, bytes]] = [(0, 0, bytes([0xC0 | mel_ch, int(cfg.get("melody_program", 0))]))]
     chd: list[tuple[int, int, bytes]] = [(0, 0, bytes([0xC0 | ch_ch, int(cfg.get("chord_program", 25))]))]
@@ -99,17 +99,32 @@ def song_to_midi(song: Song, key: str | None = None, bpm: int | None = None, cli
     return header + b"".join(tracks)
 
 
-def _tempo_changes(song: Song, tl: dict[str, Any]) -> None:
-    """Attach v2 ``<=80>`` tempo directions to the played measures (absolute ticks)."""
+def _tempo_changes(song: Song, tl: dict[str, Any], bpm: int | None = None) -> None:
+    """Attach tempo changes to the played measures (absolute ticks).
+
+    A section's ``@tempo`` applies from the first played measure of each run of that section;
+    a section without ``@tempo`` goes back to the base tempo. ``<=80>`` lasts until the next
+    section starts. Only real changes are emitted.
+    """
+    base = int(bpm or song["meta"].get("tempo") or config.get().get("practice", {}).get("default_bpm", 80))
+    cur = base
     for pm in tl["played"]:
         sec = song["sections"][pm["si"]]
-        changes = []
-        if pm["mi"] == 0 and (sec.get("attrs") or {}).get("tempo"):
-            changes.append({"tick": pm["start"], "bpm": int(sec["attrs"]["tempo"])})
+        changes: list[dict[str, int]] = []
+
+        def change(t: int, b: int) -> None:
+            nonlocal cur
+            if b > 0 and b != cur:
+                changes.append({"tick": t, "bpm": b})
+                cur = b
+
+        if pm.get("secStart"):
+            sec_tempo = (sec.get("attrs") or {}).get("tempo")
+            change(pm["start"], int(sec_tempo) if isinstance(sec_tempo, int) else base)
         line = next((ln for ln in sec["lines"] if ln.get("src") == pm["line"]), None)
         if line and pm.get("mi") is not None and line.get("measures"):
             m = line["measures"][pm["mi"]]
-            for d in m.get("directions") or []:
+            for d in sorted(m.get("directions") or [], key=lambda d: d["tick"]):
                 if d.get("kind") == "tempo":
-                    changes.append({"tick": pm["start"] + d["tick"], "bpm": d["bpm"]})
+                    change(pm["start"] + d["tick"], d["bpm"])
         pm["tempo_changes"] = changes
