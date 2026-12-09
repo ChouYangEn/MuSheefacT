@@ -295,6 +295,8 @@ section('regressions');
 {
   eq(P.transposeText('key: C\n[Chorus]\n[C]hi\n[Bridge x2 @key=D] # b\n| [F] 1 |\n[A]\n', 2), 'key: D\n[Chorus]\n[D]hi\n[Bridge x2 @key=E] # b\n| [G] 1 |\n[A]\n', 'transposeText skips section header lines');
   eq(SB.replaceChord('[A]\n| [A] 1 - - - |', 'A', 'Am', true).text, '[A]\n| [Am] 1 - - - |', 'replaceChord skips section header [A]');
+  { const s = P.parse('title: X\nkey: C\n[Verse]\n| 1 2 3 4 |\nkey: G\ncapo: 3\n| 5 6 7 1\' |\n');
+    eq([s.meta.key, s.key.name, s.meta.capo, s.sections[0].lines.map(l => l.type)], ['C', 'C', 0, ['melody', 'text', 'text', 'melody']], 'header keys ignored after first section'); }
 }
 
 /* ---------------- summary ---------------- */

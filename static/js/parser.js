@@ -353,7 +353,8 @@
       // header key: value
       if ((m = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(line)) && !/\|/.test(line) && !/^\[/.test(line)) {
         const k = m[1].toLowerCase(), v = m[2].trim();
-        if (HEADER_KEYS.has(k)) {
+        if (song.sections.length) { /* header keys only before the first section (spec §1) → text line */ }
+        else if (HEADER_KEYS.has(k)) {
           const entry = { key: k, value: v, ln };
           if (tail) entry.comment = tail;
           song.headerLines.push(entry);

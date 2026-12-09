@@ -545,6 +545,8 @@ def _h_header(ctx: _Ctx, info: dict[str, Any]) -> bool:
     entry: dict[str, Any] = {"key": m.group(1), "value": v, "src": info["ln"]}
     if info["trailing"]:
         entry["comment"] = info["trailing"]
+    if song["sections"]:
+        return False  # header keys only before the first section (spec §1); later it is a text line
     if k in HEADER_KEYS:
         song["headerLines"].append(entry)
         if k == "chord":
@@ -554,11 +556,9 @@ def _h_header(ctx: _Ctx, info: dict[str, Any]) -> bool:
             if k == "time":
                 ctx.state["curTime"] = parse_time(v)
         return True
-    if not song["sections"]:
-        song["headerLines"].append(entry)
-        song["meta"]["extra"][k] = v
-        return True
-    return False
+    song["headerLines"].append(entry)
+    song["meta"]["extra"][k] = v
+    return True
 
 
 def _header_chord(ctx: _Ctx, ln: int, v: str) -> None:

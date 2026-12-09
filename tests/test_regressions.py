@@ -1,6 +1,6 @@
 """Regression tests for confirmed core bugs (parser / theory / timeline / midi / subst / validate)."""
 from mst import subst as S
-from mst.parser import transpose_text
+from mst.parser import parse, transpose_text
 
 
 # -- 1. section headers are not chords
@@ -16,3 +16,10 @@ def test_subst_text_edits_skip_section_headers():
     t = "key: C\n\n[A]\n| [A] 1 - - - |\n"
     assert S.remove_chord(t, "A")["text"] == "key: C\n\n[A]\n| 1 - - - |\n"
     assert S.replace_chord(t, "A", "Am")["text"] == "key: C\n\n[A]\n| [Am] 1 - - - |\n"
+
+
+# -- 5. header keys only before the first section
+def test_header_keys_ignored_after_first_section():
+    s = parse("title: X\nkey: C\n\n[Verse]\n| 1 2 3 4 |\nkey: G\ncapo: 3\n| 5 6 7 1' |\n")
+    assert s["meta"]["key"] == "C" and s["key"]["name"] == "C" and s["meta"]["capo"] == 0
+    assert [ln["type"] for ln in s["sections"][0]["lines"]] == ["melody", "text", "text", "melody"]
