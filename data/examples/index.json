@@ -1,1 +1,50 @@
-[]
+[
+  {
+    "id": "jesus-loves-me",
+    "title": "Jesus Loves Me",
+    "subtitle": "",
+    "key": "C",
+    "file": "data/examples/jesus-loves-me.mst",
+    "view": "staff"
+  },
+  {
+    "id": "deep-love-of-jesus",
+    "title": "O the Deep, Deep Love of Jesus",
+    "subtitle": "EBENEZER",
+    "key": "Em",
+    "file": "data/examples/deep-love-of-jesus.mst",
+    "view": "staff"
+  },
+  {
+    "id": "amazing-grace",
+    "title": "Amazing Grace",
+    "subtitle": "NEW BRITAIN",
+    "key": "G",
+    "file": "data/examples/amazing-grace.mst",
+    "view": "staff"
+  },
+  {
+    "id": "two-tigers",
+    "title": "兩隻老虎",
+    "subtitle": "Two Tigers (Frère Jacques)",
+    "key": "C",
+    "file": "data/examples/two-tigers.mst",
+    "view": "jianpu"
+  },
+  {
+    "id": "silent-night",
+    "title": "Silent Night",
+    "subtitle": "Stille Nacht",
+    "key": "C",
+    "file": "data/examples/silent-night.mst",
+    "view": "staff"
+  },
+  {
+    "id": "joy-to-the-world",
+    "title": "Joy to the World",
+    "subtitle": "ANTIOCH",
+    "key": "D",
+    "file": "data/examples/joy-to-the-world.mst",
+    "view": "staff"
+  }
+]

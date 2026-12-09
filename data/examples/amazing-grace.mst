@@ -1,0 +1,27 @@
+mst: 2
+id: amazing-grace
+title: Amazing Grace
+key: G
+time: 3/4
+tempo: 84
+lyricist: John Newton (1779)
+composer: NEW BRITAIN, American folk melody (1829/1835)
+copyright: Public Domain
+source: 公版，出處見 data/examples/SOURCES.md
+lang: en
+views: staff, jianpu
+tags: hymn, grace, public domain
+
+[Verse]
+| 5, | [G] 1 - ( 3_ 1_ ) | 3 - 2 | [C] 1 - 6, | [G] 5, - 5, |
+w: A-maz-ing grace! how sweet the sound, That
+w: 'Twas grace that taught my heart to fear, And
+| [G] 1 - ( 3_ 1_ ) | [Em] 3 - [D] 2 | [D] 5 - 3 |
+w: saved a wretch like me! I
+w: grace my fears re-lieved; How
+| [G] ( 5. 3_ ) ( 5_ 3_ ) | 1 - 5, | [C] ( 6,. 1_ ) ( 1_ 6,_ ) | [G] 5, - 5, |
+w: once was lost, but now am found, Was
+w: pre-cious did that grace ap-pear The
+| [Em] 1 - ( 3_ 1_ ) | [G] 3 - [D7] 2 | [G] 1 - - |]
+w: blind, but now I see.
+w: hour I first be-lieved!

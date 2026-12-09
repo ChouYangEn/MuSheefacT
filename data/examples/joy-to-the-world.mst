@@ -1,0 +1,30 @@
+mst: 2
+id: joy-to-the-world
+title: Joy to the World
+key: D
+time: 2/4
+tempo: 100
+lyricist: Isaac Watts (1719)
+composer: ANTIOCH, arr. Lowell Mason (1839)
+copyright: Public Domain
+source: 公版，出處見 data/examples/SOURCES.md
+lang: en
+views: staff, jianpu
+tags: Christmas, carol, public domain
+
+[Verse]
+| [D] 1' 7_. 6__ | 5. [G] 4_ | [D] 3 [A] 2 | [D] 1. 5_ |
+w: Joy to the world! the Lord is come; Let
+w: Joy to the earth! the Sav-iour reigns; Let
+| [G] 6. 6_ | [A] 7. 7_ | [D] 1' -~ | 1'. 1'_ |
+w: earth re-ceive her King; Let
+w: men their songs em-ploy; While
+| [D] 1'_ 7_ 6_ 5_ | 5_. [A7] 4__ [D] 3_ 1'_ | 1'_ 7_ 6_ 5_ | ( 5_. [A7] 4__ ) [D] 3_ 3_ |   # ? m12: slur on "na-ture" (A.-G) is my underlay for the 2-syllable "hea-ven"; Mason (1839) only beams these notes
+w: ev-ery heart pre-pare Him room, And hea-ven and na-ture sing, And
+w: fields and floods, rocks, hills, and plains Re-peat the sound-ing joy - Re-
+| 3_ 3_ 3_ 3__ 4__ | [A] 5. ( 4__ 3__ ) | [A7] 2_ 2_ 2_ 2__ 3__ | 4. ( 3__ 2__ ) |
+w: hea-ven and na-ture sing, And hea-ven and na-ture sing, And
+w: peat the sound-ing - joy, Re-peat the sound-ing - joy, Re-
+| [D] ( 3_ 1' ) [G] 6_ | [D] 5_. 4__ 3_ [G] 4_ | [D/A] 3 [A7] 2 | [D] 1 - |]   # ? stanza 2 underlay of "Re-peat, re-peat the sound-ing joy" over m17-m20 is my own fit (melisma on "sound" and "ing")
+w: hea-ven, and hea-ven, and na-ture sing.
+w: peat, re-peat the sound - ing - joy.

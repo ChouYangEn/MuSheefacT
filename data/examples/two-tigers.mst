@@ -1,0 +1,20 @@
+mst: 2
+id: two-tigers
+title: 兩隻老虎
+subtitle: Two Tigers (Frère Jacques)
+key: C
+time: 4/4
+tempo: 112
+lyricist: 中文傳統兒歌（佚名）
+composer: 法國傳統兒歌 Frère Jacques（18 世紀）
+copyright: Public Domain（曲：傳統；詞：佚名傳統兒歌）
+source: 公版，出處見 data/examples/SOURCES.md
+lang: zh-Hant
+views: jianpu, staff
+tags: 兒歌, 童謠, 公版
+
+[Verse]
+| [C] 1 2 3 1 | 1 2 3 1 | 3 4 5 - | 3 4 5 - |
+w: 兩隻老虎，兩隻老虎， 跑得快， 跑得快，
+| [C] 5_ 6_ 5_ 4_ 3 1 | 5_ 6_ 5_ 4_ 3 1 | 1 [G] 5, [C] 1 - | 1 [G] 5, [C] 1 - |]
+w: 一隻沒有耳朵，一隻沒有尾巴， 真奇怪！ 真奇怪！
