@@ -11,6 +11,11 @@ from functools import lru_cache
 from typing import Any
 
 from .. import config, datafiles
+from .provider import ProviderUnavailable
+
+
+class PromptMissing(ProviderUnavailable):
+    """A prompt template has neither a data/prompts/<name>.md file nor a built-in fallback."""
 
 FALLBACKS: dict[str, str] = {
     "ocr_page_note": "這是同一首歌的第 {index} 張（共 {total} 張）圖片{cont}。",
@@ -63,8 +68,11 @@ def spec_sections(nums: list[str] | None = None) -> str:
 def load(name: str) -> str:
     try:
         return datafiles.read_text(f"prompts/{name}.md").strip("\n")
-    except (OSError, ValueError):
-        return FALLBACKS.get(name, "")
+    except (OSError, ValueError) as exc:
+        if name in FALLBACKS:
+            return FALLBACKS[name]
+        raise PromptMissing(f"找不到提示詞 prompts/{name}.md（也沒有內建預設）",
+                            f"請還原 {datafiles.data_dir() / 'prompts' / (name + '.md')}") from exc
 
 
 def render(name: str, **values: Any) -> str:

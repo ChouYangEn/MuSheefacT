@@ -25,10 +25,32 @@ def _utf8_stdio() -> None:
 _utf8_stdio()
 
 
+def _ctx_json() -> bool:
+    """Whether the running sub-command got ``--json`` (so helpers can report errors in the right shape)."""
+    ctx = click.get_current_context(silent=True)
+    return bool(ctx and ctx.params.get("as_json"))
+
+
 def read_text(path: str) -> str:
-    if path == "-":
-        return sys.stdin.buffer.read().decode("utf-8-sig") if hasattr(sys.stdin, "buffer") else sys.stdin.read()
-    return Path(path).read_text(encoding="utf-8")
+    """Read a UTF-8 input file (``-`` = stdin); unreadable -> exit 1 with an error (JSON under ``--json``)."""
+    try:
+        if path == "-":
+            return sys.stdin.buffer.read().decode("utf-8-sig") if hasattr(sys.stdin, "buffer") else sys.stdin.read()
+        return Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        fail(f"讀不到檔案 {path}：{exc.strerror or exc}", _ctx_json(), 1, file=path)
+    except UnicodeDecodeError as exc:
+        fail(f"{path} 不是 UTF-8 文字檔：{exc}", _ctx_json(), 1, file=path)
+    raise AssertionError("unreachable")  # fail() exits
+
+
+def read_bytes(path: str) -> bytes:
+    """Read a binary input file; unreadable -> exit 1 with an error (JSON under ``--json``)."""
+    try:
+        return Path(path).read_bytes()
+    except OSError as exc:
+        fail(f"讀不到檔案 {path}：{exc.strerror or exc}", _ctx_json(), 1, file=path)
+    raise AssertionError("unreachable")
 
 
 def write_text(path: str | None, text: str) -> None:
@@ -36,6 +58,17 @@ def write_text(path: str | None, text: str) -> None:
         click.echo(text, nl=False)
     else:
         Path(path).write_text(text, encoding="utf-8", newline="")
+
+
+def output(path: str | None, text: str, as_json: bool, obj: Any) -> None:
+    """Write ``text`` to ``path`` (``-i``/``-o``) first; then print JSON (``--json``) or the text when no file was given."""
+    to_file = bool(path) and path != "-"
+    if to_file:
+        write_text(path, text)
+    if as_json:
+        emit(obj, True)
+    elif not to_file:
+        write_text(None, text)
 
 
 def emit(obj: Any, as_json: bool, human: Callable[[Any], str] | None = None) -> None:

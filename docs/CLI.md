@@ -2,9 +2,9 @@
 
 > 安裝：`run.bat` 會建立 `.venv` 並安裝 `requirements.txt`；要用 `mst` 指令再執行一次 `.venv\Scripts\pip install -e .`。
 > 也可以不安裝：`.venv\Scripts\python -m mst ...`。
-> 每個子命令都支援 `--json`（機器可讀，給 AI agent／腳本）。所有檔案以 UTF-8 讀寫；`FILE` 寫 `-` 代表 stdin。
+> 每個子命令都支援 `--json`（機器可讀，給 AI agent／腳本）；有 `-o OUT`／`-i` 時先寫檔，再把 JSON 印到 stdout。所有檔案以 UTF-8 讀寫；`FILE` 寫 `-` 代表 stdin。
 > 全域選項：`mst --set KEY=VALUE ...`（覆蓋設定，可重複；值可寫 JSON），例：`mst --set ai.provider=echo ocr page.jpg`。
-> 結束碼：0 成功；1 驗證有 error／找不到；2 參數錯；3 需要瀏覽器或可選套件；4 AI provider 不可用或呼叫失敗。
+> 結束碼：0 成功；1 驗證有 error／找不到（含輸入檔讀不到、不是 UTF-8、`ocr` 給的不是圖片；`--json` 時錯誤也是 JSON）；2 參數錯；3 需要瀏覽器或可選套件；4 AI provider 不可用或呼叫失敗（含 `ai.provider` 未設定、`ocr` 用了不支援圖片的 provider、缺 `data/prompts/ocr_rules.md`）。
 
 ## 解析、驗證、格式化、移調
 
@@ -61,6 +61,7 @@ mst export midi FILE -o out.mid [--key K] [--bpm N] [--no-click] [--no-repeats]
 mst export wav FILE                       （說明：WAV 由瀏覽器練習模式匯出）
 ```
 - `.html`：單檔離線頁（與網頁「匯出 HTML」同格式）。
+- `-k`／`--key` 必須是調名（字母 A–G，可加 `#`／`b`，可加 `m`／`min`／`minor`／`maj`／`major`），例 `E`、`F#m`、`Bb`；`H`、`Zm`、`xyz` 這類會 exit 2（不再默默當成 C）。transpose／render／export midi 皆同。
 - `.png`／`.pdf`：需要 Playwright（`.venv\Scripts\pip install playwright` 後 `python -m playwright install chromium`）；沒有時會改寫出 `.html` 並 exit 3。
 
 ## AI
@@ -88,6 +89,7 @@ mst tools-manifest --format mcp > tools.json                      # 給 AI agent
 
 ```text
 mst lib list | get ID [-o OUT] | add FILE [--id ID] | rm ID | search QUERY     （皆可 --json）
+                                                    （ID slugify 後為空，例 ".."、"!!!"：exit 2）
 mst data show chords|patterns|subst|progressions|theory [--grep X] [--json]
 mst data add-chord "Bm7 = x24232 f=x13121 [b=1]"
 mst serve [--port N] [--host H] [--no-browser]

@@ -69,11 +69,16 @@ def env_overrides(environ: dict[str, str] | None = None) -> dict[str, Any]:
 
 
 def set_dotted(cfg: dict[str, Any], dotted: str, value: Any) -> None:
-    """Set ``a.b.c`` in a nested dict (used for CLI ``--set a.b=c`` overrides)."""
+    """Set ``a.b.c`` in a nested dict (used for CLI ``--set a.b=c`` overrides).
+
+    A non-dict value on the way (``--set ai=1 --set ai.provider=echo``) is replaced by a dict (later wins).
+    """
     node = cfg
     keys = dotted.split(".")
     for k in keys[:-1]:
-        node = node.setdefault(k, {})
+        if not isinstance(node.get(k), dict):
+            node[k] = {}
+        node = node[k]
     node[keys[-1]] = value
 
 

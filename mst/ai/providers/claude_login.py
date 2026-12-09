@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import inspect
 import os
 import sys
 from pathlib import Path
@@ -16,6 +17,18 @@ from ... import config
 from ..provider import Completion, ProviderError, ProviderUnavailable, install_hint, module_installed
 
 REPO = "ClaudeLogin"
+
+
+def _supported_kwargs(fn: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
+    """Drop kwargs ``fn`` does not accept (older ClaudeLogin v0.2 has no ``max_budget_usd``), decided up front."""
+    try:
+        params = inspect.signature(fn).parameters.values()
+    except (TypeError, ValueError):  # no introspectable signature: pass everything
+        return kwargs
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params):
+        return kwargs
+    names = {p.name for p in params if p.kind in (inspect.Parameter.KEYWORD_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)}
+    return {k: v for k, v in kwargs.items() if k in names}
 
 
 class ClaudeLoginProvider:
@@ -76,10 +89,7 @@ class ClaudeLoginProvider:
         if self.cfg.get("max_budget_usd"):
             kwargs["max_budget_usd"] = self.cfg["max_budget_usd"]
         try:
-            r = mod.ask(prompt, **kwargs)
-        except TypeError:  # older ClaudeLogin (v0.2) without some kwargs
-            kwargs.pop("max_budget_usd", None)
-            r = mod.ask(prompt, **kwargs)
+            r = mod.ask(prompt, **_supported_kwargs(mod.ask, kwargs))  # exactly one (paid) call
         except Exception as exc:
             raise ProviderError(f"claude_login 呼叫失敗：{exc}", getattr(exc, "kind", type(exc).__name__)) from exc
         return Completion(text=getattr(r, "text", str(r)), model=getattr(r, "model", None) or model or "claude",

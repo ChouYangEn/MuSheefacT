@@ -13,7 +13,17 @@ from ..parser import parse, transpose_text
 from ..serializer import fmt as fmt_text
 from ..serializer import set_header
 from ..validate import validate
-from . import emit, fail, json_opt, main, read_text, write_text
+from ..export_html import check_key
+from . import emit, fail, json_opt, main, output, read_text
+
+
+def _valid_key(key: str | None, as_json: bool) -> str | None:
+    """Reject keys theory cannot parse (H, Zm, xyz) with exit 2 instead of silently using C."""
+    try:
+        return check_key(key)
+    except ValueError as exc:
+        fail(str(exc), as_json)
+        raise
 
 
 def _song_summary(song: dict[str, Any]) -> str:
@@ -73,15 +83,12 @@ def fmt_cmd(file: str, upgrade: bool, in_place: bool, out: str | None, as_json: 
     """正規化 .mst（保留註解與 # ✓ 鎖定）；--upgrade 升級 v1→v2。"""
     src = read_text(file)
     text = fmt_text(src, upgrade)
-    if as_json:
-        emit({"text": text, "changed": text != src}, True)
-        return
-    write_text(file if in_place else out, text)
+    output(file if in_place else out, text, as_json, {"text": text, "changed": text != src})
 
 
 def _semis_for(text: str, key: str | None, semis: int | None) -> int:
     if key:
-        d = T.key_distance(parse(text)["key"], T.parse_key(key))
+        d = T.key_distance(parse(text)["key"], T.parse_key(check_key(key)))
         return d if d <= 6 else d - 12
     return int(semis or 0)
 
@@ -108,13 +115,11 @@ def transpose_cmd(file: str, key: str | None, semis: int | None, capo: int | Non
     """移調（key: 與所有 [和弦]）。"""
     if key is None and semis is None and capo is None:
         fail("請給 -k KEY 或 -s N（或 --capo）", as_json)
+    key = _valid_key(key, as_json)
     text = read_text(file)
     n = _semis_for(text, key, semis)
     res = transpose_full(text, n, capo, mode)
-    if as_json:
-        emit({"text": res, "semis": n, "key": parse(res)["key"]["name"]}, True)
-    else:
-        write_text(out, res)
+    output(out, res, as_json, {"text": res, "semis": n, "key": parse(res)["key"]["name"]})
 
 
 @main.command("render")
@@ -127,6 +132,7 @@ def transpose_cmd(file: str, key: str | None, semis: int | None, capo: int | Non
 def render_cmd(file: str, view: str | None, out: str, key: str | None, capo: int | None, as_json: bool) -> None:
     """輸出單檔離線 HTML（或用無頭瀏覽器出 PNG/PDF）。"""
     from ..export_html import build_html, render_file
+    key = _valid_key(key, as_json)
     try:
         html = build_html(read_text(file), view=view, key=key, capo=capo)
         path = render_file(html, Path(out))
@@ -155,6 +161,7 @@ def export_grp() -> None:
 def export_midi(file: str, out: str, key: str | None, bpm: int | None, no_click: bool, no_repeats: bool, as_json: bool) -> None:
     """Song → 標準 MIDI（旋律＋和弦＋節拍器）。"""
     from ..midi import song_to_midi
+    key = _valid_key(key, as_json)
     data = song_to_midi(parse(read_text(file)), key=key, bpm=bpm, click=not no_click, repeats=not no_repeats)
     Path(out).write_bytes(data)
     emit({"out": out, "bytes": len(data)}, as_json, lambda r: f"已輸出 {r['out']}（{r['bytes']} bytes）")

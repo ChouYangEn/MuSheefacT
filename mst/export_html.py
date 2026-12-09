@@ -27,10 +27,20 @@ def _json_script(sid: str, obj: Any) -> str:
     return f'<script type="application/json" id="{sid}">' + _esc_script(json.dumps(obj, ensure_ascii=False)) + SCRIPT_END
 
 
+def check_key(key: str | None) -> str | None:
+    """Validate a user-given key name with theory's own key grammar (``parse_key`` silently falls back to C)."""
+    from . import theory as T
+    if key is None:
+        return None
+    if not isinstance(key, str) or not T._KEY_RE.match(key.strip()):
+        raise ValueError(f"不認得的調：{key!r}（例：C、F#m、Bb、Ebmaj）")
+    return key.strip()
+
+
 def prepare_text(text: str, key: str | None = None, capo: int | None = None) -> str:
     if key:
         from . import theory as T
-        semis = T.key_distance(parse(text)["key"], T.parse_key(key))
+        semis = T.key_distance(parse(text)["key"], T.parse_key(check_key(key)))
         text = transpose_text(text, semis if semis <= 6 else semis - 12)
     if capo is not None:
         text = set_header(text, "capo", str(capo))

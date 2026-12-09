@@ -27,10 +27,52 @@ def _body() -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _need(d: dict[str, Any], key: str) -> Any:
-    if key not in d or d[key] in (None, ""):
+_TYPE_NAMES = {str: "字串", int: "整數", bool: "布林值", list: "陣列", dict: "物件"}
+
+
+def _bad_type(key: str, typ: Any) -> None:
+    types = typ if isinstance(typ, tuple) else (typ,)
+    abort(400, description=f"欄位 {key} 必須是" + "或".join(_TYPE_NAMES.get(t, t.__name__) for t in types))
+
+
+def _opt(d: dict[str, Any], key: str, typ: Any = str, *, items: Any = None, choices: tuple[str, ...] = ()) -> Any:
+    """Typed optional field -> value or None (missing/null/""); wrong type -> 400 JSON error.
+
+    ``int`` also accepts integer strings (form posts); ``items`` checks list elements; ``choices`` limits strings.
+    """
+    v = d.get(key)
+    if v is None or v == "":
+        return None
+    if typ is int:
+        if isinstance(v, str) and re.fullmatch(r"\s*[+-]?\d+\s*", v):
+            return int(v)
+        if isinstance(v, bool) or not isinstance(v, int):
+            _bad_type(key, int)
+        return v
+    if not isinstance(v, typ):
+        _bad_type(key, typ)
+    if items is not None and isinstance(v, list) and not all(isinstance(x, items) for x in v):
+        abort(400, description=f"欄位 {key} 的每一項必須是{_TYPE_NAMES.get(items, getattr(items, '__name__', ''))}")
+    if choices and v not in choices:
+        abort(400, description=f"欄位 {key} 只能是：{'、'.join(choices)}")
+    return v
+
+
+def _key(d: dict[str, Any]) -> str | None:
+    """Optional ``key`` field, validated like the CLI's -k (400 for H / Zm / xyz instead of silently using C)."""
+    from .export_html import check_key
+    try:
+        return check_key(_opt(d, "key"))
+    except ValueError as exc:
+        abort(400, description=str(exc))
+        raise
+
+
+def _need(d: dict[str, Any], key: str, typ: Any = str) -> Any:
+    v = _opt(d, key, typ)
+    if v is None:
         abort(400, description=f"缺少欄位：{key}")
-    return d[key]
+    return v
 
 
 def _err(status: int, error: str, detail: str = "", **extra: Any) -> tuple[Response, int]:
@@ -62,7 +104,8 @@ def _register_errors(app: Flask) -> None:
     @app.errorhandler(Exception)
     def any_err(e: Exception):  # type: ignore[no-untyped-def]
         hint = getattr(e, "hint", "")
-        status = 503 if type(e).__name__ == "ProviderUnavailable" else 502 if type(e).__name__ == "ProviderError" else 500
+        from .ai.provider import ProviderError, ProviderUnavailable
+        status = 503 if isinstance(e, ProviderUnavailable) else 502 if isinstance(e, ProviderError) else 500
         app.logger.exception("request failed")
         return _err(status, type(e).__name__, str(e), hint=hint)
 
@@ -143,44 +186,40 @@ def _register_core(app: Flask) -> None:
         from .cli.core import _semis_for, transpose_full
         b = _body()
         text = _need(b, "text")
-        semis = _semis_for(text, b.get("key"), b.get("semis"))
-        capo = b.get("capo")
-        out = transpose_full(text, semis, int(capo) if capo not in (None, "") else None, b.get("mode"))
+        semis = _semis_for(text, _key(b), _opt(b, "semis", int))
+        out = transpose_full(text, semis, _opt(b, "capo", int), _opt(b, "mode", choices=("shape", "raise")))
         return jsonify({"text": out, "semis": semis, "key": parse(out)["key"]["name"]})
 
     @app.post("/api/timeline")
     def api_timeline():  # type: ignore[no-untyped-def]
         from .timeline import build_timeline
         b = _body()
-        return jsonify(build_timeline(parse(_need(b, "text")), key=b.get("key"), repeats=b.get("repeats", True)))
+        return jsonify(build_timeline(parse(_need(b, "text")), key=_key(b),
+                                       repeats=b.get("repeats", True)))
 
 
 def _register_chords(app: Flask) -> None:
     @app.post("/api/chords/suggest")
     def api_suggest():  # type: ignore[no-untyped-def]
         b = _body()
-        sec = b.get("section")
-        res = S.suggestions(parse(_need(b, "text")), section=int(sec) if sec not in (None, "") else None,
-                            diatonic=not b.get("all_chromatic"))
-        res["style"] = b.get("style")
+        res = S.suggestions(parse(_need(b, "text")), section=_opt(b, "section", int), diatonic=not b.get("all_chromatic"))
+        res["style"] = _opt(b, "style")
         return jsonify(res)
 
     @app.post("/api/chords/apply")
     def api_apply():  # type: ignore[no-untyped-def]
         b = _body()
-        ops = b.get("ops") or []
-        if not isinstance(ops, list):
-            abort(400, description="ops 必須是陣列")
+        ops = _opt(b, "ops", list, items=dict) or []
         return jsonify(S.apply_ops(_need(b, "text"), ops))
 
     @app.post("/api/chords/simplify")
     def api_simplify():  # type: ignore[no-untyped-def]
         b = _body()
-        known = b.get("known")
+        known = _opt(b, "known", (str, list), items=str)
         if isinstance(known, str):
             preset = next((r for r in S.alt_rules("known_set") if r["id"] == known), None)
             known = preset["chords"] if preset else known.replace(",", " ").split()
-        return jsonify(S.simplify(_need(b, "text"), known, b.get("level") or "triad", try_capo=b.get("capo", True)))
+        return jsonify(S.simplify(_need(b, "text"), known, _opt(b, "level", choices=("basic", "triad")) or "triad", try_capo=b.get("capo", True)))
 
     @app.post("/api/chords/capo")
     def api_capo():  # type: ignore[no-untyped-def]
@@ -200,26 +239,57 @@ def _register_chords(app: Flask) -> None:
 
 
 def _lib_out(e: dict[str, Any]) -> dict[str, Any]:
+    from urllib.parse import quote
     meta = e.get("meta", e)
     out = {**meta, "updatedAt": int(meta.get("updated", 0)) * 1000}
+    if meta.get("source_images"):
+        out["source_image_urls"] = [f"/api/library/{quote(meta['id'])}/images/{quote(n)}" for n in meta["source_images"]]
     if "text" in e:
         out.update(text=e["text"], mst=e["text"])
     return out
 
 
-def _decode_images(items: Any) -> list[tuple[str, bytes]]:
-    out = []
+def _decode_images(items: Any) -> tuple[list[tuple[str, bytes]], list[str]]:
+    """-> (new images [(name, bytes)], names of stored images to keep).
+
+    Data URLs are new uploads (a non-image payload is rejected later with 400). A bare string / ``{name}`` without
+    a payload is a reference to an already stored image, unless it is strict base64 of a real image.
+    """
+    new: list[tuple[str, bytes]] = []
+    keep: list[str] = []
     for i, it in enumerate(items or []):
         name, data = f"image{i + 1}.png", it
         if isinstance(it, dict):
-            name, data = it.get("name") or name, it.get("data") or it.get("dataUrl") or ""
-        if isinstance(data, str):
-            m = re.match(r"^data:[^;]+;base64,(.*)$", data, re.S)
-            try:
-                out.append((name, base64.b64decode(m.group(1) if m else data)))
-            except ValueError:
+            name, data = str(it.get("name") or name), it.get("data") or it.get("dataUrl") or ""
+            if not data and it.get("name"):
+                keep.append(name)
                 continue
-    return out
+        if not isinstance(data, str):
+            continue
+        m = re.match(r"^data:[^;,]*;base64,(.*)$", data, re.S)
+        if m:
+            try:
+                new.append((name, base64.b64decode(m.group(1))))
+            except ValueError:
+                abort(400, description=f"圖片 {name} 的 base64 無法解碼")
+            continue
+        try:
+            raw = base64.b64decode(data, validate=True)
+        except ValueError:
+            raw = b""
+        if raw and L.image_kind(raw):
+            new.append((name, raw))
+        else:
+            keep.append(data)  # e.g. "01-image1.png" re-sent by the client
+    return new, keep
+
+
+def _lib_id(sid: str) -> str:
+    try:
+        return L.safe_id(sid)
+    except ValueError as exc:
+        abort(400, description=str(exc))
+        raise  # unreachable (abort raises)
 
 
 def _register_library(app: Flask) -> None:
@@ -231,7 +301,7 @@ def _register_library(app: Flask) -> None:
 
     @app.get("/api/library/<sid>")
     def lib_get(sid: str):  # type: ignore[no-untyped-def]
-        e = L.get(sid)
+        e = L.get(_lib_id(sid))
         if not e:
             abort(404, description=f"曲庫沒有 {sid}")
         return jsonify(_lib_out(e))
@@ -239,15 +309,26 @@ def _register_library(app: Flask) -> None:
     @app.put("/api/library/<sid>")
     def lib_put(sid: str):  # type: ignore[no-untyped-def]
         b = _body()
-        text = b.get("mst") or b.get("text")
+        text = _opt(b, "mst") or _opt(b, "text")
         if not text:
             abort(400, description="缺少欄位：mst（或 text）")
-        e = L.save(text, sid, _decode_images(b.get("images") or b.get("source_images")))
+        try:
+            new, keep = _decode_images(b.get("images") or b.get("source_images"))
+            e = L.save(text, sid, new, keep)
+        except ValueError as exc:  # bad id / not an image
+            abort(400, description=str(exc))
         return jsonify(_lib_out(e))
+
+    @app.get("/api/library/<sid>/images/<name>")
+    def lib_image(sid: str, name: str):  # type: ignore[no-untyped-def]
+        p = L.image_path(_lib_id(sid), name)
+        if not p:
+            abort(404, description=f"曲庫 {sid} 沒有圖片 {name}")
+        return send_from_directory(p.parent, p.name)
 
     @app.delete("/api/library/<sid>")
     def lib_delete(sid: str):  # type: ignore[no-untyped-def]
-        if not L.delete(sid):
+        if not L.delete(_lib_id(sid)):
             abort(404, description=f"曲庫沒有 {sid}")
         return jsonify({"deleted": True, "id": sid})
 
@@ -262,19 +343,23 @@ def _register_ai(app: Flask) -> None:
     def ai_compose():  # type: ignore[no-untyped-def]
         from .ai.compose import compose
         b = _body()
-        return jsonify(compose(_need(b, "prompt"), b.get("text") or None, provider=b.get("provider"), model=b.get("model")))
+        return jsonify(compose(_need(b, "prompt"), _opt(b, "text"), provider=_opt(b, "provider"), model=_opt(b, "model")))
 
     @app.post("/api/ocr")
     def ai_ocr():  # type: ignore[no-untyped-def]
         from .ai import registry
-        from .ai.ocr import ocr_images
+        from .ai.ocr import ocr_images, require_images, validate_images
         files = request.files.getlist("images[]") or request.files.getlist("images")
         if not files:
             abort(400, description="請上傳 images[]")
         images = [f.read() for f in files]
+        try:
+            validate_images(images, [f.filename or "" for f in files])
+        except ValueError as exc:
+            abort(400, description=str(exc))
         form = request.form
         provider = form.get("provider") or None
-        registry.get(provider)  # fail fast (503) when unavailable
+        require_images(registry.get(provider))  # fail fast (503) when unavailable / text-only
         kwargs = {"mode": form.get("mode") or None, "hint": form.get("hint") or "", "model": form.get("model") or None,
                   "provider": provider}
         if form.get("sync") in ("1", "true"):
@@ -291,8 +376,11 @@ def _register_ai(app: Flask) -> None:
 
     @app.get("/api/tools-manifest")
     def tools_manifest():  # type: ignore[no-untyped-def]
-        from .ai.design import manifest
-        return jsonify(manifest(request.args.get("format", "openai")))
+        from .ai.design import FORMATS, manifest
+        fmt = request.args.get("format") or FORMATS[0]
+        if fmt not in FORMATS:
+            return _err(400, "Bad Request", f"不支援的 format：{fmt}（可用：{'、'.join(FORMATS)}）", formats=list(FORMATS))
+        return jsonify(manifest(fmt))
 
 
 def _register_export(app: Flask) -> None:
@@ -301,8 +389,7 @@ def _register_export(app: Flask) -> None:
         from .midi import song_to_midi
         b = _body()
         song = parse(_need(b, "text"))
-        bpm = b.get("bpm")
-        data = song_to_midi(song, key=b.get("key") or None, bpm=int(bpm) if bpm else None, click=b.get("click", True))
+        data = song_to_midi(song, key=_key(b), bpm=_opt(b, "bpm", int), click=b.get("click", True))
         name = re.sub(r"[^\w\-]+", "_", song["meta"].get("title") or "song", flags=re.U) + ".mid"
         return Response(data, mimetype="audio/midi",
                         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{_quote(name)}"})
@@ -311,8 +398,7 @@ def _register_export(app: Flask) -> None:
     def export_html():  # type: ignore[no-untyped-def]
         from .export_html import build_html
         b = _body()
-        capo = b.get("capo")
-        html = build_html(_need(b, "text"), view=b.get("view"), key=b.get("key"), capo=int(capo) if capo not in (None, "") else None)
+        html = build_html(_need(b, "text"), view=_opt(b, "view"), key=_key(b), capo=_opt(b, "capo", int))
         return Response(html, mimetype="text/html", headers={"Content-Disposition": "attachment; filename=musheefect.html"})
 
 

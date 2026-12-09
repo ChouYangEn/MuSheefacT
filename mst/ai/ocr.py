@@ -12,7 +12,7 @@ from ..grammar import HEADER_KEYS
 from ..parser import _is_chordlyric_with_bars
 from ..validate import summarize, validate
 from . import prompts, registry
-from .provider import Completion, Provider
+from .provider import Completion, Provider, ProviderUnavailable
 
 Progress = Callable[[str, float], None]
 _DEDUPE_KEYS = sorted(HEADER_KEYS - {"chord", "strum", "arp"}, key=len, reverse=True)
@@ -38,6 +38,17 @@ def load_image(data: bytes, max_side: int | None = None) -> Image.Image:
     if scale < 1:
         img = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.LANCZOS)
     return img
+
+
+def validate_images(images: list[bytes], names: list[str] | None = None) -> None:
+    """Raise ValueError naming the first input that Pillow cannot decode (before any provider call)."""
+    for i, data in enumerate(images):
+        try:
+            with Image.open(io.BytesIO(data)) as img:
+                img.verify()
+        except Exception as exc:  # UnidentifiedImageError, truncated files, ...
+            label = (names[i] if names and i < len(names) and names[i] else f"第 {i + 1} 張")
+            raise ValueError(f"{label} 不是可讀取的圖片：{exc}") from exc
 
 
 def to_png(img: Image.Image) -> bytes:
@@ -143,8 +154,16 @@ def join_parts(parts: list[str]) -> str:
 
 # ---------------------------------------------------------------- pipeline
 
+def require_images(prov: Provider) -> Provider:
+    """OCR needs a vision-capable provider: refuse text-only ones instead of silently dropping the images."""
+    if not prov.supports_images:
+        raise ProviderUnavailable(f"provider {prov.name} 不支援圖片",
+                                  "OCR 請改用支援圖片的 provider（mst ai providers 會標「圖片✓」）")
+    return prov
+
+
 def _call(prov: Provider, prompt: str, images: list[bytes], model: str | None, acc: dict[str, Any]) -> Completion:
-    r = prov.complete(prompt, images=images if prov.supports_images else (), model=model)
+    r = prov.complete(prompt, images=images, model=model)
     acc["model"] = acc.get("model") or r.model
     if r.cost_usd is not None:
         acc["cost_usd"] = round((acc.get("cost_usd") or 0) + r.cost_usd, 6)
@@ -191,7 +210,8 @@ def ocr_images(images: list[bytes], *, mode: str | None = None, hint: str = "", 
                provider: str | None = None, progress: Progress | None = None) -> dict[str, Any]:
     """Run OCR on page images (same song, in order) -> {text, model, provider, per_image, issues, retried, cost_usd}."""
     cfg = config.get()["ai"]
-    prov = registry.get(provider)
+    prov = require_images(registry.get(provider))
+    validate_images(images)
     mode = mode or cfg["ocr"].get("mode", "whole")
     model = model or cfg.get("model", {}).get("ocr")
     progress = progress or (lambda msg, frac: None)

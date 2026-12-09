@@ -8,10 +8,10 @@
 
 | 狀態 | 何時 |
 |---|---|
-| 400 | 缺欄位（`detail: 缺少欄位：text`）、ops 不是陣列、沒上傳圖片 |
+| 400 | 缺欄位（`detail: 缺少欄位：text`）、欄位型別不對（`detail: 欄位 semis 必須是整數`；整數欄位也接受 `"2"` 這種字串）、選項不在清單內（`mode`、`level`）、`key` 不是合法調名（例 `H`、`Zm`；transpose／timeline／export）、ops 不是物件陣列、沒上傳圖片或上傳的不是圖片 |
 | 404 | 路徑、資料表、譜例、曲庫 id、工作 id 不存在；`/data/` 下非 `.json`／`.mst` |
 | 502 | AI provider 呼叫失敗（`error: ProviderError`） |
-| 503 | AI provider 不可用（沒裝套件、沒 key、CLI 沒登入）；`hint` 會寫安裝方式 |
+| 503 | AI provider 不可用（沒裝套件、沒 key、CLI 沒登入、`ai.provider` 未設定；OCR 用了不支援圖片的 provider；`data/prompts/` 少了沒有內建預設的提示詞，例 `ocr_rules.md`，`error: PromptMissing`）；`hint` 會寫安裝方式 |
 | 500 | 其他例外 |
 
 ## 靜態與資料
@@ -91,12 +91,13 @@ POST /api/chords/analyze {"text": "..."}
 
 | 方法 路徑 | 說明 |
 |---|---|
-| `GET /api/library?q=` | `{items:[{id,title,subtitle,key,tags,format,file,updated,updatedAt,source_images?}]}` |
+| `GET /api/library?q=` | `{items:[{id,title,subtitle,key,tags,format,file,updated,updatedAt,source_images?,source_image_urls?}]}`；`source_images` 是檔名（例 `01-image1.png`），`source_image_urls` 是同順序的 URL（`/api/library/<id>/images/<name>`） |
 | `GET /api/library/<id>` | 上面欄位＋`text`／`mst` |
-| `PUT /api/library/<id>` | body `{mst \| text, images?: ["data:image/png;base64,..." \| {name,data}]}` → 存檔（圖片存在 `<id>.images/`） |
+| `GET /api/library/<id>/images/<name>` | 原圖檔案（依副檔名給 `image/*`）；`<name>` 必須在該曲的 `source_images` 裡，否則 404 |
+| `PUT /api/library/<id>` | body `{mst \| text, images?: ["data:image/png;base64,..." \| "01-image1.png" \| {name, data?}]}` → 存檔（新圖存在 `<id>.images/`；只收 png/jpg/webp/gif，副檔名不在白名單就依內容改成正確副檔名；data URL 不是圖片 400，且不會寫入 .mst）。`images` 裡的純檔名或只有 `name` 的物件代表「保留已存的這張」（不在清單上的名字忽略）；結果＝保留的＋新上傳的（新圖編號接在後面，不會覆蓋），沒列到的舊圖會刪除。沒給 `images`（或全部無效）時已存的圖不變 |
 | `DELETE /api/library/<id>` | `{deleted:true,id}`；不存在 404 |
 
-id 會被正規化（小寫、非 `\w-` 換成 `-`），不會跳出曲庫資料夾。
+id 會被正規化（小寫、非 `\w-` 換成 `-`），不會跳出曲庫資料夾；正規化後是空的（例 `..`、`!!!`）一律 400（GET／PUT／DELETE）。
 
 ## AI
 
@@ -114,7 +115,7 @@ GET  /api/jobs/<job_id>
 POST /api/ai/compose  {"prompt": "寫一首 G 大調 4/4 敬拜短歌", "text"?: "...", "provider"?: "...", "model"?: "..."}
 → {"text", "model", "provider", "issues", "counts", "restored_locked", "cost_usd"}
 
-GET  /api/tools-manifest?format=openai|anthropic|mcp
+GET  /api/tools-manifest?format=openai|anthropic|mcp （其他值 400，回 `formats` 列出可用值）
 ```
 - `text` 有值＝修譜：`# ✓` 鎖定行被模型改掉會自動放回（`restored_locked` 計數），改過的行加 `# @ai model=...`（`config ai.compose.annotate_changes`）。
 - OCR 流程：縮圖（`ai.ocr.max_side`）→ whole 或 strips（墨水投影切行，`ai.ocr.strip_min_gap_ratio`）→ 多張圖去重 header → `sanitize` → 驗證，有 error/warning 時自動請模型修一次（`ai.ocr.retry_on_invalid`）。

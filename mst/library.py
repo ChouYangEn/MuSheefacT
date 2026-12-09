@@ -12,6 +12,11 @@ from . import config
 from .parser import parse
 
 _ID_RE = re.compile(r"[^\w\-]+", re.UNICODE)
+# image signature -> canonical extension (source scans stored next to a song)
+_IMAGE_MAGIC: tuple[tuple[bytes, str], ...] = (
+    (b"\x89PNG", ".png"), (b"\xff\xd8\xff", ".jpg"), (b"GIF87a", ".gif"), (b"GIF89a", ".gif"),
+)
+_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 
 
 def root() -> Path:
@@ -25,16 +30,17 @@ def _index_path() -> Path:
 
 
 def slugify(s: str) -> str:
+    """Lower-case id made of word chars and ``-``; ``""`` when nothing usable is left (callers decide)."""
     s = unicodedata.normalize("NFKC", s or "").strip().lower()
     s = _ID_RE.sub("-", s).strip("-_")
-    return s[:80] or "song"
+    return s[:80]
 
 
 def safe_id(song_id: str) -> str:
-    """Validate an id coming from a URL/CLI (no path separators, no traversal)."""
+    """Validate an id coming from a URL/CLI (no path separators, no traversal, not empty after slugify)."""
     sid = slugify(song_id)
     if not sid or sid in (".", ".."):
-        raise ValueError(f"bad id: {song_id!r}")
+        raise ValueError(f"不合法的曲庫 id：{song_id!r}（需含字母、數字或文字）")
     return sid
 
 
@@ -88,34 +94,78 @@ def get(song_id: str) -> dict[str, Any] | None:
 
 def new_id(text: str) -> str:
     meta = parse(text)["meta"]
-    base = slugify(meta.get("id") or meta.get("title") or "song")
+    base = slugify(meta.get("id") or "") or slugify(meta.get("title") or "") or "song"
     sid, n = base, 2
     while (root() / f"{sid}.mst").exists():
         sid, n = f"{base}-{n}", n + 1
     return sid
 
 
-def save(text: str, song_id: str | None = None, images: list[tuple[str, bytes]] | None = None) -> dict[str, Any]:
-    """Create/overwrite a song. images = [(filename, bytes)] stored under <id>.images/ (source scans)."""
+def image_kind(data: bytes) -> str | None:
+    """Canonical extension for PNG/JPEG/GIF/WebP bytes (by signature), else None."""
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return next((ext for magic, ext in _IMAGE_MAGIC if data.startswith(magic)), None)
+
+
+def _image_name(i: int, name: str, data: bytes) -> str:
+    """Stored filename: slugified stem + whitelisted suffix (no ``?``/``:`` → no OSError, no NTFS streams)."""
+    kind = image_kind(data or b"")
+    if not kind:
+        raise ValueError(f"不是支援的圖片格式（png/jpg/webp/gif）：{name}")
+    clean = re.sub(r'[:?*<>|"]', "-", name or "")
+    suffix = Path(clean).suffix.lower()
+    if suffix not in _IMAGE_EXTS:
+        suffix = kind
+    stem = re.sub(r"[^\w\-]+", "-", Path(clean).stem, flags=re.U).strip("-_")[:60] or "image"
+    return f"{i + 1:02d}-{stem.lower()}{suffix}"
+
+
+def _image_no(name: str) -> int:
+    m = re.match(r"^(\d+)-", name)
+    return int(m.group(1)) if m else 0
+
+
+def save(text: str, song_id: str | None = None, images: list[tuple[str, bytes]] | None = None,
+         keep_images: list[str] | None = None) -> dict[str, Any]:
+    """Create/overwrite a song. images = [(filename, bytes)] stored under <id>.images/ (source scans).
+
+    ``keep_images`` = stored names to retain (unknown names ignored). Without new images and without
+    ``keep_images`` the stored images are left as they are; otherwise the result is kept + new (new files are
+    numbered after the kept ones, so they never overwrite them) and files no longer listed are removed.
+    """
     sid = safe_id(song_id) if song_id else new_id(text)
+    idx = load_index()
+    old_imgs = list(idx["songs"].get(sid, {}).get("source_images") or [])
+    kept = [n for n in dict.fromkeys(keep_images or []) if n in old_imgs]
+    start = max([_image_no(n) for n in kept] + [0])
+    planned = [(_image_name(start + i, name, data), data) for i, (name, data) in enumerate(images or [])]  # validate first
     (root() / f"{sid}.mst").write_text(text, encoding="utf-8", newline="")
     extra: dict[str, Any] = {}
-    if images:
+    if planned or kept:
         img_dir = root() / f"{sid}.images"
         img_dir.mkdir(exist_ok=True)
-        names = []
-        for i, (name, data) in enumerate(images):
-            safe = f"{i + 1:02d}-{slugify(Path(name).stem)}{Path(name).suffix.lower()[:5] or '.png'}"
+        for safe, data in planned:
             (img_dir / safe).write_bytes(data)
-            names.append(safe)
-        extra["source_images"] = names
-    idx = load_index()
-    old = idx["songs"].get(sid, {})
-    if "source_images" in old and "source_images" not in extra:
-        extra["source_images"] = old["source_images"]
+        extra["source_images"] = kept + [safe for safe, _ in planned]
+        for p in img_dir.iterdir():
+            if p.is_file() and p.name not in extra["source_images"]:
+                p.unlink()
+    elif old_imgs:
+        extra["source_images"] = old_imgs
     idx["songs"][sid] = _entry(sid, text, extra)
     _save_index(idx)
     return idx["songs"][sid]
+
+
+def image_path(song_id: str, name: str) -> Path | None:
+    """Path of a stored source image, only if ``name`` is listed for the song (no traversal possible)."""
+    sid = safe_id(song_id)
+    entry = load_index()["songs"].get(sid) or {}
+    if name not in (entry.get("source_images") or []) or Path(name).name != name or name in (".", ".."):
+        return None
+    p = root() / f"{sid}.images" / name
+    return p if p.is_file() else None
 
 
 def delete(song_id: str) -> bool:

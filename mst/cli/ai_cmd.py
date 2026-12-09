@@ -6,7 +6,7 @@ from typing import Any
 
 import click
 
-from . import emit, fail, json_opt, main, read_text, write_text
+from . import emit, fail, json_opt, main, output, read_bytes, read_text, write_text
 
 
 def _provider_error(exc: Exception, as_json: bool) -> None:
@@ -24,9 +24,13 @@ def _provider_error(exc: Exception, as_json: bool) -> None:
 def ocr_cmd(images: tuple[str, ...], mode: str | None, hint: str, model: str | None, provider: str | None, out: str | None,
             as_json: bool) -> None:
     """讀圖 → .mst（多張圖視為同一首歌的連續頁）。"""
-    from ..ai.ocr import ocr_images
+    from ..ai.ocr import ocr_images, validate_images
     from ..ai.provider import ProviderError
-    data = [Path(p).read_bytes() for p in images]
+    data = [read_bytes(p) for p in images]
+    try:
+        validate_images(data, list(images))
+    except ValueError as exc:
+        fail(str(exc), as_json, 1)
     progress = (lambda msg, frac: None) if as_json else (lambda msg, frac: click.echo(f"[{frac:4.0%}] {msg}", err=True))
     try:
         res = ocr_images(data, mode=mode, hint=hint, model=model, provider=provider, progress=progress)
@@ -69,10 +73,7 @@ def compose_cmd(prompt: str, provider: str | None, model: str | None, out: str |
     res = _compose(prompt, None, provider, model, as_json)
     if res is None:
         return
-    if as_json:
-        emit(res, True)
-    else:
-        write_text(out, res["text"])
+    output(out, res["text"], as_json, res)
 
 
 @ai_grp.command("fix")
@@ -89,10 +90,7 @@ def fix_cmd(file: str, instruction: str, provider: str | None, model: str | None
     res = _compose(instruction, read_text(file), provider, model, as_json)
     if res is None:
         return
-    if as_json:
-        emit(res, True)
-    else:
-        write_text(file if in_place else out, res["text"])
+    output(file if in_place else out, res["text"], as_json, res)
 
 
 @ai_grp.command("providers")
