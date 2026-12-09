@@ -73,9 +73,14 @@
 
   function parseTime(str) {
     const m = /^(\d+)\s*\/\s*(\d+)$/.exec((str || '4/4').trim());
-    if (!m) return { num: 4, den: 4 };
+    if (!m || !timeValid(+m[1], +m[2])) return { num: 4, den: 4 };
     return { num: +m[1], den: +m[2] };
   }
+  /** a usable time signature: at least one beat, denominator a power of two (`4/0` would divide by zero) */
+  function timeValid(num, den) { return num >= 1 && den >= 1 && (den & (den - 1)) === 0; }
+  /** `n/d` written with numbers timeValid rejects (parseTime falls back to 4/4) */
+  function badTime(str) { const m = /^(\d+)\s*\/\s*(\d+)$/.exec(String(str || '').trim()); return !!m && !timeValid(+m[1], +m[2]); }
+  const badTimeMsg = v => `拍號 ${v} 不合理（拍數至少 1、分母要是 2 的次方），當作 4/4`;
 
   function measureTicks(time) { return time.num * (Q * 4 / time.den); }
 
@@ -153,7 +158,7 @@
   const VOICE_LYRIC_RE = /^(v[2-9])w\s*:\s?(.*)$/;
   const RAW_LINE_RE = /^(drum|uke)\s*:\s?(.*)$/;
   const DYN_RE = /^(ppp|pp|p|mp|mf|f|ff|fff|sfz|sf|fp|cresc\.?|crescendo|dim\.?|diminuendo|decresc\.?)$/i;
-  const STRUCT_RE = /^(Fine|D\.S\.|D\.C\.|D\.S\. al Fine|D\.S\. al Coda|D\.C\. al Fine|D\.C\. al Coda|To Coda|Coda|Segno)$/i;
+  const STRUCT_RE = /^(Fine|D\.S\.|D\.C\.|D\.S\. al Fine|D\.S\. al Coda|D\.C\. al Fine|D\.C\. al Coda|To Coda|Coda|Segno|To Chorus)$/i;
   const VIEW_ALIASES = { chart: 'chords', chords: 'chords', guitar: 'chords' };
 
   /** classify a <direction>: dynamic (incl. cresc/dim), tempo (<=80>), breath, structure, text — same kinds as mst/parser.py */
@@ -182,7 +187,11 @@
     const rest = [];
     inner.trim().split(/\s+/).forEach(tok => {
       const am = /^@([A-Za-z][\w-]*)=(.*)$/.exec(tok);
-      if (am) attrs[am[1].toLowerCase()] = am[2];
+      if (am) {
+        // numeric attributes are numbers, as in mst/parser.py (INT_ATTRS / FLOAT_ATTRS)
+        const k = am[1].toLowerCase(), v = am[2];
+        attrs[k] = (k === 'tempo' || k === 'capo') && /^-?\d+$/.test(v) ? +v : (k === 'swing' && /^-?\d*\.?\d+$/.test(v) ? +v : v);
+      }
       else rest.push(tok);
     });
     let name = rest.join(' ').trim(), repeat = 1;
@@ -283,6 +292,7 @@
         Object.keys(head.attrs).forEach(k => { if (!SECTION_ATTRS.has(k)) warn(ln, `段落屬性 @${k} 不認得（可用：key time tempo strum arp capo view swing）`); });
         song.sections.push(section);
         // section-local time signature; otherwise back to the header's
+        if (head.attrs.time && badTime(head.attrs.time)) warn(ln, badTimeMsg(head.attrs.time));
         const newTime = head.attrs.time ? parseTime(head.attrs.time) : state.headerTime;
         if (newTime.num !== state.curTime.num || newTime.den !== state.curTime.den) state.pendingTimeChange = true;
         state.curTime = newTime;
@@ -379,7 +389,7 @@
             } else warn(ln, 'chord: 格式錯誤（例 chord: Bm7 = x24232）');
           } else {
             song.meta[k] = v;
-            if (k === 'time') { state.headerTime = parseTime(v); state.curTime = state.headerTime; }
+            if (k === 'time') { if (badTime(v)) warn(ln, badTimeMsg(v)); state.headerTime = parseTime(v); state.curTime = state.headerTime; }
           }
           continue;
         } else if (!song.sections.length) { song.meta.extra[k] = v; song.headerLines.push(Object.assign({ key: k, value: v, ln, extra: true }, tail ? { comment: tail } : {})); continue; }
@@ -480,7 +490,7 @@
       if (state.pendingTimeChange && !isSub) { mm.timeChange = true; mm.sectionTime = true; state.pendingTimeChange = false; }
       return mm;
     }
-    function hasContent(mm) { return mm.notes.length > 0 || mm.chords.length > 0 || mm.directions.length > 0 || mm.volta; }
+    function hasContent(mm) { return mm.notes.length > 0 || mm.chords.length > 0 || mm.directions.length > 0 || mm.volta || !!(mm.marks && mm.marks.length) || !!mm.timeSrc; }
     function chordEvent(c, t, extra) {
       const info = chordTokenInfo(c.v);
       const ev = Object.assign({ name: info.name, tick: t, parsed: T.parseChord(info.name), src: { ln, a: c.a, b: c.b } }, extra || {});
@@ -561,7 +571,7 @@
         if (ov) { state.ottava = ov[2] ? 0 : (ov[1].toLowerCase() === 'a' ? 1 : -1); (cur.marks = cur.marks || []).push({ text: tk.v, tick, src: { ln, a: tk.a, b: tk.b } }); continue; }
         if (/^loco$/i.test(tk.v)) { state.ottava = 0; (cur.marks = cur.marks || []).push({ text: tk.v, tick, src: { ln, a: tk.a, b: tk.b } }); continue; }
         const tm = /^(\d+)\s*\/\s*(\d+)$/.exec(tk.v);
-        if (tm) { state.curTime = { num: +tm[1], den: +tm[2] }; cur.time = state.curTime; cur.timeChange = true; cur.timeSrc = { ln, a: tk.a, b: tk.b }; continue; }
+        if (tm) { if (badTime(tk.v)) warn(ln, badTimeMsg(tk.v)); state.curTime = parseTime(tk.v); cur.timeText = tk.v; cur.time = state.curTime; cur.timeChange = true; cur.timeSrc = { ln, a: tk.a, b: tk.b }; continue; }
         const nextIsBar = (i + 1 >= toks.length) || toks[i + 1].t === 'bar';
         const d = { text: tk.v, tick, atEnd: nextIsBar, src: { ln, a: tk.a, b: tk.b } };
         Object.assign(d, classifyDirection(tk.v));
@@ -628,7 +638,7 @@
       warn(ln, '看不懂的記號：' + v);
       lineObj.badTokens = lineObj.badTokens || []; lineObj.badTokens.push({ v, a: tk.a, b: tk.b });
     }
-    if (grace) { warn(ln, '裝飾音 {g … 沒有結尾 }'); pendingGrace = (pendingGrace || []).concat(grace); grace = null; }
+    if (grace) { /* unclosed {g …: reported once below, like the Python parser */ pendingGrace = (pendingGrace || []).concat(grace); grace = null; }
     if (pendingGrace && pendingGrace.length) { warn(ln, '裝飾音 {g …} 後面沒有音符'); lineObj.danglingGrace = pendingGrace; }
     if (hasContent(cur) || pendingChords.length) closeMeasure(null);
     // chord-only measures → implicit slashes

@@ -77,6 +77,25 @@ def test_section_time_attr_and_restore():
     assert s["sections"][2]["lines"][0]["measures"][0]["timeChange"]
 
 
+# -- (e) impossible time signatures fall back to 4/4 with a warning
+def test_bad_time_signature_falls_back():
+    from mst.serializer import serialize
+    from mst.timeline import build_timeline
+    for src in ("time: 4/0\n| [G] | 1 2 3 4 |\n", "[A @time=0/0]\n| 1 2 3 4 |\n", "| 1 2 3 4 | <4/0> 1 2 3 4 |\n",
+                "time: 3/5\n| 1 2 3 4 |\n"):
+        s = parse(src)
+        assert len(s["warnings"]) == 1 and "4/4" in s["warnings"][0]["msg"], src
+        assert all(m["time"] == {"num": 4, "den": 4} for sec in s["sections"] for ln in sec["lines"] for m in ln["measures"])
+        assert build_timeline(s)["total"] > 0
+        assert serialize(s) == src
+
+
+# -- (f) progression plan keeps optional chords
+def test_apply_plan_keeps_optional_marker():
+    t = "key: C\n[V]\n| [(C)] 1 2 3 4 | [G] 1 2 3 4 |\n"
+    assert S.apply_progression(t, 0, "4 5")["text"] == "key: C\n[V]\n| [(F)] 1 2 3 4 | [G] 1 2 3 4 |\n"
+
+
 # -- 3. <8va> notes are written at sounding pitch
 def test_ottava_not_added_to_playback():
     from mst.timeline import build_timeline

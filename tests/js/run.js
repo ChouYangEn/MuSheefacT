@@ -301,6 +301,17 @@ section('regressions');
   eq(['| 1 2 3 0 | - 5 5 5 |', '| 1 2 3 / | - 5 5 5 |', '| 1 2 3 4 | - 5 5 5 |'].map(t => P.parse(t).sections[0].lines[0].measures[1].notes[0].kind), ['rest', 'rest', 'note'], 'bar-initial - after a rest/slash is a rest');
   eq([P.splitLyrics('我來 ， 了 啊').map(s => s.text), P.splitLyrics('love , joy').map(s => s.text)], [['我', '來，', '了', '啊'], ['love,', 'joy']], 'lyrics: standalone punctuation attaches to previous syllable');
   eq(P.parse('title: x\n| 1 2 | 1 2 3 4 5 6 |\n| 1 2 3 4 | 1 2 3 |\n| 1 2 3 4 | 1 2 |\n').warnings.map(w => [w.line, w.mi]), [[2, 1], [3, 1]], 'beat check: line ends checked, overfull flagged, song first/last exempt');
+  eq(P.parse('| 1 2 3 4 | <loco> | 5 6 7 1 |').sections[0].lines[0].measures.length, 3, 'a measure with only <loco> is kept (as in Python)');
+  eq(P.classifyDirection('To Chorus').kind, 'structure', '<To Chorus> is a structure direction');
+  eq(P.parse('| {g 5_ 6_ |').warnings.length, 1, 'unclosed {g: one warning (as in Python)');
+  eq(P.parse('[A @tempo=84 @capo=2 @swing=0.67 @key=E]\n| 1 2 3 4 |').sections[0].attrs, { tempo: 84, capo: 2, swing: 0.67, key: 'E' }, 'section numeric attrs are numbers');
+  ['time: 4/0\n| [G] | 1 2 3 4 |', '[A @time=0/0]\n| 1 2 3 4 |', '| 1 2 3 4 | <4/0> 1 2 3 4 |', 'time: 3/5\n| 1 2 3 4 |'].forEach(t => {
+    const s = P.parse(t);
+    ok(s.warnings.length === 1 && s.sections.every(sec => sec.lines.every(l => (l.measures || []).every(m => m.time.num === 4 && m.time.den === 4))) && norm(SER.serialize(s)) === norm(t), 'bad time signature → 4/4 + warning: ' + JSON.stringify(t), JSON.stringify(s.warnings));
+  });
+  { const t = 'key: C\n[V]\n| [(C)] 1 2 3 4 | [G] 1 2 3 4 |';
+    const s = P.parse(t); const plan = SB.planProgression(SB.sectionChords(s, 0), ['F', 'G']);
+    eq(SB.applyPlan(t, plan), 'key: C\n[V]\n| [(F)] 1 2 3 4 | [G] 1 2 3 4 |', 'applyPlan keeps [(…)] optional marker'); }
 }
 
 /* ---------------- summary ---------------- */

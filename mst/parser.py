@@ -116,9 +116,23 @@ def head_ticks(underscores: str, dots: str) -> float:
 
 def parse_time(s: str | None) -> dict[str, int]:
     m = re.match(r"^(\d+)\s*/\s*(\d+)$", (s or "4/4").strip())
-    if not m:
+    if not m or not time_valid(int(m.group(1)), int(m.group(2))):
         return {"num": 4, "den": 4}
     return {"num": int(m.group(1)), "den": int(m.group(2))}
+
+
+def time_valid(num: int, den: int) -> bool:
+    """A usable time signature: at least one beat, denominator a power of two (``4/0`` would divide by zero)."""
+    return num >= 1 and den >= 1 and den & (den - 1) == 0
+
+
+def bad_time(s: Any) -> bool:
+    """``n/d`` written with numbers that :func:`time_valid` rejects (parse_time falls back to 4/4)."""
+    m = re.match(r"^(\d+)\s*/\s*(\d+)$", str(s or "").strip())
+    return bool(m) and not time_valid(int(m.group(1)), int(m.group(2)))
+
+
+_BAD_TIME_MSG = "拍號 {} 不合理（拍數至少 1、分母要是 2 的次方），當作 4/4"
 
 
 def measure_ticks(time: dict[str, int]) -> float:
@@ -382,6 +396,8 @@ def _h_section(ctx: _Ctx, info: dict[str, Any]) -> bool:
     _attach_meta(sec, info)
     # section-local time signature (@time=); a section without one goes back to the header's
     st = ctx.state
+    if attrs.get("time") and bad_time(attrs["time"]):
+        ctx.warn(info["ln"], _BAD_TIME_MSG.format(attrs["time"]))
     new_time = parse_time(str(attrs["time"])) if attrs.get("time") else st["headerTime"]
     if new_time != st["curTime"]:
         st["pendingTimeChange"] = True
@@ -567,6 +583,8 @@ def _h_header(ctx: _Ctx, info: dict[str, Any]) -> bool:
         else:
             song["meta"][k] = v
             if k == "time":
+                if bad_time(v):
+                    ctx.warn(info["ln"], _BAD_TIME_MSG.format(v))
                 ctx.state["curTime"] = ctx.state["headerTime"] = parse_time(v)
         return True
     song["headerLines"].append(entry)
@@ -854,7 +872,9 @@ class _LineParser:
             return
         tm = TIMESIG_RE.match(v)
         if tm:
-            st["curTime"] = {"num": int(tm.group(1)), "den": int(tm.group(2))}
+            if bad_time(v):
+                self.warn(self.ln, _BAD_TIME_MSG.format(v))
+            st["curTime"] = parse_time(v)
             cur["time"], cur["timeChange"] = st["curTime"], True
             cur.setdefault("marks", []).append({"kind": "time", "text": v, "tick": num(self.tick), "src": src})
             return

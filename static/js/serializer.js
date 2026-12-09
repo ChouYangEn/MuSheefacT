@@ -35,7 +35,7 @@
       let seq = 0, synthetic = false;
       const put = (pos, text, tick, prio) => { if (pos == null) synthetic = true; items.push({ pos, text, tick: tick || 0, prio: prio || 0, seq: seq++ }); };
       if (m.volta) put(m.voltaSrc ? m.voltaSrc.a : -3, '<' + m.volta + '>', -1, -3);
-      if (m.timeChange && !m.sectionTime) put(m.timeSrc ? m.timeSrc.a : -2, '<' + m.time.num + '/' + m.time.den + '>', -1, -2);
+      if (m.timeChange && !m.sectionTime) put(m.timeSrc ? m.timeSrc.a : -2, '<' + (m.timeText || m.time.num + '/' + m.time.den) + '>', -1, -2);
       (m.marks || []).forEach(k => put(k.src ? k.src.a : null, '<' + k.text + '>', k.tick, -1));
       m.chords.forEach(c => put(c.src ? c.src.a : null, chordTxt(c), c.tick, c.atEnd ? 9 : 1));
       m.directions.forEach(d => put(d.src ? d.src.a : null, '<' + d.text + '>', d.tick, d.atEnd ? 10 : 0));
