@@ -27,7 +27,9 @@ def _load(name: str) -> Provider:
 
 
 def get(name: str | None = None, *, require_available: bool = True) -> Provider:
-    name = name or config.get().get("ai", {}).get("provider") or "echo"
+    name = name or config.get().get("ai", {}).get("provider")
+    if not name:
+        raise ProviderUnavailable("ai.provider 未設定", "在 config.local.json 設 ai.provider，或用 --provider／--set ai.provider=NAME")
     prov = _load(name)
     if require_available:
         ok, hint = prov.available()

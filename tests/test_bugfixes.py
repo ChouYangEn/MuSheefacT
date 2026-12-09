@@ -318,3 +318,43 @@ def test_server_bad_key_400(client, route):
         r = client.post(route, json={"text": T, "key": bad})
         assert r.status_code == 400 and "調" in r.get_json()["detail"], (route, bad)
     assert client.post("/api/transpose", json={"text": T, "key": "E"}).get_json()["key"] == "E"
+
+
+# ---- H: missing prompt / unset provider fail loudly
+
+def test_missing_ocr_rules_prompt(monkeypatch, tmp_path, client):
+    from mst import datafiles
+    from mst.ai import prompts
+    real = datafiles.read_text
+
+    def fake(rel):
+        if rel == "prompts/ocr_rules.md":
+            raise FileNotFoundError(rel)
+        return real(rel)
+
+    monkeypatch.setattr(datafiles, "read_text", fake)
+    with pytest.raises(prompts.PromptMissing):
+        prompts.load("ocr_rules")
+    assert prompts.load("ocr_whole")  # built-in fallback still works
+    img = tmp_path / "p.png"
+    img.write_bytes(_real_png())
+    r = cli("ocr", str(img), "--json")
+    assert r.exit_code == 4 and "ocr_rules" in json.loads(r.output)["error"]
+    r = client.post("/api/ocr", data={"images[]": (io.BytesIO(_real_png()), "p.png"), "sync": "1"},
+                    content_type="multipart/form-data")
+    assert r.status_code == 503 and "ocr_rules" in r.get_json()["detail"]
+
+
+@pytest.mark.parametrize("value", ["", None])
+def test_unset_provider(value, client):
+    from mst.ai import registry
+    from mst.ai.provider import ProviderUnavailable
+    over = config.current_overrides()
+    over["ai"]["provider"] = value
+    config.reset(over)
+    with pytest.raises(ProviderUnavailable, match="ai.provider"):
+        registry.get()
+    r = cli("ai", "compose", "x", "--json")
+    assert r.exit_code == 4 and "ai.provider" in json.loads(r.output)["error"]
+    assert client.post("/api/ai/compose", json={"prompt": "x"}).status_code == 503
+    assert registry.get("echo").name == "echo"

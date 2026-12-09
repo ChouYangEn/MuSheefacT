@@ -104,7 +104,8 @@ def _register_errors(app: Flask) -> None:
     @app.errorhandler(Exception)
     def any_err(e: Exception):  # type: ignore[no-untyped-def]
         hint = getattr(e, "hint", "")
-        status = 503 if type(e).__name__ == "ProviderUnavailable" else 502 if type(e).__name__ == "ProviderError" else 500
+        from .ai.provider import ProviderError, ProviderUnavailable
+        status = 503 if isinstance(e, ProviderUnavailable) else 502 if isinstance(e, ProviderError) else 500
         app.logger.exception("request failed")
         return _err(status, type(e).__name__, str(e), hint=hint)
 
