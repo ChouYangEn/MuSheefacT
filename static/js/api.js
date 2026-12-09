@@ -270,14 +270,29 @@
     if (r.json) return r.body.text || r.body.spec || r.body.markdown || JSON.stringify(r.body, null, 2);
     return r.body;
   }
-  /** → [{id, title, subtitle, key, view, file?}] (missing entries filtered) */
+  /** one static examples index (data/<folder>/index.json) → list, [] when missing; bare file names are relative to the folder */
+  async function staticIndex(folder) {
+    try {
+      const r = await fetchFirst(['/data/' + folder + '/index.json', '../data/' + folder + '/index.json'], 'json');
+      return (Array.isArray(r.body) ? r.body : []).filter(it => it && it.id)
+        .map(it => Object.assign({}, it, { file: it.file && !/^data\//.test(it.file) ? 'data/' + folder + '/' + it.file : it.file }));
+    } catch (e) { return []; }
+  }
+  /** → [{id, title, subtitle, key, view, file?, local?}] (missing entries filtered).
+      Public data/examples first, then the owner's untracked data/examples/local (local: true; an id clash becomes local-<id>), as mst/datafiles.py. */
   async function examples() {
     let list;
     try { if (state.backend === false) throw new Error('static'); const r = await fetchFirst(['/api/examples'], 'json'); list = Array.isArray(r.body) ? r.body : (r.body.items || r.body.examples || []); }
     catch (e) {
-      try { const r = await fetchFirst(['/data/examples/index.json', '../data/examples/index.json'], 'json'); list = r.body; } catch (e2) { list = []; }
+      const pub = await staticIndex('examples'), ids = new Set(pub.map(it => it.id));
+      const loc = (await staticIndex('examples/local')).map(it => {
+        const o = Object.assign({}, it, { local: true });
+        if (ids.has(o.id)) o.id = 'local-' + o.id;
+        ids.add(o.id); return o;
+      });
+      list = pub.concat(loc);
     }
-    return list.filter(it => it && !it.missing && (it.file || it.id));
+    return (Array.isArray(list) ? list : []).filter(it => it && !it.missing && (it.file || it.id));
   }
   /** text of one example */
   async function example(item) {

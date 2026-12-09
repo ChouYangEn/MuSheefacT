@@ -24,7 +24,7 @@ def test_slice_restarts_at_T_on_chord_change():
 
 
 def test_slice_for_chord_over_song_changes():
-    song = parse("key: D\n[V]\n| [Bm7] 1 1_ [A/C#] 2. 5,_ 4_~ |")
+    song = parse("key: D\n[V]\n| [D] 3 3_ [A/C#] 2. 1_ 6,_~ |")
     m = song["sections"][0]["lines"][0]["measures"][0]
     ticks = [c["tick"] for c in m["chords"]]
     assert ticks == [0, 72]

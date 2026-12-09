@@ -7,7 +7,7 @@
 
 1. 一份 `.mst` → 五線譜／簡譜／吉他和弦譜／吉他分散 TAB／簡易和弦五線譜（＋v2 的明寫 TAB、鋼琴分譜、低音），可移調、Capo、級數顯示、播放練習、匯出 PNG/PDF/WAV。
 2. **所有知識性資料都在 `data/*.json`，程式碼不得寫死**（和弦指法、刷法、替代規則、進行模板、prompt、模型名、連接埠、路徑）。設定由 `config.default.json` ← `config.local.json` ← 環境變數 `MST_*` ← CLI 參數 逐層覆蓋（data injection）。
-3. 核心邏輯（theory / parser / chords / patterns / subst）**Python 與 JS 各一份、行為一致**，共用同一組 `data/*.json` 與同一組測試 fixtures（`data/examples/*.mst` + `tests/fixtures/*.expected.json`）。Python 版服務 CLI 與 AI；JS 版服務瀏覽器即時渲染。
+3. 核心邏輯（theory / parser / chords / patterns / subst）**Python 與 JS 各一份、行為一致**，共用同一組 `data/*.json` 與同一組測試 fixtures（`tests/fixtures/songs/*.mst` + `tests/fixtures/*.expected.json`）。Python 版服務 CLI 與 AI；JS 版服務瀏覽器即時渲染。
 4. 渲染（SVG 分頁、VexFlow 五線譜、音訊）只在瀏覽器 JS；CLI 要出圖時透過無頭瀏覽器（Playwright，可選安裝）或退回輸出 `.html`。
 5. AI（OCR 讀圖、寫譜、修譜、和弦建議）走 **provider 抽象層**，實際後端是使用者自己的套件（見 §6），之後可整批替換。
 6. 使用者慣例：Flask + 原生 JS、`127.0.0.1` 自動開瀏覽器、`.venv` + `requirements.txt` + `run.bat`、zh-Hant UI、自己的 git repo、小步 commit。
@@ -113,7 +113,7 @@ MuSheefacT/
 | `POST /api/export/midi` `{text, key?, capo?}` | → .mid 檔 |
 | `POST /api/export/html` `{text, view?, key?, capo?}` | 單檔離線 HTML |
 | `GET /config.default.json` | 預設設定檔原文（前端在沒有 /api 時的退路） |
-| `GET /data/<path>` | `data/` 唯讀（只限 `.json`、`.mst`），例 `/data/examples/abide-guitar.mst` |
+| `GET /data/<path>` | `data/` 唯讀（只限 `.json`、`.mst`），例 `/data/examples/index.json` |
 | `POST /api/fmt` `{text, upgrade?}` | → `{text}` 正規化／升級 v2 |
 | `POST /api/timeline` `{text, key?, repeats?}` | → 反覆展開後的播放時間軸 |
 | `POST /api/chords/capo` `{text, prefer_open?}` | → capo 建議 |

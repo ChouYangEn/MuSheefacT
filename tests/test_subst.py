@@ -50,13 +50,13 @@ def test_passing_groups_and_insert():
 
 
 def test_passing_chordlyric():
-    text = "key: D\n[V]\n[D]在乾旱無水之[Bm]地\n"
+    text = "key: D\n[V]\n[D]午後的陽光灑[Bm]下\n"
     g = next(g for g in S.passing_groups(parse(text)) if g["insert"] == "A/C#")
-    assert "[D]在乾旱[A/C#]無水之[Bm]地" in S.apply_passing(text, g)["text"]
+    assert "[D]午後的[A/C#]陽光灑[Bm]下" in S.apply_passing(text, g)["text"]
 
 
 def test_replace_and_progression():
-    t = example_text("abide-guitar")
+    t = example_text("vineyard-guitar")
     r = S.replace_chord(t, "G", "Gmaj7")
     assert r["n"] == 4 and "[Gmaj7]" in r["text"] and "[G/B]" in r["text"]
     assert S.progression_chords(D, "1 5/7 6m 4") == ["D", "A/C#", "Bm", "G"]
@@ -65,7 +65,7 @@ def test_replace_and_progression():
 
 
 def test_suggestions_shape():
-    sg = S.suggestions(parse(example_text("in-christ-staff")))
+    sg = S.suggestions(parse(example_text("morning-path-staff")))
     assert sg["key"] == "D" and sg["chords"] and sg["passing"]
     slash = next(c for c in sg["chords"] if c["name"] == "D/F#")
     assert slash["slash"]["type"] == "inversion"
@@ -80,7 +80,7 @@ def test_simplify_and_known():
 
 
 def test_analyze_and_key_detect():
-    a = S.analyze(parse(example_text("abide-guitar")))
+    a = S.analyze(parse(example_text("vineyard-guitar")))
     assert a["detected_keys"][0]["key"] == "D"
     row = next(r for r in a["chords"] if r["name"] == "A/C#")
     assert row["roman"] == "V/VII" and row["function"] == "D" and row["function_label"]

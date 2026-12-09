@@ -20,7 +20,8 @@ from mst.timeline import build_timeline  # noqa: E402
 
 OUT = ROOT / "tests" / "js" / "fixtures" / "timeline" / "expected.json"
 
-FILES = ["data/examples/in-christ-staff.mst", "data/examples/abide-guitar.mst", "data/examples/all-for-you.mst",
+FILES = ["tests/fixtures/songs/morning-path-staff.mst", "tests/fixtures/songs/vineyard-guitar.mst",
+         "tests/fixtures/songs/counting-stars.mst",
          "tests/js/fixtures/v2-features.mst", "tests/fixtures/v2-full.mst"]
 
 INLINE = {

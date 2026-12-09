@@ -25,3 +25,7 @@ exports/
 
 # 使用者轉寫的譜（多半有版權，不進版控）
 transcriptions/
+
+# 本機譜例（擁有者自己的歌，多半有版權）與舊 artifact 快照只留在本機；data/examples/ 本身只放公領域譜例
+data/examples/local/
+reference/artifact-src/

@@ -20,12 +20,12 @@
 |---|---|
 | `GET /` | `static/index.html`；`static/` 其他檔案在 `/css/...`、`/js/...`、`/vendor/...` |
 | `GET /config.default.json` | 預設設定原文（前端沒有 /api 時的退路） |
-| `GET /data/<path>` | `data/` 唯讀，只限 `.json`、`.mst`。例：`/data/theory.json`、`/data/examples/abide-guitar.mst` |
+| `GET /data/<path>` | `data/` 唯讀，只限 `.json`、`.mst`。例：`/data/theory.json`、`/data/examples/index.json` |
 | `GET /api/config` | 公開設定子集：`server`（不含 host）、`render`、`vendor`、`practice`、`ai{provider, model, ocr.mode, supports_images, available}`、`version`、`providers[]`、`data[]` |
 | `GET /api/data/<name>` | `theory`／`chords`／`patterns`／`subst_rules`／`progressions` |
 | `GET /api/spec` | `{text, format:"markdown"}`，內容是 `docs/MST-SPEC.md` |
-| `GET /api/examples` | 內建譜例清單（`missing` 的已濾掉） |
-| `GET /api/examples/<id>` | 譜例資訊＋`text` |
+| `GET /api/examples` | 內建譜例清單（`missing` 的已濾掉）：先列公開的 `data/examples/index.json`，再列不進版控的 `data/examples/local/index.json`（有才列，帶 `local: true`；id 與公開的撞名時改成 `local-<id>`）。都沒有就是 `[]` |
+| `GET /api/examples/<id>` | 譜例資訊＋`text`；清單裡有但檔案不見 → 404 |
 
 ## 解析與文字操作
 
@@ -133,7 +133,7 @@ GET  /api/tools-manifest?format=openai|anthropic|mcp （其他值 400，回 `for
 
 ```bash
 curl -s localhost:5002/api/config
-curl -s -X POST localhost:5002/api/validate -H "content-type: application/json" --data-binary @<(python -c "import json;print(json.dumps({'text':open('data/examples/in-christ-jianpu.mst',encoding='utf-8').read()}))")
+curl -s -X POST localhost:5002/api/validate -H "content-type: application/json" --data-binary @<(python -c "import json;print(json.dumps({'text':open('tests/fixtures/songs/little-river-jianpu.mst',encoding='utf-8').read()}))")
 curl -s -F "images[]=@page1.jpg" -F "images[]=@page2.jpg" -F mode=whole localhost:5002/api/ocr
 curl -s -X POST localhost:5002/api/export/midi -H "content-type: application/json" -d "{\"text\":\"key: C\n| [C] 1 2 3 4 |\"}" -o song.mid
 ```

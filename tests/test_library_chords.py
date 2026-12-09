@@ -5,11 +5,11 @@ from mst import theory as T
 
 
 def test_library_crud():
-    e = L.save(example_text("abide-guitar"))
-    assert e["id"] and e["title"] == "住在祢裡面"
+    e = L.save(example_text("vineyard-guitar"))
+    assert e["id"] and e["title"] == "葡萄園的午後"
     assert L.get(e["id"])["text"].startswith("# ?")
-    assert L.search("祢")[0]["id"] == e["id"]
-    e2 = L.save(example_text("abide-guitar"))
+    assert L.search("樹蔭")[0]["id"] == e["id"]
+    e2 = L.save(example_text("vineyard-guitar"))
     assert e2["id"] != e["id"]
     L.save("title: x\n", e["id"], images=[("scan.png", b"\x89PNG")])
     assert L.get(e["id"])["meta"]["source_images"]

@@ -85,7 +85,7 @@ w: 我 們 一 起 唱 這 首 歌 吧
 | `mst/` | Python 核心：theory / parser / serializer / validate / chords / patterns / subst / timeline / midi / library / ai / cli |
 | `app.py` | Flask：靜態前端 + `/api/*` |
 | `static/` | 原生 JS 前端（視圖、三模式、讀圖佇列、播放、匯出） |
-| `data/` | 和弦指法、刷法、替代規則、進行模板、prompt、內建譜例 |
+| `data/` | 和弦指法、刷法、替代規則、進行模板、prompt、內建譜例（公開版不附有版權的歌；自己的譜放 `data/examples/local/`，不進版控） |
 | `docs/site/` | 圖文使用說明（artifact 原始檔＋截圖） |
 | `docs/` | [MST-SPEC](docs/MST-SPEC.md)、[PLAN](docs/PLAN.md)（架構契約）、[HANDOVER](docs/HANDOVER.md)（交接）、[API](docs/API.md)、[CLI](docs/CLI.md)、research |
 | `schemas/` | Song 模型 JSON Schema（Python 與 JS 共同遵守） |
@@ -93,4 +93,4 @@ w: 我 們 一 起 唱 這 首 歌 吧
 
 ## 授權與用途
 
-僅供個人學習使用；內建譜例版權屬原作者。
+僅供個人學習使用。本 repo 不附任何有版權的歌曲；測試用的歌（`tests/fixtures/songs/`）是為測試自編的。

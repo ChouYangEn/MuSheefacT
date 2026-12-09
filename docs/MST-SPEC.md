@@ -36,8 +36,8 @@ time: 4/4
 tempo: 74
 
 [Verse]
-| [Bm7] 0 3_ 3_ 4_ 5_ [A/C#] 5_ 6_ | [D] 6_ 1'_~ 1' - 0 |
-w: 我來到主座前，
+| [D] 1 1_ 2_ [A/C#] 3. 2_ | [Bm] 2_ 1_~ 1 - 0_ 5,_ |
+w: 清晨的風吹過窗前，
 
 [Chorus x2 @strum=D-DU-UDU]
 ...
@@ -58,7 +58,7 @@ w: 我來到主座前，
 
 | 鍵 | 說明 | 例 |
 |---|---|---|
-| `title` / `subtitle` | 歌名／副標 | `title: 若有人在基督裡` |
+| `title` / `subtitle` | 歌名／副標 | `title: 晨光小路` |
 | `key` | 調。大調 `C D E F G A B` 加 `#`/`b`；小調加 `m`。小調的級數**仍以關係大調**記（`Am` 的 1 = C） | `key: D`、`key: F#m` |
 | `time` | 拍號 | `time: 4/4`、`time: 6/8` |
 | `tempo` | ♩= | `tempo: 74` |
@@ -75,7 +75,7 @@ w: 我來到主座前，
 | 鍵 | 說明 | 例 |
 |---|---|---|
 | `mst` | 格式版本 | `mst: 2` |
-| `id` | 穩定識別碼（曲庫、CLI 用；省略則由 title 產生 slug） | `id: in-christ` |
+| `id` | 穩定識別碼（曲庫、CLI 用；省略則由 title 產生 slug） | `id: morning-path` |
 | `views` | 建議的預設譜型清單（第一個是開檔預設）。值：`staff` `jianpu` `chart` `arp` `piano` `tab` `pianofull` `bass` | `views: staff, jianpu` |
 | `instrument` | 預設撥弦樂器：`guitar`（預設）`ukulele` `bass` | `instrument: ukulele` |
 | `tuning` | 弦的音名，低→高；決定 TAB 弦數與 `chord:` 指法的弦數 | `tuning: D A D G A D`、`tuning: G4 C4 E4 A4` |
@@ -175,12 +175,12 @@ ChordPro 寫法，和弦放在它上方那個字之前：
 
 ```
 [Verse A]
-[D]在乾旱無水之[A/C#]地我渴慕[G/B]祢 [D/A]
+午後的[D]陽光灑在[A/C#]葡萄園[G/B]裡 [D/A]
 ```
 
 - 行尾和弦（後面沒字）照寫。只有和弦沒歌詞：`[D] [A/C#] [G] [D]`。
 - 這種行只有 L1 資訊：五線譜／簡譜視圖不顯示旋律、吉他譜與簡易和弦五線譜正常。
-- **v2：** 可用 `|` 在和弦歌詞行內標小節（`[D]在乾旱 | [A/C#]無水之地`）。判斷規則：行內有 `|` 但沒有任何音符 token（1–7、0、-、/）→ 仍視為和弦歌詞行（有小節提示）。
+- **v2：** 可用 `|` 在和弦歌詞行內標小節（`[D]午後 | [A/C#]的陽光`）。判斷規則：行內有 `|` 但沒有任何音符 token（1–7、0、-、/）→ 仍視為和弦歌詞行（有小節提示）。
 
 ## 6. 文字行
 
@@ -265,7 +265,7 @@ Note {kind:'note'|'rest'|'slash'|'x', degree, acc, oct, head, ext, dots, undersc
 | `data/subst_rules.json` | 和弦替代規則（依級數）、過渡和弦規則 | 自 reference 抽出 + `docs/research/chord-features.md` |
 | `data/progressions.json` | 常見進行模板（級數寫法） | 自 reference 抽出 |
 | `data/prompts/*.md` | AI 讀圖、AI 寫譜、AI 修譜的 prompt（引用本 spec 章節） | 本專案 |
-| `data/examples/*.mst` + `index.json` | 內建譜例（也是測試 fixtures） | 自 reference 抽出 |
+| `data/examples/*.mst` + `index.json` | 內建譜例（公開版只放公領域歌曲；目前是空清單）；`data/examples/local/` 是不進版控的本機譜例，格式相同 | 本專案 |
 | `config.default.json` → `config.local.json` | 連接埠、資料夾、AI provider 選擇、模型名稱、字型 | 本專案（local 不進版控） |
 
 ## 11. 給 AI 的規則（讀圖 → .mst；寫譜；修譜）
@@ -290,8 +290,8 @@ Note {kind:'note'|'rest'|'slash'|'x', degree, acc, oct, head, ext, dots, undersc
 
 ```
 mst: 2
-title: 若有人在基督裡
-subtitle: In Christ
+title: 晨光小路
+subtitle: Morning Path
 key: D
 time: 4/4
 tempo: 74
@@ -300,25 +300,25 @@ strum: B-DU-UDU
 chord: G/A = x00003
 
 [Intro @view=arp]
-|: [Bm7] 5'_. 1'__~ 1'_ 5_~ 5_. 5__ 1'__ 2'_ 1'__ | [G] 5'_. 1'__~ 1'_ 5_~ 5 - | [D] 5'_. 1'__~ 1'_ 5_~ 5_. 5__ 1'__ 2'_ 1'__ | [A] 7_. 1'__~ 1'_ 2'_~ 2' 0 ||
+|: [D] 3'_. 2'__~ 2'_ 1'_~ 1' 5_ 6_ | [G] 1'_. 7__ 6_ 5_~ 5 - | [Em7] 6_. 5__ 4_ 3_~ 3_ 2_ 3_ 5_ | [A] 2_. 3__~ 3_ 2_~ 2 0 ||
 arp: T1213121
 
 [Verse]
-| [Bm7] 1 1_ [A/C#] 2. 5,_ 4_~ | [D] 4_ 3_~ 3 - 0_ 1_ | [D/F#] 5 1_ 7,. 1_ 7,_~ | [G] 7,_ 6,_~ 6, - 0 |   # @src image=1 line=2
-w: 我來到主座前， 生命交由祢掌權，
-wt: I come before Your throne, my life is in Your hands
-lh: | 7,, - 6,, - | 1, - - - | 1, - - - | 5,, - - - |
+| [D] 1 1_ 2_ 3. 2_ | [A/C#] 2_ 1_~ 1 - 0_ 5,_ | [Bm] 6, 1_ 2_ [G] 3_ 2_ 1_ 2_~ | [A] 2 - - 0 |   # @src image=1 line=2
+w: 清晨的風吹 過窗前， 輕輕地喚醒小路
+wt: Morning wind across the window, softly waking up the road
+lh: | 1,, - 6,, - | 5,, - - - | 6,, - 5,, - | 5,, - - - |
 
 [Chorus x2 @tempo=78]
-| [G] 5_ 3_ 2__ 3__ 3_~ 3 3__ 5_ 5__~ | [D/F#] 5_ 3_ 2__ 3__ ( 2_ 1 ) 5,_ 6,_ | [Em7] 1_ 2_ 3_ 2_~ 2 5,_ 6,_ | [D] 1_ 2_ 3_ ( 2__ 1__~ ) 1^ - <Fine> :|
-w: 在基督裡， 若有人 在基督裡， 他是 全新的人， 他是 全新的人，
+| [G] 5_ 3_ 2__ 3__ 5_~ 5 6_ 5_ | [D/F#] 3_ 2_ 1__ 2__ ( 3_ 2 ) 1_ 2_ | [Em7] 3_ 2_ 1_ 6,_~ 6, 5,_ 6,_ | [A] 1_ 2_ ( 3_ 2__ 1__~ ) [D] 1^ - <Fine> :|
+w: 走在晨光小路上， 心中有歌在飛揚， 不怕風雨多長， 向前行。
 
 [Bridge]
-| [G] 5_ 5_ 3_ ( 5_ 4 - | [D/F#] 3 - ) 0_ 1_ 6_ 5_~ | [Em7] 5_ 1.~ 1_ 1_ 6_ 5_~ | [D] 5_ 1 2_ [Em7] 2_ [D/F#] 3. |
-w: 舊事已過 全是新 的， 全是新 的， wo_ oh _
+| [G] 5_ 5_ 6_ ( 5_ 4 - | [D/F#] 3 - ) 0_ 1_ 2_ 3_~ | [Em7] 3_ 2.~ 2_ 1_ 2_ 3_~ | [A] 3_ 2 1_ [A7] 1_ 7,. |
+w: 風在唱歌， 我也唱， 唱給天聽， 啦啦啦啦，
 v2: | 0 - 2'_ 2'_ 5_ 2'_ |
-v2w: (舊事已過)
-tab: | 6:3_ 4:0_ 3:0_ 2:0_ 3:0_ 4:0_ 2:0_ 3:0_ | 2:3_ 4:0_ 3:2_ 1:2_ 3:2_ 4:0_ 1:2_ 3:2_ |
+v2w: (風在唱歌)
+tab: | 6:3_ 4:0_ 3:0_ 2:0_ 1:3_ 2:0_ 3:0_ 4:0_ | 6:2_ 4:0_ 3:2_ 2:3_ 1:2_ 2:3_ 3:2_ 4:0_ |
 
 >> Chorus x2
 ```

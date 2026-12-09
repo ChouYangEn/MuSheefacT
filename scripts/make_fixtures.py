@@ -1,7 +1,8 @@
 """Write tests/fixtures/<example>.expected.json (Python parser output) for the JS parity tests.
 
 Usage:  .venv/Scripts/python scripts/make_fixtures.py
-The JS side (tests/js) parses the same data/examples/*.mst and compares against these files.
+Sources: tests/fixtures/songs/*.mst (original test songs) and tests/fixtures/*.mst (v2 feature fixtures).
+The JS side (tests/js/run.js) parses the same files and compares against these.
 """
 from __future__ import annotations
 
@@ -11,14 +12,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from mst import config, datafiles  # noqa: E402
+from mst import config  # noqa: E402
 from mst.parser import parse  # noqa: E402
 
 
 def main() -> int:
     out_dir = config.path("fixtures")
     out_dir.mkdir(parents=True, exist_ok=True)
-    sources = sorted(datafiles.data_dir().joinpath("examples").glob("*.mst")) + sorted(out_dir.glob("*.mst"))
+    sources = sorted(out_dir.joinpath("songs").glob("*.mst")) + sorted(out_dir.glob("*.mst"))
     for src in sources:
         song = parse(src.read_text(encoding="utf-8"))
         dest = out_dir / f"{src.stem}.expected.json"

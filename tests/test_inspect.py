@@ -1,32 +1,28 @@
 """mst inspect: the proof-reading report used by the mst-ocr skill."""
-from conftest import ROOT
+from conftest import example_text
 from mst.inspect import human, inspect_text
 
 
-def _ex(name):
-    return (ROOT / "data" / "examples" / name).read_text(encoding="utf-8")
-
-
 def test_examples_have_no_beat_or_lyric_problems():
-    for name in ("in-christ-staff.mst", "all-for-you.mst"):
-        t = inspect_text(_ex(name))["totals"]
-        assert t["beat_problems"] == 0 and t["lyric_extra"] == 0, name
+    for name in ("morning-path-staff", "counting-stars"):
+        t = inspect_text(example_text(name))["totals"]
+        assert t["beat_problems"] == 0 and t["lyric_extra"] == 0 and t["lyric_gaps"] == 0, name
 
 
 def test_printed_beat_errors_are_reported_not_hidden():
-    """in-christ-jianpu copies a misprint (3.5-beat bars, marked '# ?'): inspect must still show them."""
-    rep = inspect_text(_ex("in-christ-jianpu.mst"))
-    assert rep["totals"]["beat_problems"] == 6 and rep["uncertain"] >= 1
+    """little-river-jianpu keeps a 'misprint' (3.5-beat bars, marked '# ?'): inspect must still show them."""
+    rep = inspect_text(example_text("little-river-jianpu"))
+    assert rep["totals"]["beat_problems"] == 2 and rep["uncertain"] >= 1
 
 
 def test_pairs_notes_with_syllables_and_places_chords():
-    rep = inspect_text("key: D\ntime: 4/4\n[V]\n| [Bm7] 1 1_ [A/C#] 2. 5,_ 4_~ | [D] 4_ 3_~ 3 - 0_ 1_ |\nw: 我來到主座前， 生\n")
+    rep = inspect_text("key: D\ntime: 4/4\n[V]\n| [D] 3 3_ [A/C#] 2. 1_ 6,_~ | [Bm] 6,_ 5,_~ 5, - 0_ 1_ |\nw: 清晨的風吹， 過窗\n")
     m1 = rep["lines"][0]["measures"][0]
     assert m1["beat_state"] == "ok"
     pairs = [(it["tok"], it["syl"][0]) for it in m1["items"] if "tok" in it]
-    assert pairs == [("1", "我"), ("1_", "來"), ("2.", "到"), ("5,_", "主"), ("4_~", "座")]
+    assert pairs == [("3", "清"), ("3_", "晨"), ("2.", "的"), ("1_", "風"), ("6,_~", "吹，")]
     chords = [(it["chord"], it["beat"]) for it in m1["items"] if "chord" in it]
-    assert chords == [("Bm7", "1"), ("A/C#", "2.5")]
+    assert chords == [("D", "1"), ("A/C#", "2.5")]
     assert rep["lines"][0]["verses"][0] == {"line": 5, "slots": 7, "filled": 7, "extra": 0, "extra_text": ""}
 
 
@@ -42,7 +38,7 @@ def test_flags_wrong_beats_missing_and_extra_lyrics():
 
 
 def test_instrumental_line_has_no_syllable_column_and_chordlyric_listed():
-    rep = inspect_text("key: G\n[Intro]\n| [G] 1 2 3 4 |\n[V]\n[G]在乾旱無水之[D]地\n")
+    rep = inspect_text("key: G\n[Intro]\n| [G] 1 2 3 4 |\n[V]\n[G]午後的陽光灑[D]下\n")
     assert all("syl" not in it for it in rep["lines"][0]["measures"][0]["items"])
     assert rep["lines"][1]["type"] == "chordlyric" and rep["totals"]["chords"] == 3
 

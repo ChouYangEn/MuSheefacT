@@ -439,7 +439,7 @@
     renderNow();
     if (window.innerWidth <= 860) showMobile('preview');
   }
-  /* built-in songs: MstApi.examples() (Flask /api/examples, else data/examples/index.json) */
+  /* built-in songs: MstApi.examples() (Flask /api/examples, else data/examples/index.json + data/examples/local/index.json; local items carry local: true) */
   let _builtin = null;
   async function builtinList() {
     if (_builtin) return _builtin;
@@ -458,7 +458,7 @@
     const list = await builtinList();
     const menu = $('#exampleMenu'); menu.innerHTML = '';
     if (!list.length) { const b = document.createElement('button'); b.disabled = true; b.textContent = '（沒有內建譜例）'; menu.appendChild(b); return; }
-    list.forEach(it => { const b = document.createElement('button'); b.dataset.act = 'builtin'; b.dataset.id = it.id; b.textContent = `${it.title}${it.subtitle ? '（' + it.subtitle + '）' : ''} · ${T.prettyChordName(it.key || '')}`; menu.appendChild(b); });
+    list.forEach(it => { const b = document.createElement('button'); b.dataset.act = 'builtin'; b.dataset.id = it.id; b.textContent = `${it.local ? '［本機］' : ''}${it.title}${it.subtitle ? '（' + it.subtitle + '）' : ''} · ${T.prettyChordName(it.key || '')}`; menu.appendChild(b); });
   }
   $('#fileOpen').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -682,7 +682,7 @@
         const d = document.createElement('div'); d.className = 'lib-item';
         const t = document.createElement('div'); t.className = 't';
         const b = document.createElement('b'); b.textContent = it.title + (it.subtitle ? '  ' + it.subtitle : '');
-        const sm = document.createElement('small'); sm.textContent = (it.key ? 'Key ' + T.prettyChordName(it.key) : '') + (it.view === 'chords' ? ' · 和弦譜（無旋律）' : ' · 旋律＋和弦');
+        const sm = document.createElement('small'); sm.textContent = (it.key ? 'Key ' + T.prettyChordName(it.key) : '') + (it.view === 'chords' ? ' · 和弦譜（無旋律）' : ' · 旋律＋和弦') + (it.local ? ' · 本機（data/examples/local）' : '');
         t.appendChild(b); t.appendChild(sm);
         const bo = document.createElement('button'); bo.className = 'btn small'; bo.textContent = '開啟';
         bo.addEventListener('click', () => { openBuiltin(it); closeModal('#mLib'); });

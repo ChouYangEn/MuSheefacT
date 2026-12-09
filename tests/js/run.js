@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* MuSheefacT — frontend core tests (node, no framework).
    Loads static/js/{theory,parser,serializer,patterns,chords,subst}.js into a vm context (tiny module shim),
-   feeds them data/*.json, parses every data/examples/*.mst (+ tests/js/fixtures/*.mst) and checks:
+   feeds them data/*.json, parses the original test songs tests/fixtures/songs/*.mst (+ tests/js/fixtures/*.mst, tests/fixtures/*.mst) and checks:
    tick totals per measure, warning counts, serializer round-trip, v2 features, data-driven tables,
    and — when tests/fixtures/*.expected.json exist (backend) — key fields against the Python parser. */
 'use strict';
@@ -102,14 +102,16 @@ section('data tables');
   eq(SB2.MstSubst.alternatives(SB2.MstTheory.parseChord('C/G'), SB2.MstTheory.parseKey('C')).map(a => a.name), ['C'], 'subst: rules engine (slash)');
 }
 
-/* ---------------- examples ---------------- */
-const exampleFiles = fs.readdirSync(path.join(DATA, 'examples')).filter(f => f.endsWith('.mst')).map(f => path.join(DATA, 'examples', f));
+/* ---------------- test songs ---------------- */
+// original songs written for the tests (the public repo ships no copyrighted built-in examples)
+const SONGS = path.join(ROOT, 'tests', 'fixtures', 'songs');
+const exampleFiles = fs.readdirSync(SONGS).filter(f => f.endsWith('.mst')).map(f => path.join(SONGS, f));
 const fixtureFiles = fs.existsSync(path.join(__dirname, 'fixtures')) ? fs.readdirSync(path.join(__dirname, 'fixtures')).filter(f => f.endsWith('.mst')).map(f => path.join(__dirname, 'fixtures', f)) : [];
 // backend's v2 fixtures (tests/fixtures/*.mst) are parsed and round-tripped too
 const backendMst = fs.existsSync(path.join(ROOT, 'tests', 'fixtures')) ? fs.readdirSync(path.join(ROOT, 'tests', 'fixtures')).filter(f => f.endsWith('.mst')).map(f => path.join(ROOT, 'tests', 'fixtures', f)) : [];
 fixtureFiles.push(...backendMst);
-// warnings the reference artifact also reports (in-christ-jianpu has six 3.5-beat bars copied from the original)
-const EXPECTED_WARNINGS = { 'abide-guitar.mst': 0, 'all-for-you.mst': 0, 'in-christ-jianpu.mst': 6, 'in-christ-staff.mst': 0, 'v2-features.mst': 0 };
+// little-river-jianpu deliberately keeps two 3.5-beat bars (marked '# ?') to exercise the warnings
+const EXPECTED_WARNINGS = { 'vineyard-guitar.mst': 0, 'counting-stars.mst': 0, 'little-river-jianpu.mst': 2, 'morning-path-staff.mst': 0, 'v2-features.mst': 0 };
 const parsed = {};
 
 section('parse examples: ticks per measure, warnings');
@@ -171,7 +173,7 @@ section('MST v2 features');
     eq(s.format, 2, 'mst: 2 → format 2');
     eq(s.views, ['staff', 'chords'], 'views (chart → chords alias)');
     eq(s.tuning, ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'], 'tuning');
-    eq([s.capoMode, s.swing, s.tags, s.meta.id], ['shape', 0.5, ['敬拜', '慢歌'], 'in-christ-v2'], 'capo-mode / swing / tags / id');
+    eq([s.capoMode, s.swing, s.tags, s.meta.id], ['shape', 0.5, ['民謠', '慢歌'], 'morning-path-v2'], 'capo-mode / swing / tags / id');
     eq(s.meta.chords['@uke'].G.frets, '0232', 'chord: … @uke');
     eq(s.sections.map(x => x.name), ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], 'sections');
     eq(s.sections[0].attrs, { view: 'arp' }, 'section @view');
@@ -180,7 +182,7 @@ section('MST v2 features');
     eq(s.sections[0].lines[0].arp, 'T1213121', 'line-level arp: override');
     const verse = s.sections[1].lines[0];
     eq(verse.origin, { image: 1, line: 2 }, '# @src comment → origin');
-    eq(verse.translations[0].text, 'I come before Your throne, my life is in Your hands', 'wt: translation');
+    eq(verse.translations[0].text, 'Morning wind across the window, softly waking up the road', 'wt: translation');
     eq(verse.lh.measures.map(m => m.ticks), [192, 192, 192, 192], 'lh: hand part');
     const br = s.sections[3].lines[0];
     eq(br.v2.measures[0].ticks, 192, 'v2 voice');
@@ -207,16 +209,16 @@ section('MST v2 features');
     eq(ch.measures[3].notes.find(n => n.artic).artic, ['fermata'], '^ fermata');
   }
   // standalone layer + bar-hint chord-lyric line + v1 file stays v1
-  const s2 = P.parse('key: G\n[Solo]\ntab: | 6:3_ 5:2_ 4:0 - 3:0_. 2:3__ |\n[V]\n[D]在乾旱 | [A/C#]無水之地\n');
+  const s2 = P.parse('key: G\n[Solo]\ntab: | 6:3_ 5:2_ 4:0 - 3:0_. 2:3__ |\n[V]\n[D]午後 | [A/C#]的陽光\n');
   eq([s2.sections[0].lines[0].type, s2.sections[0].lines[0].standalone, s2.sections[0].lines[0].measures.length], ['melody', true, 0], 'standalone tab: melody-less holder line');
   eq(s2.sections[0].lines[0].tab.measures[0].ticks, 192, 'tab: ticks (dots, ext)');
   eq(s2.sections[1].lines[0].type, 'chordlyric', 'chord-lyric line with | bar hints');
   eq(P.parse('title: a\n| 1 2 3 4 |\n').format, 1, 'no mst: → format 1');
   eq(P.transposeText('key: D\n[B @key=E]\n| [(G)] 1 [A/C#] 2 |\n', 2), 'key: E\n[B @key=F#]\n| [(A)] 1 [B/D#] 2 |\n', 'transposeText: optional chords + section @key');
   eq(SB.replaceChord('| [(G)] 1 [G] 2 |', 'G', 'Gadd9', true).text, '| [(Gadd9)] 1 [Gadd9] 2 |', 'replaceChord keeps [(…)]');
-  const s3 = P.parse('[V]\n[(G)]在[D]乾旱\nwt: in the dry land\n');
-  eq([s3.sections[0].lines[0].segments[0].chord, s3.sections[0].lines[0].segments[0].optional, s3.sections[0].lines[0].translations[0].text], ['G', true, 'in the dry land'], 'chord-lyric: [(G)] optional + wt:');
-  eq(norm(SER.serialize(s3)), norm('[V]\n[(G)]在[D]乾旱\nwt: in the dry land\n'), 'chord-lyric optional/wt round-trip');
+  const s3 = P.parse('[V]\n[(G)]午[D]後\nwt: in the afternoon\n');
+  eq([s3.sections[0].lines[0].segments[0].chord, s3.sections[0].lines[0].segments[0].optional, s3.sections[0].lines[0].translations[0].text], ['G', true, 'in the afternoon'], 'chord-lyric: [(G)] optional + wt:');
+  eq(norm(SER.serialize(s3)), norm('[V]\n[(G)]午[D]後\nwt: in the afternoon\n'), 'chord-lyric optional/wt round-trip');
 }
 
 /* ---------------- practice timeline (refs, repeats, tempo map) ---------------- */
@@ -235,9 +237,9 @@ try {
   const t78 = tl.played.find(p => p.sec.name === 'Chorus');
   ok(t78 && Math.abs(t78.tempoScale - 78 / 74) < 1e-9, 'timeline: section @tempo → tempo scale');
   ok(tl.warp(tl.total) > 0 && tl.unwarp(tl.warp(1000)) === 1000, 'timeline: tempo warp is invertible');
-  const st = G2.MstParser.parse(fs.readFileSync(path.join(DATA, 'examples', 'in-christ-staff.mst'), 'utf8'));
+  const st = G2.MstParser.parse(fs.readFileSync(path.join(SONGS, 'morning-path-staff.mst'), 'utf8'));
   const tl2 = PR.buildTimeline(st, { repeats: true });
-  ok(tl2.played.length > 0 && tl2.total === tl2.played.reduce((a, p) => a + p.ticks, 0), 'timeline: in-christ-staff total ticks consistent');
+  ok(tl2.played.length > 0 && tl2.total === tl2.played.reduce((a, p) => a + p.ticks, 0), 'timeline: morning-path-staff total ticks consistent');
 } catch (e) { ok(false, 'practice timeline loads in node', e.stack); }
 
 /* ---------------- backend fixtures (optional) ---------------- */
@@ -250,7 +252,7 @@ section('backend fixtures (tests/fixtures/*.expected.json)');
     let exp;
     try { exp = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { ok(false, f + ': readable JSON', e.message); continue; }
     const base = f.replace(/\.expected\.json$/, '');
-    const src = [path.join(DATA, 'examples', base + '.mst'), path.join(dir, base + '.mst'), path.join(__dirname, 'fixtures', base + '.mst')].find(p => fs.existsSync(p));
+    const src = [path.join(dir, 'songs', base + '.mst'), path.join(dir, base + '.mst'), path.join(__dirname, 'fixtures', base + '.mst')].find(p => fs.existsSync(p));
     if (!src) { skipped++; console.log('  (no .mst for ' + f + ')'); continue; }
     const song = P.parse(fs.readFileSync(src, 'utf8'));
     const expSong = exp.song || exp;
@@ -339,8 +341,8 @@ section('readqueue.groupFiles');
 {
   const RQ = loadModules(['readqueue.js']).MstReadQueue;
   const names = g => g.map(x => x.title + ':' + x.files.map(f => f.name).join(','));
-  eq(names(RQ.groupFiles([{ name: '若有人 2.png' }, { name: '若有人 1.png' }, { name: 'song_p1.jpg' }, { name: 'song_p2.jpg' }])),
-    ['若有人:若有人 1.png,若有人 2.png', 'song:song_p1.jpg,song_p2.jpg'], 'same base → one song, sorted by page');
+  eq(names(RQ.groupFiles([{ name: '晨光 2.png' }, { name: '晨光 1.png' }, { name: 'song_p1.jpg' }, { name: 'song_p2.jpg' }])),
+    ['晨光:晨光 1.png,晨光 2.png', 'song:song_p1.jpg,song_p2.jpg'], 'same base → one song, sorted by page');
   eq(names(RQ.groupFiles([{ name: '詩歌 第2頁.png' }, { name: '詩歌 第1頁.png' }, { name: 'Amazing(2).png' }, { name: 'Amazing(1).png' }])),
     ['詩歌:詩歌 第1頁.png,詩歌 第2頁.png', 'Amazing:Amazing(1).png,Amazing(2).png'], '第N頁 and (N) suffixes');
   eq(names(RQ.groupFiles([{ name: 'IMG_0012.jpg' }, { name: 'IMG_0013.jpg' }, { name: 'scan.png' }])),

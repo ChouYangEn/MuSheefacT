@@ -59,7 +59,7 @@ VexFlow：預設 CDN（`config.vendor.vexflow.cdn`），失敗時試 `vendor.vex
 - `POST /api/ocr` multipart：`images[]`（多檔）、`mode`、`hint`、`model?`、`provider?`。回應 `{text, model?, per_image?}`，或 `{job_id}` → 每 1.2 秒 `GET /api/jobs/<id>`，接受 `{status|state: running|queued|pending|done|finished|success|error|failed, progress?: 0–1 或 0–100, message?, text? | result:{text,model}}`。
 - `GET /api/library` → 陣列或 `{items|songs:[…]}`（每筆至少 `id,title`，可有 `key, updatedAt|updated_at|mtime, mst|text`）；`GET /api/library/<id>` → `{mst|text, images?|source_images?}`（或包在 `song` 裡）；`PUT /api/library/<id>` body `{title, key, mst, id?, images?, updatedAt}`（新歌的 id = `meta.id` 或 title 的 slug）；`DELETE /api/library/<id>`。
 - `GET /api/spec` → text/markdown 或 JSON `{text|spec|markdown}`。
-- `GET /api/examples` → 陣列或 `{items|examples}`（`missing:true` 的會略過）；`GET /api/examples/<id>` → 純文字或 `{text|mst}`。
+- `GET /api/examples` → 陣列或 `{items|examples}`（`missing:true` 的會略過；`local:true` 標「本機」）；靜態模式改讀 `data/examples/index.json` 再接 `data/examples/local/index.json`（撞名的本機 id 改成 `local-<id>`，同 `mst/datafiles.py`）；`GET /api/examples/<id>` → 純文字或 `{text|mst}`。
 - `GET /api/ai/providers` → 陣列或 `{providers:[{name|id, available, vision|supports_images}]}`（設定對話框顯示）。
 - `POST /api/parse` 已包好（`MstApi.parse`），目前 UI 未使用（JS 解析器即時跑）。
 
@@ -108,8 +108,8 @@ VexFlow：預設 CDN（`config.vendor.vexflow.cdn`），失敗時試 `vendor.vex
 
 ## 7. 手動測試清單
 
-1. 靜態模式開 `/static/index.html`：載入第一首譜例；匯入選單列出 4 首內建譜例；設定對話框顯示「未連線：靜態模式」、資料來源 `/data/*.json`。
-2. 每首譜例切 8 個視圖：無旋律的〈住在祢裡面〉五線譜／簡譜停用；沒有 tab/lh/bass 的歌對應按鈕停用並有原因提示。
+1. 靜態模式開 `/static/index.html`：匯入選單的「內建譜例」列出 `data/examples/index.json`＋（有的話）`data/examples/local/index.json` 的歌，本機的標「本機」，兩個都沒有就顯示「（沒有內建譜例）」；設定對話框顯示「未連線：靜態模式」、資料來源 `/data/*.json`。
+2. 用「開啟檔案」開 `tests/fixtures/songs/` 的測試歌，每首切 8 個視圖：無旋律的 `vineyard-guitar.mst` 五線譜／簡譜停用；沒有 tab/lh/bass 的歌對應按鈕停用並有原因提示。
 3. 開 `tests/js/fixtures/v2-features.mst`（貼進編輯器）：段名「Chorus ×2 (♩=78)」「Bridge (Key E)」、`wt:` 斜體、Ending 有 mf/cresc/♩=80/換氣、疊音、裝飾音、`(G)`、「→ Chorus ×2」；TAB 視圖 Bridge 畫明寫 TAB、其他行退回自動分散；鋼琴分譜下方左手；低音視圖。
 4. 調號＋/−、Capo、換指型/升音高、級數顯示、套用到文字（含 `[(G)]` 與 `@key=` 一起移調）。
 5. 練習：▶ 有聲、游標跟著走、節拍器、預備拍、循環段落、改速度不跳拍；伴奏型切刷法／分散；Tap。

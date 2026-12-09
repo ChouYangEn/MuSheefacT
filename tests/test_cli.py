@@ -3,12 +3,12 @@ import json
 import pytest
 from click.testing import CliRunner
 
-from conftest import ROOT
+from conftest import ROOT, song_path
 from mst.cli import main
 
-EX = str(ROOT / "data" / "examples" / "in-christ-staff.mst")
-JP = str(ROOT / "data" / "examples" / "in-christ-jianpu.mst")
-AB = str(ROOT / "data" / "examples" / "abide-guitar.mst")
+EX = song_path("morning-path-staff")
+JP = song_path("little-river-jianpu")
+AB = song_path("vineyard-guitar")
 
 
 def run(*args, ok=True):
@@ -25,14 +25,14 @@ def js(*args, ok=True):
 
 def test_parse_json_and_schema():
     song = js("parse", EX)
-    assert song["key"]["name"] == "D" and song["notesCount"] == 239
+    assert song["key"]["name"] == "D" and song["notesCount"] == 102
     assert "schema OK" in run("parse", EX, "--schema").output
 
 
 def test_validate_exit_codes():
     assert js("validate", EX)["ok"] is True
     r = run("validate", JP, "--json", ok=False)
-    assert r.exit_code == 1 and json.loads(r.output)["counts"]["error"] == 6
+    assert r.exit_code == 1 and json.loads(r.output)["counts"]["error"] == 2
 
 
 def test_fmt_and_upgrade(tmp_path):
@@ -86,7 +86,7 @@ def test_ocr_and_ai_with_echo(tmp_path):
     comp = js("ai", "compose", "一首 C 大調短歌", "--provider", "echo")
     assert "title: Echo" in comp["text"]
     fixed = js("ai", "fix", AB, "改成 E 調", "--provider", "echo")
-    assert fixed["restored_locked"] == 0 and "住在祢裡面" in fixed["text"]
+    assert fixed["restored_locked"] == 0 and "葡萄園的午後" in fixed["text"]
     provs = js("ai", "providers")
     assert any(p["name"] == "echo" and p["available"] for p in provs)
 
@@ -100,7 +100,7 @@ def test_lib_and_data(tmp_path):
     e = js("lib", "add", AB)
     assert any(x["id"] == e["id"] for x in js("lib", "list"))
     assert js("lib", "get", e["id"])["text"]
-    assert js("lib", "search", "葡萄")[0]["id"] == e["id"]
+    assert js("lib", "search", "樹蔭")[0]["id"] == e["id"]
     assert js("lib", "rm", e["id"])["deleted"] is True
     d = js("data", "show", "chords", "--grep", "Bm7")
     assert "Bm7" in d["voicings"]
