@@ -123,7 +123,7 @@
 </main>
 <nav class="mobile-tabs"><button id="tabPreview" class="active">🎼 譜</button><button id="tabEditor">📝 文字</button></nav>
 <button class="fab" id="fabPlay" title="播放／停止">▶</button>
-<div class="sitefoot"><span id="footText">MuSheefacT（Music Sheet Artifact）— 圖片變樂譜、一份文字生成五線譜／簡譜／吉他譜／TAB，並陪你練習。</span> <b id="footSig"></b> <span id="siteVersion"></span></div>
+<div class="sitefoot"><span id="footText">MuSheefacT（Music Sheet Artifact）— 圖片變樂譜、一份文字生成五線譜／簡譜／吉他譜／TAB，並陪你練習。</span> <b id="footSig"></b> <span id="siteVersion"></span> <button type="button" class="update-pill" id="updatePill" hidden></button></div>
 
 <div class="modal-bg" id="mImport"><div class="modal rq-modal">
   <button class="close" data-close title="關閉（辨識會在背景繼續）">×</button>
@@ -179,6 +179,21 @@
   <h2>設定（唯讀）</h2>
   <p class="note">設定來自 <code>config.default.json</code> ← <code>config.local.json</code> ← 環境變數 <code>MST_*</code>；要修改請編輯檔案後重新啟動。</p>
   <div id="settingsBody"></div>
+  <div class="row update-row"><button class="btn small" id="btnCheckUpdate">檢查更新</button><span class="note" id="updateResult"></span></div>
+</div></div>
+
+<div class="modal-bg" id="mUpdate"><div class="modal">
+  <button class="close" data-close>×</button>
+  <h2 id="updateTitle">有新版本</h2>
+  <p id="updateBody"></p>
+  <h3 style="margin:12px 0 6px;font-size:14px">怎麼更新</h3>
+  <ol class="note">
+    <li>關掉 MuSheefacT（在執行它的黑色視窗按 Ctrl+C）。</li>
+    <li>在程式資料夾雙擊 <code>update.bat</code>：它會下載新版、安裝套件，並把你的資料調整成新版格式（先備份）。</li>
+    <li>再用 <code>run.bat</code> 啟動。</li>
+  </ol>
+  <p class="note">手動更新：<code>git pull</code>，再 <code>.venv\Scripts\pip install -r requirements.txt</code>，然後 <code>.venv\Scripts\python -m mst migrate</code>。你的曲庫在程式資料夾外面（預設「文件\MuSheefacT\library」），更新不會動到它。</p>
+  <p class="note" id="updateNotes" style="white-space:pre-wrap"></p>
 </div></div>
 
 <div class="modal-bg" id="mExport"><div class="modal">
@@ -228,6 +243,7 @@
 <script src="js/export-audio.js"></script>
 <script src="js/subst.js"></script>
 <script src="js/edit.js"></script>
+<script src="js/migrate.js"></script>
 <script src="js/api.js"></script>
 <script src="js/readqueue.js"></script>
 <script src="js/app.js"></script>

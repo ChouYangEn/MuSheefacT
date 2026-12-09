@@ -33,6 +33,12 @@ def _isolated_config(tmp_path, monkeypatch):
     for k in list(__import__("os").environ):
         if k.startswith("MST_") and k not in ("MST_ROOT",):
             monkeypatch.delenv(k, raising=False)
+    # never touch the real Documents folder (the default library lives there)
+    monkeypatch.setenv("MST_DOCUMENTS_DIR", str(tmp_path / "Documents"))
+    # nor the owner's config.local.json / in-program data/library (the adjuster would migrate them)
+    monkeypatch.setattr(config, "LOCAL_FILE", tmp_path / "config.local.json")
+    from mst import migrate
+    monkeypatch.setattr(migrate, "legacy_library_dir", lambda: tmp_path / "legacy-data-library")
     config.reset({
         "ai": {"provider": "echo"},
         "server": {"open_browser": False},

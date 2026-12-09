@@ -62,6 +62,18 @@ python -m venv .venv
 
 </details>
 
+**你的曲庫在程式資料夾外面**：預設 `文件\MuSheefacT\library\`（macOS／Linux：`~/Documents/MuSheefacT/library/`），所以更新、重裝程式都不會動到你的歌。要放別處，在 `config.local.json` 設 `paths.library`。舊版存在程式資料夾 `data/library/` 的歌，第一次啟動新版時會自動搬過去（先備份，原處留一個 `MOVED.txt` 說明）；如果兩邊都已經有歌，程式不會自己合併，會提醒你決定。
+
+## 更新
+
+程式有新版本時，網頁頁尾會出現「有新版本 vX.Y.Z」（也可以在「設定」按「檢查更新」，或執行 `.venv\Scripts\mst update --check`）。要更新：關掉程式，在程式資料夾雙擊
+
+```bat
+update.bat
+```
+
+它會 `git pull`、重新安裝套件，並執行資料調整器（`mst migrate`）把曲庫與設定調成新版格式——調整前一定先備份，失敗就還原。程式資料夾裡若有你改過、還沒 commit 的檔案，它會停下來告訴你是哪些。舊版的 `.mst` 檔照樣能開；想把檔頭升到目前格式可用 `mst upgrade 歌.mst -i`。不想讓程式連網檢查：`config.local.json` 設 `"update": {"check": false}`。
+
 **AI 讀圖／寫譜**：裝 `requirements-ai.txt` 裡你要的 provider 套件，在 `config.local.json` 設 `ai.provider`（預設 `claude_login`，用你自己的 Claude 登入）。同時辨識幾首：`ai.ocr.concurrency`；單次呼叫預算：`ai.providers.claude_login.max_budget_usd`。
 
 ## `.mst` 長什麼樣

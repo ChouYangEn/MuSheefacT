@@ -39,7 +39,7 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 
 - **內建譜例**：原 artifact 的譜例都是有版權的詩歌，公開 repo 一份都不附（見 §6.9）；擁有者自己的譜例放不進版控的 `data/examples/local/`。
 - `vendor/vexflow.js` 未複製（第三方）：前端預設走 CDN（`config.vendor.vexflow`），離線用 `scripts/fetch_vendor.py` 下載到 `static/vendor/`。
-- artifact 的 `claude.use('db')` 共用曲庫沒有搬（本專案改用本機檔案曲庫 `data/library/`）。原 artifact 裡若有存過的歌，請從那邊匯出。
+- artifact 的 `claude.use('db')` 共用曲庫沒有搬（本專案改用本機檔案曲庫，現在預設在「文件\MuSheefacT\library」，見 §6.10）。原 artifact 裡若有存過的歌，請從那邊匯出。
 
 ## 5. 設計上的關鍵決定（為什麼這樣做）
 
@@ -148,6 +148,27 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 - `.gitignore` 排除 `data/examples/local/` 與 `reference/artifact-src/`：擁有者的本機副本留在原處、不會被提交。`scripts/extract_reference_data.cjs` 需要本機的 `reference/artifact-src/` 才跑得動（一次性工具）。
 - 測試改用自編的四首歌 `tests/fixtures/songs/`：`morning-path-staff`（五線譜：弱起、延音線、圓滑線、十六分、附點、長音中和弦、兩段歌詞＋`wt:`、反覆＋房號、`<Fine>`、`<To Chorus>`、`v2:`）、`little-river-jianpu`（簡譜風格，刻意留兩個 3.5 拍小節並標 `# ?`）、`vineyard-guitar`（ChordPro 和弦歌詞，含 `|` 小節提示）、`counting-stars`（跨小節延音線與圓滑線、`|]`）。`tests/fixtures/v2-full.mst`、`tests/js/fixtures/v2-features.mst` 也換成原創旋律，v2 功能涵蓋不變。改了歌要跑 `scripts/make_fixtures.py` 與 `tests/js/gen_timeline_fixture.py`。
 
+### 6.10 更新檢查與資料調整器（2026-12-09）
+
+**更新檢查**（`mst/update.py`）：版本唯一來源是 `mst/__init__.py` 的 `__version__`（`pyproject.toml` 的 version 要跟著改，`tests/test_update.py` 會比對）。`check_latest()` 依序問：GitHub API 最新 release（`/releases/latest`）→ tags（取版本最大的）→ 預設分支 `mst/__init__.py` 的 `__version__`（raw.githubusercontent）。都是不帶認證的 GET，User-Agent 只寫 `musheefact-update-check`，不送任何使用者資料。結果快取在 `<paths.cache>/update-check.json`，`update.interval_hours`（24）內不重連；失敗（離線、限流、壞回應）回 `{newer:false, error}`、一小時後再試，永遠不會丟例外。目前 repo 沒有 release 也沒有 tag，所以實際走第三步、回 `latest = 0.2.0`（跟本機一樣）。**發新版的做法**：改 `__version__`＋`pyproject.toml`，推上 main（第三步就會看到），最好再在 GitHub 建 release `vX.Y.Z` 並寫更新內容（會顯示在網頁的更新對話框）。
+介面：頁尾 `#siteVersion` 旁的「有新版本 vX.Y.Z」小膠囊（每個新版本另跳一次 toast），點開有 GitHub 連結、更新內容與「怎麼更新」；「設定」對話框有「檢查更新」鈕與曲庫資料夾。靜態模式／匯出的單檔 HTML 不檢查。CLI：`mst update --check`。`update.bat`：有未 commit 的追蹤檔就拒絕（列出檔案）→ `git pull --ff-only` → 重裝套件 → `mst migrate` → 印出舊→新版本；可重複執行。（只在本機測過「有改動時拒絕」那條路；完整更新流程沒有對真的 remote 跑過。）
+
+**曲庫搬出程式資料夾**：`paths.library` 預設 `{documents}/MuSheefacT/library`（Windows 用 Known Folder API 找真正的「文件」，可能被 OneDrive 重新導向；找不到退回登錄檔、再退回 `~/Documents`）。`config.local.json` 的 `paths.library` 照樣能覆蓋（相對路徑相對於專案，絕對路徑照用）。啟動伺服器或 `mst migrate` 時，若用的是預設位置、新位置沒有歌、舊的 `data/library/` 有歌，就自動搬：複製到暫存資料夾 → 核對檔案清單與索引條目 → 備份舊資料夾到 `<paths.cache>/backups/<時間>/library-legacy/` → 刪原檔 → 在 `data/library/` 留中英文 `MOVED.txt` 寫新位置。兩邊都有歌就不動，CLI 印警告、網頁跳一次通知請使用者決定；自訂了 `paths.library` 永遠不搬。注意：若使用者把舊的 `"library": "data/library"` 明寫在 `config.local.json`，那算自訂，不會搬（要搬就刪掉那行）。
+
+**資料調整器**（`mst/migrate.py` + `static/js/migrate.js`，格式版本表見 PLAN §11）：
+
+| store | 已有的 migration |
+|---|---|
+| 曲庫 `index.json`（`"schema"`） | v1→v2：每首補 `sha` 指紋；`verified` 舊形狀（`true`、毫秒時間、缺 `at`）統一成 `{at 秒, sha}`，不知道當時文字的標成「確認後有修改」要重新確認；補 `file`；把資料夾裡有、索引沒有的 `.mst` 補進索引 |
+| `config.local.json`（`"config_version"`，直接寫在檔案裡） | v1→v2：`render.signature` 若是舊專案名的預設值（MuSheefect／MuSheefecT／MuSheetfacT／Mustisheet）就刪掉、改用目前預設；其他設定原樣保留（歷史上沒有改過名的鍵）。檔案不存在或 JSON 壞掉 → 不碰 |
+| localStorage（`mst.schema`） | 1：刪 `mst.jianpuDo`／`mst.hintJianpuDo`；2：瀏覽器曲庫列 `text`→`mst`、`verified` 統一 `{at, mst}` |
+| `.mst` | `mst upgrade FILE [-i]`：v1／無檔頭／`mst: 1` → `mst: 2`（`--normalize` 另做 fmt），比對升級前後的解析模型（忽略行號），不同就拒絕並列出欄位；`-i` 留 `.bak` |
+| 匯出 HTML | 四個舊 meta 名都認得；JS 測試用舊式最小匯出字串確認內嵌設定、資料表、歌都讀得到 |
+
+還原怎麼運作：動手前把該 store 的檔案複製到 `<paths.cache>/backups/<UTC 時間>/<store>/`（附 `manifest.json`）；每一步寫回並蓋版本；任何一步失敗就把備份整份複製回去（測試用「第二步故意丟例外」驗證位元組完全相同），回報錯誤，伺服器照常啟動並在網頁通知一次。紀錄在 `<paths.cache>/migrations.log`，備份保留 `migrate.keep_backups`（10）份。
+
+**規則：之後每一次改會留在使用者那邊的資料格式（曲庫、config.local.json、localStorage、.mst、匯出 HTML），都要同時寫 migration 與用舊資料 fixture 的測試。**
+
 ## 7. 下一步建議
 
 1. 用真實的掃描／照片樂譜跑 mst-ocr skill，以 `scripts/compare_mst.py` 計分；修渲染器的長音中和弦位置與密集圓滑線（§6.7）。
@@ -160,5 +181,5 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 ## 8. 版本控制慣例
 
 - 每個邏輯單位一個 commit，訊息格式 `feat(parser): ...` / `docs: ...` / `chore: ...`，結尾 `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`。
-- `config.local.json`、`.venv/`、`.cache/`、`data/library/`、`static/vendor/*.js` 不進版控。
+- `config.local.json`、`.venv/`、`.cache/`、`data/library/`、`static/vendor/*.js` 不進版控（曲庫預設已不在 repo 裡，見 §6.10）。
 - 跨邊界變更（資料格式、API、CLI、設定鍵）先改 `docs/PLAN.md` 再改程式。

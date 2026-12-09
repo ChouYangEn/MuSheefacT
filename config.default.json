@@ -7,7 +7,7 @@
   },
   "paths": {
     "data": "data",
-    "library": "data/library",
+    "library": "{documents}/MuSheefacT/library",
     "exports": "exports",
     "cache": ".cache",
     "static": "static",
@@ -127,5 +127,15 @@
   },
   "library": {
     "index_file": "index.json"
+  },
+  "update": {
+    "check": true,
+    "interval_hours": 24,
+    "repo": "ChouYangEn/MuSheefacT",
+    "timeout_s": 5
+  },
+  "migrate": {
+    "auto": true,
+    "keep_backups": 10
   }
 }

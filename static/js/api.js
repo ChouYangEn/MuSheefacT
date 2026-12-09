@@ -307,7 +307,12 @@
     const r2 = await fetchFirst(['/' + file.replace(/^\//, ''), '../' + file.replace(/^\//, '')], 'text');
     return r2.body;
   }
+  /** GET /api/update → {current, latest, newer, url, notes?, error?}; null without a backend (static / standalone) */
+  async function update(force) {
+    if (!(await hasBackend())) return null;
+    try { return await apiJson('GET', '/api/update' + (force ? '?force=1' : '')); } catch (e) { return { newer: false, error: e.message || String(e) }; }
+  }
   async function providers() { if (!(await hasBackend())) return null; try { return await apiJson('GET', '/api/ai/providers'); } catch (e) { return null; } }
 
-  global.MstApi = { boot, config, data, loadAllData, loadVexflow, parse, ocr, library, spec, examples, example, providers, hasBackend, state, DATA_NAMES, slug };
+  global.MstApi = { boot, config, data, loadAllData, loadVexflow, parse, ocr, library, spec, examples, example, providers, update, hasBackend, state, DATA_NAMES, slug };
 })(typeof window !== 'undefined' ? window : globalThis);

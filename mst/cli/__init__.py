@@ -116,4 +116,4 @@ def main(sets: tuple[str, ...]) -> None:
         config.reset(_parse_set(sets))
 
 
-from . import ai_cmd, chords_cmd, core, lib_cmd, serve_cmd  # noqa: E402,F401  (registers sub-commands)
+from . import ai_cmd, chords_cmd, core, lib_cmd, maint_cmd, serve_cmd  # noqa: E402,F401  (registers sub-commands)
