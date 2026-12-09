@@ -658,7 +658,7 @@
   }
   $('#btnSpec').addEventListener('click', async () => {
     $('#specBody').innerHTML = '<p class="note">載入中…</p>'; openModal('#mSpec');
-    try { $('#specBody').innerHTML = mdToHtml(await API.spec()); } catch (e) { $('#specBody').innerHTML = '<p>（規格載入失敗：' + (e.message || e) + '）</p>'; }
+    try { $('#specBody').innerHTML = mdToHtml(await API.spec()); } catch (e) { const pe = document.createElement('p'); pe.textContent = '（規格載入失敗：' + (e.message || e) + '）'; $('#specBody').innerHTML = ''; $('#specBody').appendChild(pe); }
   });
   /* ---------- settings (read-only view of the public config) ---------- */
   $('#btnSettings').addEventListener('click', async () => {
@@ -942,7 +942,7 @@
     sg.passing.forEach(g => {
       const row = document.createElement('div'); row.className = 'pass-row';
       const b = document.createElement('b'); b.textContent = `${T.prettyChordName(g.from)} → ${T.prettyChordName(g.to)}`;
-      const ins = document.createElement('span'); ins.innerHTML = `插入 <b>${T.prettyChordName(g.insert)}</b>`;
+      const ins = document.createElement('span'); ins.appendChild(document.createTextNode('插入 ')); const insB = document.createElement('b'); insB.textContent = T.prettyChordName(g.insert); ins.appendChild(insB);
       const why = document.createElement('small'); why.textContent = g.why + `（${g.pairs.length} 處）`;
       const btn = document.createElement('button'); btn.className = 'btn small'; btn.textContent = '插入';
       btn.addEventListener('click', () => {
@@ -987,7 +987,8 @@
     plan.forEach((p, i) => {
       const sp = document.createElement('span'); sp.style.marginRight = '10px';
       const changed = p.name !== p.occ.name;
-      sp.innerHTML = `<b style="font-family:'Times New Roman',serif;color:${changed ? '#1a4f8a' : '#8a2a1a'}">${T.prettyChordName(p.occ.name)}</b>${changed ? ' → <b style="font-family:\'Times New Roman\',serif;color:#1f7a3a">' + T.prettyChordName(p.name) + '</b>' : ''}`;
+      const b0 = document.createElement('b'); b0.style.fontFamily = "'Times New Roman',serif"; b0.style.color = changed ? '#1a4f8a' : '#8a2a1a'; b0.textContent = T.prettyChordName(p.occ.name); sp.appendChild(b0);
+      if (changed) { sp.appendChild(document.createTextNode(' → ')); const b1 = document.createElement('b'); b1.style.fontFamily = "'Times New Roman',serif"; b1.style.color = '#1f7a3a'; b1.textContent = T.prettyChordName(p.name); sp.appendChild(b1); }
       box.appendChild(sp);
     });
     if (!names.length) { const sm = document.createElement('small'); sm.textContent = '（選一個進行，或自訂）'; box.appendChild(sm); }
