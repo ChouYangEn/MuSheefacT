@@ -187,12 +187,22 @@
   <h2 id="updateTitle">有新版本</h2>
   <p id="updateBody"></p>
   <h3 style="margin:12px 0 6px;font-size:14px">怎麼更新</h3>
+  <div id="updateHowSource">
   <ol class="note">
     <li>關掉 MuSheefacT（在執行它的黑色視窗按 Ctrl+C）。</li>
     <li>在程式資料夾雙擊 <code>update.bat</code>：它會下載新版、安裝套件，並把你的資料調整成新版格式（先備份）。</li>
     <li>再用 <code>run.bat</code> 啟動。</li>
   </ol>
   <p class="note">手動更新：<code>git pull</code>，再 <code>.venv\Scripts\pip install -r requirements.txt</code>，然後 <code>.venv\Scripts\python -m mst migrate</code>。你的曲庫在程式資料夾外面（預設「文件\MuSheefacT\library」），更新不會動到它。</p>
+  </div>
+  <div id="updateHowInstalled" hidden>
+  <ol class="note">
+    <li>按下面的連結到下載頁，下載新版的 <code>MuSheefacT-Setup-版本.exe</code>。</li>
+    <li>直接執行它：會先結束執行中的 MuSheefacT，再就地升級（不用先解除安裝）。</li>
+    <li>從開始功能表或桌面的 MuSheefacT 再啟動；資料會自動調整成新版格式（先備份）。</li>
+  </ol>
+  <p class="note"><a id="updateDownload" href="#" target="_blank" rel="noopener">開啟下載頁</a> <a id="updateInstaller" href="#" target="_blank" rel="noopener" hidden>直接下載安裝檔</a>　你的曲庫（「文件\MuSheefacT\library」）與設定都會保留。</p>
+  </div>
   <p class="note" id="updateNotes" style="white-space:pre-wrap"></p>
 </div></div>
 

@@ -807,6 +807,14 @@
     const body = $('#updateBody'); body.textContent = `目前版本 v${u.current || (CFG && CFG.version) || '?'}。`;
     if (u.url) { const a = document.createElement('a'); a.href = u.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '到 GitHub 看這一版'; body.appendChild(document.createTextNode(' ')); body.appendChild(a); }
     $('#updateNotes').textContent = u.notes ? '更新內容：\n' + u.notes : '';
+    // installed version (Windows installer): a new Setup exe instead of update.bat
+    const inst = !!u.installed;
+    $('#updateHowSource').hidden = inst; $('#updateHowInstalled').hidden = !inst;
+    if (inst) {
+      $('#updateDownload').href = u.download_url || u.url || '#';
+      const a = $('#updateInstaller'); a.hidden = !(u.installer && u.installer.url);
+      if (!a.hidden) a.href = u.installer.url;
+    }
     openModal('#mUpdate');
   }
   $('#updatePill').addEventListener('click', openUpdateDialog);
