@@ -1414,8 +1414,32 @@
     return { pages, stats };
   }
 
+  /** would this melody line fit on one system without the renderer splitting it (照原稿)? Same width model and
+   *  threshold as splitLine, at the given view / engraving scale (opts.staffScale: the scale of the current render).
+   *  → {ok, scale (natural fit factor), squeeze (0 = even the minimum widths overflow), min, view} */
+  function lineFits(song, line, opts) {
+    opts = opts || {};
+    const view = opts.view || 'staff';
+    const STAFF_VIEWS = { staff: 1, piano: 1, pianofull: 1, bass: 1 };
+    const kind = STAFF_VIEWS[view] ? 'staff' : 'jianpu';
+    const k = +opts.staffScale > 0 ? +opts.staffScale : 0.85;
+    const sec = song.sections.find(s => s.lines.includes(line)) || null;
+    const dc = displayCtx(song, opts, sec && sec.key ? sec : null);
+    line.measures.forEach(m => m.chords.forEach(c => { c._label = dc.label(c.parsed); }));
+    let first = null;
+    for (const s of song.sections) { first = s.lines.find(l => l.type !== 'text' && l.type !== 'raw'); if (first) break; }
+    const firstExtra = STAFF_VIEWS[view] ? Math.round((62 + (first === line ? 24 : 0) + Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0) * 9) * k) : 0;
+    const saved = curStaffK;
+    curStaffK = kind === 'staff' ? k : 0.85;
+    try {
+      applyV2Needs(line, line.measures);
+      const mw = measureWidths(line, CONTENT_W, kind, line.measures.map((m, i) => (i === 0 ? firstExtra : 0)));
+      return { ok: (mw.scale >= 0.72 && mw.squeeze > 0) || line.measures.length <= 1, scale: mw.scale, squeeze: mw.squeeze, min: 0.72, view };
+    } finally { curStaffK = saved; }
+  }
+
   const VIEWS = {};
   function registerView(name, impl) { VIEWS[name] = impl; }
   const measureTicks = (t) => t.num * (Q * 4 / t.den);
-  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
+  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
 })(typeof window !== 'undefined' ? window : globalThis);

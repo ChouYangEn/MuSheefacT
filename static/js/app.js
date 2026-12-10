@@ -422,6 +422,7 @@
   function resetSongUndo() {
     state.dirtyApply = null; $('#btnUndoApply').style.display = 'none';
     state.substUndo = []; $('#btnSubstUndo').disabled = true;
+    if (window.MstEdit && window.MstEdit.resetUndo) window.MstEdit.resetUndo();
     if (state.chordOverride) { state.chordOverride = null; if (PR.player.running) PR.stop(); }
   }
   /** open text in the editor; applies the file's v2 display hints (views, capo-mode, transpose-display) */
