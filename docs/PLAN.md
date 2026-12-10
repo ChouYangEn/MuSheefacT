@@ -36,7 +36,8 @@ MuSheefacT/
 │  ├─ subst.py                # 替代／過渡／進行替換／簡化／分析（規則來自 data/subst_rules.json；功能表見 docs/research/chord-features.md）
 │  ├─ timeline.py             # 反覆展開、tick 時間軸（播放器與 WAV/MIDI 匯出共用；對應 practice.js buildTimeline）
 │  ├─ midi.py                 # Song → .mid（標準 MIDI；旋律 + 和弦塊 + 節拍）
-│  ├─ library.py              # 本機曲庫：<paths.library>/<id>.mst + index.json（"schema"）；list/get/save/delete/search
+│  ├─ library.py              # 本機曲庫：<paths.library>/<id>/{manifest.json,content.mst,layouts.json,images/} + index.json（"schema" 3）；list/get/save/delete/search/verify/layouts/import/export
+│  ├─ songpkg.py              # 歌曲包 .mstz（MST-SPEC §14）：manifest／layouts 驗證、pack（ZIP）、安全讀取（zip-slip、sha、大小上限）
 │  ├─ update.py               # 新版本檢查：GitHub release → tags → 原始碼 __version__；快取在 paths.cache
 │  ├─ migrate.py              # 資料調整器：各 store 的 migration 登記表、備份／還原、曲庫搬到「文件」資料夾（§11）
 │  ├─ ocr_results.py          # 讀圖結果留底：<paths.cache>/ocr-results/<時間>-<job>/（result.mst、meta.json、原圖），留 ai.ocr.keep_results 份；存進曲庫一次
@@ -95,6 +96,8 @@ MuSheefacT/
 
 更新與調整器的鍵：`update.check`（預設 true，啟動時前端呼叫 `/api/update`）、`update.interval_hours`（24，最多多久連一次網）、`update.repo`（`"ChouYangEn/MuSheefacT"`）、`update.timeout_s`（5）；`migrate.auto`（true，伺服器啟動時自動跑 `mst migrate`）、`migrate.keep_backups`（10，保留幾份 `<paths.cache>/backups/*`）。`config.public_subset` 多給瀏覽器 `update{check, repo}`。
 
+曲庫與歌曲包的鍵：`library.index_file`（`index.json`）；`library.package.max_mb`（60，匯入的 `.mstz` 檔案大小上限）、`library.package.max_unpacked_mb`（200，解開後總大小，解壓時實際計數）、`library.package.max_files`（300）；`library.layouts.max_layouts`（20）、`library.layouts.density_min/max`（0.3／2.0）。格式見 MST-SPEC §14。
+
 讀圖結果保存的鍵：`ai.ocr.keep_results`（50）＝伺服器在 `<paths.cache>/ocr-results/` 保留最近幾份 OCR 結果（每份一個資料夾 `<UTC yyyymmdd-hhmmss>-<job id>/`：`result.mst`、`meta.json`、原始頁面圖片 `01-<檔名>`…），超過就刪最舊的；`ai.jobs.keep_done_s`（3600）＝完成的 job 至少在記憶體留這麼久（就算超過 `ai.jobs.max_jobs`），讓重新整理後的頁面還能用 `/api/jobs/<id>` 取回結果。見 `mst/ocr_results.py`、API.md「讀圖結果」。
 
 後端實作另加的鍵（完整值見 `config.default.json`，說明見 `docs/notes/backend.md`）：`paths.static/schemas/docs/fixtures`、`ai.timeout_s`、`ai.prompt_spec_sections`、`ai.compose.annotate_changes`、`ai.jobs.max_jobs`、各 provider 的 `path/system/backend/env_key/base_url/default_model/probe_timeout_s/api_version/max_tokens`、`ai.providers.echo`（測試用）、`export.midi.*`、`library.index_file`、`vendor.jspdf`、`render.playwright_timeout_ms`。
@@ -117,7 +120,10 @@ MuSheefacT/
 | `POST /api/chords/suggest` `{text, section?, style?}` | → 替代／過渡／進行建議（subst.py） |
 | `POST /api/chords/apply` `{text, ops:[...]}` | 套用建議 → `{text}` |
 | `POST /api/chords/simplify` `{text, known:[...]}` | → `{text, changes}` |
-| `GET /api/library`, `GET/PUT/DELETE /api/library/<id>` | 本機曲庫（檔案式；含 source_images 選存） |
+| `GET /api/library`, `GET/PUT/DELETE /api/library/<id>` | 本機曲庫（每首一個資料夾；含 source_images 選存；回應多 `active_layout`、`layouts`［名稱］） |
+| `GET /api/library/<id>/export.mstz` | 下載歌曲包（MST-SPEC §14；`application/zip`） |
+| `POST /api/library/import` multipart `file`（.mstz 或 .mst） | 匯入成曲庫新的一首（id 被占用就換新 id）→ 曲庫紀錄 + `imported_from_id`；壞包 400 `{error, detail}` |
+| `GET/PUT /api/library/<id>/layouts` `{version, layouts, active_layout?}` | 排版預設讀寫（MST-SPEC §14.3；UI 在 phase B） |
 | `POST /api/ocr` multipart `images[]`, `mode`, `hint`, `model?` | → `{text, model, per_image:[...]}`；長任務用 `job_id` + `GET /api/jobs/<id>` 輪詢（SSE 可選） |
 | `POST /api/ai/compose` `{prompt, text?}` | AI 寫譜／修譜 → `{text}` |
 | `GET /api/ai/providers` | 列 provider 與能力（vision?） |
@@ -157,6 +163,10 @@ mst update [--check] [--force]                 目前版本／GitHub 上的最�
 mst migrate [--dry-run] [--status] [--store S] 資料調整器（伺服器啟動時也會自動跑）
 mst upgrade FILE [-i|-o OUT] [--normalize]     舊格式 .mst → v2；會改變解析結果就拒絕
 mst lib path                                   曲庫實際位置
+mst lib import FILE.mstz|FILE.mst              匯入曲庫（新 id 若被占用）
+mst lib export ID -o FILE.mstz                 匯出歌曲包
+mst pack ID|FOLDER -o FILE.mstz                曲庫的一首或一個歌曲資料夾 → .mstz
+mst unpack FILE.mstz [--to FOLDER] [--force]   驗證並解開成歌曲資料夾（預設 FILE 旁同名資料夾）
 （後端另加：全域 `mst --set KEY=VALUE`；`chords suggest --all-chromatic`；`chords simplify --level basic|triad --no-capo`、`--known` 可用預設組 id；
  `patterns list --kind`；`export midi --key --bpm --no-click --no-repeats`；`lib add --id`；`fmt -o`；詳見 docs/CLI.md）
 ```
@@ -225,7 +235,9 @@ class Completion: text: str; model: str; raw: Any = None; cost_usd: float | None
 
 | store | 位置 | 版本欄位（缺 = ） | 目前 |
 |---|---|---|---|
-| `library` | `<paths.library>/index.json` | `"schema"`（1） | 2：每首有 `sha`、`verified` 統一為 `{at 秒, sha\|null, note?}` |
+| `library` | `<paths.library>/index.json` | `"schema"`（1） | 3：每首一個資料夾 `<id>/{manifest.json, content.mst, layouts.json, images/}`（v2→v3 由平面 `<id>.mst`＋`<id>.images/` 轉來）；2：每首有 `sha`、`verified` 統一為 `{at 秒, sha\|null, note?}` |
+| 歌曲（資料夾／`.mstz`） | `<id>/manifest.json`、`.mstz` 裡的 `manifest.json` | `"version"`（必填） | 1（MST-SPEC §14.2）；較新版本 → 拒絕匯入 |
+| 排版預設 | `<id>/layouts.json` | `"version"`（必填；檔案缺 = 空清單） | 1（MST-SPEC §14.3） |
 | `config` | `config.local.json` | `"config_version"`（1）——直接寫在使用者檔案裡（JSON、本來就是使用者的；不另開 sidecar） | 2 |
 | browser | localStorage | `mst.schema`（0）；`static/js/migrate.js` 的 `STEPS` | 2 |
 | 讀圖佇列 | IndexedDB `musheefact-readqueue`（`kv['queue']` = 佇列狀態，`blobs[<page key>]` = 頁面圖片）；沒有 IndexedDB 時 localStorage `mst.readqueue`（不含圖片）；另有 `mst.rqAutoSave`（`'0'`／`'1'`，缺 = 開） | 狀態物件的 `v`（`static/js/readqueue.js` 的 `QUEUE_V`；不認得的版本 = 空佇列） | 1 |
@@ -233,5 +245,7 @@ class Completion: text: str; model: str; raw: Any = None; cost_usd: float | None
 | 匯出 HTML | `.musheefact.html` | `<meta name="musheefact-standalone">`（舊名 `musheetfact-`／`musheefect-`／`mustisheet-standalone` 永遠認得） | — |
 
 規則：`run_pending()` 先把該 store 的檔案複製到 `<paths.cache>/backups/<UTC 時間>/<store>/`，每一步寫回並蓋上版本；任何一步丟例外就整個 store 從備份還原並回報，不會留下半套資料；紀錄寫 `<paths.cache>/migrations.log`；再跑一次是 no-op。伺服器啟動（`create_app`，`migrate.auto`）、`update.bat` 與 `mst migrate` 都會跑。版本化步驟之前先跑 `relocate_library()`：`paths.library` 是預設值、新位置沒有歌、舊 `data/library/` 有歌 → 複製、核對（檔案清單＋索引條目）、備份舊資料夾、刪原檔、留 `MOVED.txt`；兩邊都有歌 → 什麼都不動，回 `conflict` 通知（CLI 輸出＋`/api/config.notices`，前端顯示一次）；自訂 `paths.library` → 永不搬。
+
+曲庫 v2→v3（每首一個資料夾）：曲庫的備份是**整個曲庫資料夾**（不只 index.json）。每首：複製到暫存資料夾 `<id>.migrating/`（`content.mst` 位元組原樣、圖片照 `source_images` 順序，索引沒列但資料夾裡有的圖片接在後面）→ 寫空的 `layouts.json` 與 `manifest.json`（`verified`、`source_images`→`images`、`created` = 舊 `updated`）→ 核對（sha256、圖片數）→ 改名成 `<id>/` → 刪舊的 `<id>.mst`、`<id>.images/`。用排版工具改過換行的歌分辨不出來，內容照原樣當原稿排版、排版清單空。已經是資料夾（中斷後重跑）→ 只清掉舊檔。任何一首失敗 → 整個曲庫從備份還原。
 
 **之後每一次改資料格式，都要同時加 migration（Python 或 JS）＋用舊資料 fixture 的測試（`tests/test_migrate.py`、`tests/js/frontend.js`）。**
