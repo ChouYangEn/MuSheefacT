@@ -150,9 +150,12 @@
     </label>
     <label>模型 <select class="ctl" id="selReadModel"><option value="">（伺服器預設）</option></select></label>
     <label>開啟時 <select class="ctl" id="selReadInto"><option value="replace">取代編輯器內容</option><option value="append">接在後面</option></select></label>
-    <label class="chk" title="每首辨識完成就自動存成曲庫裡的一首（含原稿圖片），不用一首一首按"><input type="checkbox" id="chkRqAutoSave"> 完成後自動存進曲庫</label>
+    <label class="chk" title="每首辨識完成就自動存成曲庫裡的一首（含原稿圖片，標成「未人工確認」）。關掉也不會遺失：佇列會保存在這個瀏覽器，伺服器也會留一份在「最近的讀圖結果」"><input type="checkbox" id="chkRqAutoSave" checked> 完成後自動存進曲庫</label>
   </div>
   <div class="row"><input class="ctl" id="readHint" style="flex:1" placeholder="給 AI 的共同提示（可空白）例：歌詞是繁體、和弦標在歌詞上方"></div>
+  </details>
+  <details class="rq-settings rq-recent" id="rqRecent" style="display:none"><summary>最近的讀圖結果（伺服器保存，關掉分頁也找得回來）</summary>
+    <div class="lib-list" id="rqRecentList"></div>
   </details>
   <div class="row rq-foot"><button class="btn primary" id="btnRead" disabled>開始辨識</button><button class="btn" id="btnReadCancel" disabled>全部取消</button><span class="note" id="rqSummary"></span><span class="spacer"></span><span class="note">可以按「—」縮小，辨識在背景繼續。結果務必對照原圖檢查：五線譜的音高／節奏最容易錯。</span></div>
   <div class="rq-lightbox" id="rqLightbox" style="display:none"><img alt=""><div class="rq-lb-bar"><button class="btn" data-lb="prev">◀ 上一頁</button><span class="rq-lb-cap"></span><button class="btn" data-lb="next">下一頁 ▶</button><button class="btn" data-lb="close">關閉</button></div></div>

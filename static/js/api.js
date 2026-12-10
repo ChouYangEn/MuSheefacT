@@ -141,7 +141,8 @@
 
   /* ---------------- OCR ---------------- */
   /** POST /api/ocr (multipart images[], mode, hint, model); polls /api/jobs/<id> when the answer is {job_id}.
-   *  onProgress(message, fraction). Resolves {text, model, per_image}. opts.signal aborts polling. */
+   *  onProgress(message, fraction). Resolves {text, model, per_image, result_id?}. opts.signal aborts polling;
+   *  opts.onJob(id) is called as soon as the server accepted the job (the read queue persists it to resume after a reload). */
   async function ocr(files, opts, onProgress) {
     opts = opts || {};
     const prog = onProgress || (() => {});
@@ -158,25 +159,57 @@
     if (body && body.text != null && !body.job_id) { prog('完成', 1); return body; }
     const id = body && (body.job_id || body.id);
     if (!id) throw new Error('伺服器沒有回傳結果');
+    if (opts.onJob) { try { opts.onJob(id); } catch (e) { console.warn(e); } }
+    return pollJob(id, opts, prog);
+  }
+  /** keep polling a job started earlier (e.g. before the page was reloaded) */
+  async function ocrResume(id, opts, onProgress) { return pollJob(id, opts || {}, onProgress || (() => {})); }
+  async function pollJob(id, opts, prog) {
     const t0 = Date.now();
     let fails = 0;
     for (;;) {
       if (opts.signal && opts.signal.aborted) throw new Error('已取消');
-      await new Promise(res => setTimeout(res, 1200));
+      await new Promise(res => setTimeout(res, opts.pollMs || 1200));
       let j;
       try { j = await apiJson('GET', '/api/jobs/' + encodeURIComponent(id)); fails = 0; }
-      catch (e) { if (e.status === 404 || ++fails > 4) throw e.status === 404 ? new Error('伺服器找不到這個工作（伺服器重新啟動過？）請重試') : e; continue; }
+      catch (e) {
+        if (e.status === 404) {
+          // the server forgot the job (restarted / pruned): its result may still be kept on disk
+          const kept = await ocrResults.byJob(id).catch(() => null);
+          if (kept) { prog('完成', 1); return kept; }
+          throw new Error('伺服器找不到這個工作（伺服器重新啟動過？）請重試');
+        }
+        if (++fails > 4) throw e;
+        continue;
+      }
       const st = (j && (j.status || j.state)) || '';
       const frac = typeof j.progress === 'number' ? (j.progress > 1 ? j.progress / 100 : j.progress) : Math.min(0.9, 0.1 + (Date.now() - t0) / 120000);
       prog(j.message || j.detail || ('辨識中…（' + Math.round((Date.now() - t0) / 1000) + ' 秒）'), Math.max(0.08, frac));
       if (/^(done|finished|success|ok|completed)$/i.test(st) || (j.text != null && !/^(running|queued|pending)$/i.test(st))) {
-        const res = j.result || j;
+        const res = Object.assign({}, j.result || j);
+        if (j.result_id && !res.result_id) res.result_id = j.result_id;
         prog('完成', 1);
         return res;
       }
       if (/^(error|failed|cancel)/i.test(st)) { const e = new Error(j.error || j.detail || j.message || '讀圖失敗'); e.hint = j.hint || ''; throw e; }
     }
   }
+  /** OCR results the server kept on disk (<paths.cache>/ocr-results; newest first). Need the backend. */
+  const ocrResults = {
+    async list(limit) { const d = await apiJson('GET', '/api/ocr/results' + (limit ? '?limit=' + encodeURIComponent(limit) : '')); return (d && d.items) || []; },
+    /** → {id, text, mst, model, title, key, image_urls, library_id, ...} */
+    async get(id) { return apiJson('GET', '/api/ocr/results/' + encodeURIComponent(id)); },
+    /** save to the library (with page images, unverified); idempotent → library record (+created) */
+    async save(id) { return apiJson('POST', '/api/ocr/results/' + encodeURIComponent(id) + '/save'); },
+    /** the kept result of a job id, shaped like a job result ({text, model, result_id}); null when none */
+    async byJob(jobId) {
+      const d = await apiJson('GET', '/api/ocr/results?job_id=' + encodeURIComponent(jobId));
+      const m = d && d.items && d.items[0];
+      if (!m) return null;
+      const full = await apiJson('GET', '/api/ocr/results/' + encodeURIComponent(m.id));
+      return { text: full.text, model: full.model, provider: full.provider, retried: full.retried || 0, fix_error: full.fix_error || '', result_id: full.id, library_id: full.library_id || null };
+    },
+  };
 
   /* ---------------- library (Flask, else localStorage) ---------------- */
   const LS_KEY = 'mst.lib';
@@ -314,5 +347,5 @@
   }
   async function providers() { if (!(await hasBackend())) return null; try { return await apiJson('GET', '/api/ai/providers'); } catch (e) { return null; } }
 
-  global.MstApi = { boot, config, data, loadAllData, loadVexflow, parse, ocr, library, spec, examples, example, providers, update, hasBackend, state, DATA_NAMES, slug };
+  global.MstApi = { boot, config, data, loadAllData, loadVexflow, parse, ocr, ocrResume, ocrResults, library, spec, examples, example, providers, update, hasBackend, state, DATA_NAMES, slug };
 })(typeof window !== 'undefined' ? window : globalThis);

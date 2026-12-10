@@ -353,6 +353,43 @@ section('readqueue.groupFiles');
     ['Step:Step 1.png,Step 2.png', 'hymn:hymn_01.png,hymn_02.png'], 'a title ending in p is not a page prefix; 01/02 are pages');
 }
 
+/* ---------------- read queue: persisted state (a reload never loses results) ---------------- */
+section('readqueue.serializeQueue / restoreQueue');
+{
+  const RQ = loadModules(['readqueue.js']).MstReadQueue;
+  const file = (name, type) => ({ name, type: type || 'image/png' });
+  const pg = (id, name) => ({ id, key: 'k' + id, file: file(name), name, url: 'blob:x' + id });
+  const songs = [
+    { id: 1, title: '晨光', titleEdited: true, hint: 'E♭', status: 'done', pages: [pg(2, '晨光 1.png'), pg(3, '晨光 2.png')],
+      result: { text: 'title: 晨光\n| 1 2 3 4 |\n', model: 'm' }, info: { title: '晨光', notes: 4, warnings: 0, uncertain: 0, emptyPages: [] },
+      savedId: 'chen-guang', resultId: '20261210-120000-abc', jobId: 'abc', opened: true, abort: {}, dataUrls: ['data:big'] },
+    { id: 4, title: 'B', hint: '', status: 'running', jobId: 'j2', pages: [pg(5, 'b.png')], msg: '第 1 張…', frac: 0.4 },
+    { id: 6, title: 'C', hint: '', status: 'running', pages: [pg(7, 'c.png')] },
+    { id: 8, title: 'D', hint: '', status: 'queued', pages: [pg(9, 'd.png')] },
+    { id: 10, title: 'E', hint: '', status: 'error', error: '第 1/1 張圖辨識失敗：逾時', errHint: '調高 ai.timeout_s', pages: [pg(11, 'e.jpg')] },
+    { id: 12, title: 'F', status: 'pending', pages: [] },
+  ];
+  const st = RQ.serializeQueue(songs);
+  const json = JSON.parse(JSON.stringify(st)); // must survive JSON (localStorage) and structured clone (IndexedDB)
+  eq([json.v, json.songs.length], [RQ.QUEUE_V, 6], 'serialize: versioned, every song');
+  ok(!('abort' in json.songs[0]) && !('dataUrls' in json.songs[0]) && !('file' in json.songs[0].pages[0]) && !('url' in json.songs[0].pages[0]), 'serialize: no live objects (abort, data URLs, files, blob URLs)');
+  eq(json.songs[0].pages, [{ id: 2, key: 'k2', name: '晨光 1.png', type: 'image/png' }, { id: 3, key: 'k3', name: '晨光 2.png', type: 'image/png' }], 'serialize: page order + blob keys + names');
+  const r = RQ.restoreQueue(json);
+  const s0 = r.songs[0];
+  eq([s0.status, s0.title, s0.titleEdited, s0.hint, s0.result.text, s0.savedId, s0.resultId, s0.opened, s0.info.notes],
+    ['done', '晨光', true, 'E♭', 'title: 晨光\n| 1 2 3 4 |\n', 'chen-guang', '20261210-120000-abc', true, 4], 'restore: finished song keeps result, library id, result id');
+  eq(s0.pages.map(p => [p.id, p.key, p.name, p.file, p.url]), [[2, 'k2', '晨光 1.png', null, ''], [3, 'k3', '晨光 2.png', null, '']], 'restore: pages wait for their blobs');
+  eq(r.songs.map(s => s.status), ['done', 'running', 'error', 'pending', 'error'], 'restore: running+job → running, uploading → error, queued → pending; empty song dropped');
+  eq([r.songs[1].resume, r.songs[1].jobId, r.songs[2].resume], [true, 'j2', false], 'restore: only a song with a server job resumes polling');
+  ok(/上傳/.test(r.songs[2].error), 'restore: an interrupted upload says so (retryable)');
+  eq([r.songs[4].error, r.songs[4].errHint], ['第 1/1 張圖辨識失敗：逾時', '調高 ai.timeout_s'], 'restore: error + hint kept for the retry');
+  eq(r.seq, 12, 'restore: id counter continues after the restored ids');
+  eq(RQ.serializeQueue(r.songs).songs.map(s => s.pages.length), [2, 1, 1, 1, 1], 'restore → serialize round-trip keeps the pages');
+  eq([RQ.restoreQueue(null).songs.length, RQ.restoreQueue({ v: 99, songs: [{}] }).songs.length, RQ.restoreQueue({ v: 1, songs: 'x' }).songs.length, RQ.restoreQueue({ v: 1, songs: [null, { status: 'weird', pages: [{ id: 1 }] }] }).songs[0].status],
+    [0, 0, 0, 'pending'], 'restore: missing / unknown version / garbage → empty or sane');
+  eq(RQ.restoreQueue({ v: 1, songs: [{ id: 1, status: 'done', pages: [{ id: 2 }] }] }).songs[0].status, 'error', 'restore: done without result text → error (retry)');
+}
+
 /* ---------------- practice.js timeline vs Python (tests/js/timeline_parity.js) ---------------- */
 try { require('./timeline_parity.js')({ ok, eq, section }); } catch (e) { ok(false, 'timeline parity tests crashed', e && e.stack); }
 

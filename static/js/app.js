@@ -490,10 +490,14 @@
   }));
 
   /* ---------- reader (image → mst): queue of songs, see readqueue.js ---------- */
+  // 完成後自動存進曲庫: on unless the user turned it off (remembered in localStorage 'mst.rqAutoSave' = '0'|'1')
+  const chkAutoSave = $('#chkRqAutoSave');
+  try { chkAutoSave.checked = localStorage.getItem('mst.rqAutoSave') !== '0'; } catch (e) { chkAutoSave.checked = true; }
+  chkAutoSave.addEventListener('change', () => { try { localStorage.setItem('mst.rqAutoSave', chkAutoSave.checked ? '1' : '0'); } catch (e) { } });
   const RQ = window.MstReadQueue.init({
     API, toast,
     config: () => CFG,
-    autoSave: () => $('#chkRqAutoSave').checked,
+    autoSave: () => chkAutoSave.checked,
     async openResult(r) {
       const append = r.append && el.editor.value.trim();
       if (append) el.editor.value = el.editor.value.replace(/\s+$/, '') + '\n\n' + r.text;

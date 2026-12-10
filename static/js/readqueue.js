@@ -27,6 +27,94 @@
     return groups.map(g => ({ title: g.title, files: g.items.sort((a, b) => a.page - b.page || a.i - b.i).map(x => x.f) }));
   }
 
+  /* ---------------- queue state ⇄ plain JSON (pure; persisted so a reload never loses results) ---------------- */
+  // Stored as {v, savedAt, songs:[…]} in IndexedDB (page images as Blobs keyed by page.key) or, without IndexedDB,
+  // in localStorage 'mst.readqueue' (no images). Bump QUEUE_V only together with a migration in restoreQueue().
+  const QUEUE_V = 1;
+  const STATUSES = ['pending', 'queued', 'running', 'done', 'error', 'cancelled'];
+  function serializeQueue(songs) {
+    return {
+      v: QUEUE_V, savedAt: Date.now(),
+      songs: (songs || []).map(s => ({
+        id: s.id, title: String(s.title || ''), titleEdited: !!s.titleEdited, hint: String(s.hint || ''), status: s.status,
+        pages: (s.pages || []).map(p => ({ id: p.id, key: p.key || null, name: String(p.name || (p.file && p.file.name) || ''), type: String((p.file && p.file.type) || p.type || '') })),
+        result: s.result ? { text: String(s.result.text || ''), model: s.result.model || null } : null,
+        info: s.info || null, error: String(s.error || ''), errHint: String(s.errHint || ''),
+        savedId: s.savedId || null, jobId: s.jobId || null, resultId: s.resultId || null, opened: !!s.opened,
+        msg: String(s.msg || ''), frac: +s.frac || 0,
+      })),
+    };
+  }
+  /** stored state → {songs, seq}. A song that was running with a server job id stays 'running' (resume: true → poll
+   *  /api/jobs/<id> again); one still uploading (no job id yet) becomes a retryable error; queued → pending. */
+  function restoreQueue(data) {
+    const out = { songs: [], seq: 0 };
+    if (!data || typeof data !== 'object' || data.v !== QUEUE_V || !Array.isArray(data.songs)) return out;
+    const bump = n => { n = +n || 0; if (n > out.seq) out.seq = n; return n; };
+    data.songs.forEach(r => {
+      if (!r || typeof r !== 'object') return;
+      let status = STATUSES.includes(r.status) ? r.status : 'pending';
+      const s = {
+        id: bump(r.id), title: String(r.title || ''), titleEdited: !!r.titleEdited, hint: String(r.hint || ''), status,
+        pages: (Array.isArray(r.pages) ? r.pages : []).map(p => ({ id: bump(p && p.id), key: (p && p.key) || null, name: String((p && p.name) || ''), type: String((p && p.type) || ''), file: null, url: '' })),
+        result: r.result && r.result.text ? { text: String(r.result.text), model: r.result.model || null } : null,
+        info: r.info || null, error: String(r.error || ''), errHint: String(r.errHint || ''),
+        savedId: r.savedId || null, jobId: r.jobId || null, resultId: r.resultId || null, opened: !!r.opened,
+        msg: String(r.msg || ''), frac: +r.frac || 0, resume: false,
+      };
+      if (status === 'running' && s.jobId) { s.resume = true; s.msg = '重新連上伺服器的辨識工作…'; }
+      else if (status === 'running') { s.status = 'error'; s.error = '重新載入頁面時這首還在上傳，伺服器沒有收到'; s.errHint = ''; }
+      else if (status === 'queued') s.status = 'pending';
+      if (s.status === 'done' && !s.result) { s.status = 'error'; s.error = '結果沒有保存下來'; }
+      if (!s.pages.length && !s.result) return; // nothing left to show or retry
+      out.songs.push(s);
+    });
+    return out;
+  }
+
+  /* ---------------- persistence (browser): IndexedDB, else localStorage without images ---------------- */
+  const LS_QUEUE = 'mst.readqueue';
+  function queueStore() {
+    let dbp = null;
+    const stored = new Set(); // blob keys known to be in IndexedDB
+    function db() {
+      if (!dbp) dbp = new Promise((res, rej) => {
+        if (!global.indexedDB) { rej(new Error('no indexedDB')); return; }
+        const r = global.indexedDB.open('musheefact-readqueue', 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('blobs'); };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      }).then(d => new Promise(res => {
+        const q = d.transaction('blobs').objectStore('blobs').getAllKeys();
+        q.onsuccess = () => { (q.result || []).forEach(k => stored.add(k)); res(d); };
+        q.onerror = () => res(d);
+      })).catch(e => { console.warn('read queue: IndexedDB unavailable, keeping the queue in localStorage without images', e); return null; });
+      return dbp;
+    }
+    const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    return {
+      async load() {
+        const d = await db();
+        if (d) { try { const st = await req(d.transaction('kv').objectStore('kv').get('queue')); if (st) return st; } catch (e) { console.warn(e); } }
+        try { return JSON.parse(global.localStorage.getItem(LS_QUEUE) || 'null'); } catch (e) { return null; }
+      },
+      async blob(key) { const d = await db(); if (!d || !key) return null; try { return await req(d.transaction('blobs').objectStore('blobs').get(key)); } catch (e) { return null; } },
+      /** state = serializeQueue(songs); pages = [{key, file}] currently in the queue */
+      async save(state, pages) {
+        const d = await db();
+        if (!d) { try { global.localStorage.setItem(LS_QUEUE, JSON.stringify(state)); } catch (e) { console.warn(e); } return; }
+        const t = d.transaction(['kv', 'blobs'], 'readwrite');
+        const kv = t.objectStore('kv'), bl = t.objectStore('blobs');
+        kv.put(state, 'queue');
+        const live = new Set();
+        pages.forEach(p => { if (!p.key) return; live.add(p.key); if (p.file && !stored.has(p.key)) { bl.put(p.file, p.key); stored.add(p.key); } });
+        Array.from(stored).forEach(k => { if (!live.has(k)) { bl.delete(k); stored.delete(k); } });
+        await new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+        try { global.localStorage.removeItem(LS_QUEUE); } catch (e) { }
+      },
+    };
+  }
+
   /* ---------------- browser part ---------------- */
   function init(o) {
     const $ = (s, el) => (el || document).querySelector(s);
@@ -47,8 +135,46 @@
       (files || []).forEach(f => s.pages.push(newPage(f)));
       return s;
     }
-    function newPage(f) { return { id: ++seq, file: f, url: URL.createObjectURL(f) }; }
-    function dropPage(p) { try { URL.revokeObjectURL(p.url); } catch (e) { } }
+    function newPage(f) { const id = ++seq; return { id, key: 'p' + Date.now().toString(36) + '-' + id + '-' + Math.random().toString(36).slice(2, 7), file: f, name: f.name || '', type: f.type || '', url: URL.createObjectURL(f) }; }
+    function dropPage(p) { try { if (p.url) URL.revokeObjectURL(p.url); } catch (e) { } }
+    const pageName = p => p.name || (p.file && p.file.name) || '';
+
+    /* ---------- persistence: the queue survives reloads (see queueStore / serializeQueue) ---------- */
+    const store = queueStore();
+    let restored = false, persistTimer = null;
+    function persistNow() {
+      if (!restored) return Promise.resolve(); // never overwrite the stored queue before it was loaded
+      clearTimeout(persistTimer); persistTimer = null;
+      const pages = []; songs.forEach(s => s.pages.forEach(p => pages.push(p)));
+      return store.save(serializeQueue(songs), pages).catch(e => console.warn('read queue: could not persist', e));
+    }
+    function persist() { if (restored && !persistTimer) persistTimer = setTimeout(persistNow, 400); }
+    async function restore() {
+      let st = null;
+      try { st = await store.load(); } catch (e) { console.warn(e); }
+      const r = restoreQueue(st);
+      for (const s of r.songs) {
+        for (const p of s.pages) {
+          const b = await store.blob(p.key);
+          if (!b) continue;
+          p.file = (typeof File === 'function' && !(b instanceof File)) ? new File([b], p.name || 'image.png', { type: b.type || p.type }) : b;
+          p.url = URL.createObjectURL(p.file);
+        }
+      }
+      seq = Math.max(seq, r.seq);
+      songs.unshift(...r.songs);
+      restored = true;
+      if (r.songs.length) {
+        render();
+        const n = r.songs.length, nRun = r.songs.filter(s => s.resume).length;
+        toast(`已還原讀圖佇列：${n} 首` + (nRun ? `（${nRun} 首重新連上辨識工作）` : ''), 3500);
+        if (r.songs.some(s => s.resume)) {
+          const backend = await API.hasBackend().catch(() => false);
+          r.songs.filter(s => s.resume).forEach(s => { s.resume = false; if (backend) resume(s); else { s.status = 'error'; s.error = '沒有連到伺服器，無法取回這首的結果'; render(); } });
+        }
+      }
+      persistNow();
+    }
 
     /** add image files: grouped by name into new songs (or all into one song when oneSong) */
     function addFiles(files, oneSong) {
@@ -81,7 +207,7 @@
       if (!songs.length) listEl.appendChild(el('div', 'rq-empty', '還沒有圖片。拖曳進來後，會依檔名自動分成「一首一張卡片」，卡片裡的頁面由左到右就是頁序。'));
       songs.forEach((s, idx) => listEl.appendChild(songCard(s, idx)));
       if (songs.some(editable)) listEl.appendChild(newSongZone());
-      updateFooter(); updateDock();
+      updateFooter(); updateDock(); persist();
     }
     function songCard(s, idx) {
       const card = el('div', 'rq-song st-' + s.status); card.dataset.id = s.id;
@@ -98,7 +224,7 @@
         if (s.status !== 'queued') acts.appendChild(btn('▶ 辨識這首', '只辨識這一首', () => start([s]), 'primary'));
       }
       if (s.status === 'running' || s.status === 'queued') acts.appendChild(btn('■ 取消', '停止等待這首的結果', () => cancel(s)));
-      if (s.status === 'done') acts.appendChild(btn('↺ 重讀', '丟掉結果，回到可編輯狀態', () => { s.status = 'pending'; s.result = null; s.info = null; s.savedId = null; render(); }));
+      if (s.status === 'done') acts.appendChild(btn('↺ 重讀', '丟掉結果，回到可編輯狀態', () => { s.status = 'pending'; s.result = null; s.info = null; s.savedId = null; s.resultId = null; s.jobId = null; s.opened = false; render(); }));
       if (s.status !== 'running') acts.appendChild(btn('✕', '從佇列移除這首', () => removeSong(s), 'ghost'));
       head.appendChild(acts);
       card.appendChild(head);
@@ -123,12 +249,14 @@
       return card;
     }
     function pageThumb(s, p, pi) {
-      const box = el('div', 'rq-page'); box.title = p.file.name || '';
-      const img = el('img'); img.src = p.url; img.alt = ''; img.draggable = false;
-      img.addEventListener('click', () => lightbox(s, pi));
-      box.appendChild(img);
+      const box = el('div', 'rq-page'); box.title = pageName(p);
+      if (p.url) {
+        const img = el('img'); img.src = p.url; img.alt = ''; img.draggable = false;
+        img.addEventListener('click', () => lightbox(s, pi));
+        box.appendChild(img);
+      } else box.appendChild(el('div', 'rq-nopic', '（這個瀏覽器沒有保存圖片）'));
       box.appendChild(el('span', 'rq-pno', '第 ' + (pi + 1) + ' 頁'));
-      box.appendChild(el('span', 'rq-fname', p.file.name || '（貼上的圖片）'));
+      box.appendChild(el('span', 'rq-fname', pageName(p) || '（貼上的圖片）'));
       if (editable(s)) {
         box.draggable = true;
         box.addEventListener('dragstart', e => { dragPage = { song: s, page: p }; box.classList.add('dragging'); try { e.dataTransfer.setData('text/plain', 'page'); e.dataTransfer.effectAllowed = 'move'; } catch (er) { } });
@@ -155,7 +283,7 @@
       z.addEventListener('dragleave', () => z.classList.remove('over'));
       z.addEventListener('drop', e => {
         z.classList.remove('over'); if (!dragPage) return; e.preventDefault(); e.stopPropagation();
-        const ns = newSong(splitName(dragPage.page.file.name).base); songs.push(ns); movePage(dragPage, ns, 0);
+        const ns = newSong(splitName(pageName(dragPage.page)).base); songs.push(ns); movePage(dragPage, ns, 0);
       });
       return z;
     }
@@ -200,7 +328,7 @@
       card.className = 'rq-song st-' + s.status;
       const b = card.querySelector('.rq-badge'); if (b) { b.className = 'rq-badge b-' + s.status; b.textContent = STATUS[s.status] + (s.status === 'running' ? ' ' + Math.round((s.frac || 0) * 100) + '%' : ''); }
       fillStatus(s, card.querySelector('.rq-status'));
-      updateFooter(); updateDock();
+      updateFooter(); updateDock(); persist();
     }
     function updateFooter() {
       const startable = songs.filter(s => editable(s) && s.status !== 'queued' && s.pages.length);
@@ -222,7 +350,7 @@
     function updateDock() {
       const c = counts();
       const active = c.running + c.queued;
-      const show = !isOpen() && (active || c.done || c.error);
+      const show = !isOpen() && (active || c.done || c.error || c.pending);
       dock.style.display = show ? '' : 'none';
       if (!show) return;
       const run = songs.find(s => s.status === 'running');
@@ -230,6 +358,7 @@
       if (active) parts.push(`⏳ ${active} 首辨識中` + (run ? `（${Math.round((run.frac || 0) * 100)}%）` : ''));
       if (c.done) parts.push(`✅ ${c.done} 首完成`);
       if (c.error) parts.push(`⚠️ ${c.error} 首失敗`);
+      if (c.pending && !active) parts.push(`📝 ${c.pending} 首待辨識`);
       $('#rqDockText').textContent = parts.join(' · ');
       const all = songs.filter(s => s.status !== 'pending' && s.status !== 'cancelled');
       const frac = all.length ? all.reduce((a, s) => a + (s.status === 'running' ? (s.frac || 0) : s.status === 'queued' ? 0 : 1), 0) / all.length : 0;
@@ -249,7 +378,7 @@
       render();
     }
     function splitAt(s, pi) {
-      const ns = newSong(splitName(s.pages[pi].file.name).base + '（拆出）');
+      const ns = newSong(splitName(pageName(s.pages[pi])).base + '（拆出）');
       ns.pages = s.pages.splice(pi);
       songs.splice(songs.indexOf(s) + 1, 0, ns);
       render();
@@ -270,7 +399,7 @@
     $('#btnRqEach').addEventListener('click', () => {
       songs.filter(editable).forEach(s => {
         if (s.pages.length < 2) return;
-        const rest = s.pages.splice(1).map(p => { const ns = newSong(splitName(p.file.name).stem); ns.pages = [p]; ns.hint = s.hint; return ns; });
+        const rest = s.pages.splice(1).map(p => { const ns = newSong(splitName(pageName(p)).stem); ns.pages = [p]; ns.hint = s.hint; return ns; });
         songs.splice(songs.indexOf(s) + 1, 0, ...rest);
       });
       render();
@@ -284,7 +413,7 @@
     function showLb() {
       const p = lbSong.pages[lbIdx]; if (!p) { lb.style.display = 'none'; return; }
       $('img', lb).src = p.url;
-      $('.rq-lb-cap', lb).textContent = `${lbSong.title} — 第 ${lbIdx + 1} / ${lbSong.pages.length} 頁 · ${p.file.name || ''}`;
+      $('.rq-lb-cap', lb).textContent = `${lbSong.title} — 第 ${lbIdx + 1} / ${lbSong.pages.length} 頁 · ${pageName(p)}`;
     }
     lb.addEventListener('click', e => {
       const a = e.target.dataset && e.target.dataset.lb;
@@ -296,7 +425,9 @@
     /* ---------- running ---------- */
     function start(list) {
       if (!serviceOk) { toast('讀圖服務無法使用'); return; }
-      list.filter(s => editable(s) && s.pages.length).forEach(s => { s.status = 'queued'; s.error = s.errHint = ''; s.autoOpen = false; });
+      const noPics = list.filter(s => editable(s) && s.pages.length && s.pages.some(p => !p.file));
+      if (noPics.length) toast(`《${noPics[0].title}》有頁面的圖片沒有保存在這個瀏覽器，請移除那幾頁後重新加入圖片`, 5000);
+      list.filter(s => editable(s) && s.pages.length && !noPics.includes(s)).forEach(s => { s.status = 'queued'; s.error = s.errHint = ''; s.autoOpen = false; });
       // a single song started from the open dialog opens itself when done (the old one-shot flow)
       const queued = songs.filter(s => s.status === 'queued' || s.status === 'running');
       if (queued.length === 1 && isOpen()) queued[0].autoOpen = true;
@@ -311,23 +442,38 @@
       }
     }
     async function run(s) {
-      s.status = 'running'; s.frac = 0.02; s.msg = '上傳圖片…'; s.abort = new AbortController();
+      s.status = 'running'; s.frac = 0.02; s.msg = '上傳圖片…'; s.abort = new AbortController(); s.jobId = null; s.resultId = null;
       render();
       const g = $('#readHint').value.trim();
       const hint = [g, s.hint.trim(), s.pages.length > 1 ? `這 ${s.pages.length} 張圖是同一首歌，依序為第 1～${s.pages.length} 頁。` : ''].filter(Boolean).join('\n');
+      await track(s, API.ocr(s.pages.map(p => p.file), {
+        mode: $('#selReadMode').value, model: $('#selReadModel').value || undefined, hint, signal: s.abort.signal,
+        onJob: id => { s.jobId = id; persistNow(); }, // from here on a reload resumes this job instead of losing it
+      }, progressOf(s)));
+    }
+    /** a song that was running when the page was reloaded: keep polling its server job */
+    async function resume(s) {
+      s.status = 'running'; s.abort = new AbortController();
+      render();
+      await track(s, API.ocrResume(s.jobId, { signal: s.abort.signal }, progressOf(s)));
+    }
+    const progressOf = s => (m, f) => { if (s.status !== 'running') return; s.msg = m; s.frac = f; updateStatus(s); };
+    async function track(s, promise) {
       try {
-        const res = await API.ocr(s.pages.map(p => p.file), { mode: $('#selReadMode').value, model: $('#selReadModel').value || undefined, hint, signal: s.abort.signal },
-          (m, f) => { if (s.status !== 'running') return; s.msg = m; s.frac = f; updateStatus(s); });
+        const res = await promise;
         if (s.status !== 'running') return; // cancelled / removed meanwhile
         const text = String((res && res.text) || '').trim();
         if (!text) throw new Error('AI 沒有回傳任何樂譜內容');
         s.result = { text: text + '\n', model: res.model };
+        s.resultId = res.result_id || null;
+        if (res.library_id) s.savedId = res.library_id;
         s.info = analyse(s.result.text, res);
         if (s.info.title && !s.titleEdited) s.title = s.info.title;
         s.status = 'done';
+        persistNow();
         if (o.autoSave()) await saveResult(s, true);
         if (s.autoOpen && isOpen()) openResult(s);
-        else if (!isOpen()) toast(`📷《${s.title}》辨識完成` + (s.info.warnings + s.info.uncertain ? `，有 ${s.info.warnings + s.info.uncertain} 處要確認` : '') + '（點角落的小條開啟）', 4500);
+        else if (!isOpen()) toast(`📷《${s.title}》辨識完成` + (s.savedId ? '，已存進曲庫' : '') + (s.info.warnings + s.info.uncertain ? `，有 ${s.info.warnings + s.info.uncertain} 處要確認` : '') + '（點角落的小條開啟）', 4500);
       } catch (e) {
         if (s.status !== 'running') return;
         console.error(e);
@@ -339,6 +485,7 @@
       } finally {
         s.abort = null;
         if (songs.includes(s)) render(); else updateDock();
+        persistNow();
         pump();
       }
     }
@@ -365,7 +512,11 @@
 
     /* ---------- results ---------- */
     async function images(s) {
-      if (!s.dataUrls) s.dataUrls = (await Promise.all(s.pages.map(p => fileToDataUrl(p.file)))).filter(Boolean);
+      if (s.dataUrls) return s.dataUrls;
+      if (s.pages.some(p => !p.file) && s.resultId && API.ocrResults) { // pictures not kept in this browser: the server's copy
+        try { const r = await API.ocrResults.get(s.resultId); if (r && r.image_urls && r.image_urls.length) return (s.dataUrls = r.image_urls); } catch (e) { console.warn(e); }
+      }
+      s.dataUrls = (await Promise.all(s.pages.filter(p => p.file).map(p => fileToDataUrl(p.file)))).filter(Boolean);
       return s.dataUrls;
     }
     async function openResult(s) {
@@ -375,6 +526,16 @@
     }
     async function saveResult(s, quiet) {
       if (s.savedId) { if (!quiet) toast('這首已經存在曲庫了'); return; }
+      if (s.resultId && API.ocrResults) {
+        // the server already keeps this result with the original page images: save that copy (idempotent → never twice)
+        try {
+          const r = await API.ocrResults.save(s.resultId);
+          s.savedId = r.id;
+          toast(`已存到曲庫：${r.title || s.title}`);
+          updateStatus(s); persistNow(); refreshRecent();
+          return;
+        } catch (e) { if (e.status !== 404) { toast('存進曲庫失敗：' + (e.message || e)); updateStatus(s); return; } }
+      }
       const rec = { title: s.info.title || s.title || '未命名', key: s.info.key, mst: s.result.text };
       const imgs = await images(s); const bytes = imgs.reduce((a, u) => a + u.length, 0);
       if (imgs.length && bytes < 900000) rec.images = imgs;
@@ -383,21 +544,59 @@
         s.savedId = r.id;
         toast(`已存到曲庫：${rec.title}`);
       } catch (e) { toast('存進曲庫失敗：' + (e.message || e)); }
-      updateStatus(s);
+      updateStatus(s); persistNow();
     }
+
+    /* ---------- 最近的讀圖結果 (kept by the server in <paths.cache>/ocr-results, see mst/ocr_results.py) ---------- */
+    const recent = $('#rqRecent'), recentList = $('#rqRecentList');
+    async function refreshRecent() {
+      if (!recent || !recent.open) return;
+      recentList.innerHTML = '';
+      recentList.appendChild(el('div', 'note', '載入中…'));
+      let items;
+      try { items = await API.ocrResults.list(20); }
+      catch (e) { recentList.innerHTML = ''; recentList.appendChild(el('div', 'note', '無法讀取：' + (e.message || e))); return; }
+      recentList.innerHTML = '';
+      if (!items.length) { recentList.appendChild(el('div', 'note', '還沒有讀圖結果。')); return; }
+      items.forEach(m => {
+        const row = el('div', 'lib-item rq-recent-item');
+        const t = el('div', 't');
+        const b = el('b', null, m.title || (m.image_names && m.image_names[0]) || m.id);
+        const sm = el('small', null, [new Date(m.createdAt).toLocaleString(), m.key ? 'Key ' + m.key : '', `${m.notes || 0} 個音符`, `${(m.images || []).length} 頁`, m.model || ''].filter(Boolean).join(' · '));
+        t.appendChild(b); t.appendChild(sm);
+        row.appendChild(t);
+        row.appendChild(btn('開啟', '開到編輯器（取代目前內容），切到驗證模式', async () => {
+          try {
+            const r = await API.ocrResults.get(m.id);
+            await o.openResult({ text: r.text, images: r.image_urls || [], model: r.model, append: $('#selReadInto').value === 'append', libId: r.library_id || null });
+            closeModal();
+          } catch (e) { toast('無法開啟：' + (e.message || e)); }
+        }, 'primary'));
+        const sv = btn(m.library_id ? '✓ 已存曲庫' : '存進曲庫', '存成曲庫裡的一首（含原稿圖片），未人工確認', async () => {
+          try { const r = await API.ocrResults.save(m.id); sv.textContent = '✓ 已存曲庫'; toast((r.created ? '已存到曲庫：' : '曲庫裡已經有這首：') + (r.title || m.title)); }
+          catch (e) { toast('存進曲庫失敗：' + (e.message || e)); }
+        });
+        row.appendChild(sv);
+        recentList.appendChild(row);
+      });
+    }
+    if (recent) recent.addEventListener('toggle', refreshRecent);
 
     /* ---------- open / minimize ---------- */
     function open(files) {
       if (files && files.length) addFiles(files);
       modal.classList.add('open');
       render(); checkService();
+      API.hasBackend().then(b => { if (recent) recent.style.display = b && API.ocrResults ? '' : 'none'; refreshRecent(); }).catch(() => { });
     }
     function closeModal() { modal.classList.remove('open'); updateDock(); }
     // the dialog never cancels work: ×, the backdrop and 「縮小」 all just hide it; the dock in the corner brings it back
     new MutationObserver(() => updateDock()).observe(modal, { attributes: true, attributeFilter: ['class'] });
     $('#btnRqMin').addEventListener('click', closeModal);
     dock.addEventListener('click', () => open());
-    window.addEventListener('beforeunload', e => { if (songs.some(s => s.status === 'running' || s.status === 'queued')) { e.preventDefault(); e.returnValue = ''; } });
+    // finished / failed / running-on-the-server songs survive a reload (persisted); only an upload in flight would be lost
+    window.addEventListener('beforeunload', e => { persistNow(); if (songs.some(s => s.status === 'running' && !s.jobId)) { e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('pagehide', () => { persistNow(); });
 
     const drop = $('#dropZone');
     drop.addEventListener('click', () => $('#fileImages').click());
@@ -409,7 +608,9 @@
     modal.addEventListener('dragover', e => { if (!dragPage && e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault(); });
     modal.addEventListener('drop', e => { if (dragPage || !e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); addFiles(e.dataTransfer.files, $('#chkRqOneSong').checked); });
 
-    return { open, addFiles, songs };
+    // if restoring fails, persistence stays off for this page (never overwrite a stored queue we could not read)
+    const ready = restore().catch(e => console.warn('read queue: restore failed, not persisting this session', e));
+    return { open, addFiles, songs, ready, persistNow };
   }
 
   function fileToDataUrl(f) {
@@ -420,5 +621,5 @@
     }).catch(() => null);
   }
 
-  global.MstReadQueue = { groupFiles, splitName, init };
+  global.MstReadQueue = { groupFiles, splitName, serializeQueue, restoreQueue, QUEUE_V, init };
 })(typeof window !== 'undefined' ? window : globalThis);
