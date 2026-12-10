@@ -237,7 +237,7 @@ body.mode-practice .hits{display:none}
 .subst-row .cnt{font-size:11.5px;color:var(--ink-soft);min-width:40px}
 .pass-row{display:flex;align-items:center;gap:8px;padding:5px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:13px}
 .pass-row b,#expChords b{font-family:'MST Accidental','Times New Roman',serif;color:#1a4f8a}
-@media print{ header.top,.opts,.practice,.pane-editor,.resizer,.mobile-tabs,.toast{display:none !important} main{display:block} .pane-preview{overflow:visible;padding:0} #pages{transform:none !important;margin:0 !important;width:auto !important} .mst-page{page-break-after:always;box-shadow:none;margin:0} @page{size:A4;margin:0} }
+@media print{ header.top,.opts,.practice,.pane-editor,.resizer,.mobile-tabs,.toast,.offerbox,.edbar,.mst-page .hits,.mst-page .marks,.mst-page .selbox,.mst-page .lyrange,.mst-page .noterange,.mst-page .caretmark{display:none !important} main{display:block} .pane-preview{overflow:visible;padding:0} #pages{transform:none !important;margin:0 !important;width:auto !important} .mst-page{page-break-after:always;box-shadow:none;margin:0} @page{size:A4;margin:0} }
 
 /* ---- MuSheefacT additions ---- */
 .fab{display:none}

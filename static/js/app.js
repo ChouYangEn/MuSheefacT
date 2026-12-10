@@ -276,7 +276,7 @@
     const ln = caretLine();
     state.song.sections.forEach(sec => sec.lines.forEach(line => {
       if (line.type !== 'melody' || !(line.src === ln || line.lyrics.some(v => v.src === ln))) return;
-      line.measures.forEach(m => { if (!m._box) return; const b = m._box, svg = state.pages[b.page]; if (!svg) return; caretMarks.push(S.el('rect', { x: b.x0, y: b.top, width: b.x1 - b.x0, height: b.bottom - b.top, fill: 'none', stroke: 'rgba(26,111,214,.45)', 'stroke-dasharray': '4,3', rx: 3, 'pointer-events': 'none' }, svg)); });
+      line.measures.forEach(m => { if (!m._box) return; const b = m._box, svg = state.pages[b.page]; if (!svg) return; caretMarks.push(S.el('rect', { x: b.x0, y: b.top, width: b.x1 - b.x0, height: b.bottom - b.top, fill: 'none', stroke: 'rgba(26,111,214,.45)', 'stroke-dasharray': '4,3', rx: 3, 'pointer-events': 'none', class: 'caretmark' }, svg)); });
     }));
   }
   el.editor.addEventListener('scroll', () => { $('#gutter').scrollTop = el.editor.scrollTop; });
