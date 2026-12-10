@@ -157,7 +157,7 @@ def library_v1_to_v2(idx: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     for f in sorted(d.glob("*.mst")) if d.is_dir() else []:
         if f.stem not in songs:
             try:
-                songs[f.stem] = L._entry(f.stem, f.read_text(encoding="utf-8"))
+                songs[f.stem] = L._entry(f.stem, f.read_text(encoding="utf-8"), {"file": f"{f.stem}.mst"})
                 notes.append(f"{f.stem}: 補進索引")
             except (OSError, UnicodeDecodeError) as exc:
                 notes.append(f"{f.stem}: 讀不到，略過（{exc}）")
@@ -178,6 +178,104 @@ def library_v1_to_v2(idx: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
                 e["verified"] = nv
             else:
                 e.pop("verified")
+    return idx, notes
+
+
+_DRY_RUN = False  # set by run_pending(dry_run=True): steps that move files only describe what they would do
+
+
+def library_v2_to_v3(idx: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Flat ``<id>.mst`` + ``<id>.images/`` -> one folder per song ``<id>/{manifest.json, content.mst, layouts.json,
+    images/}`` (MST-SPEC §14.4). Per song: copy into ``.<id>.migrating`` -> verify (sha256, image count) -> rename to
+    ``<id>/`` -> remove the old files. The content stays byte for byte (it is the 原稿排版; songs re-flowed with the
+    排版 tool cannot be told apart), layouts start empty, ``verified``/``source_images``/``updated`` move into the
+    manifest. A song already converted (an interrupted earlier run) only gets its leftovers removed. Any failure
+    raises, and run_pending restores the whole library folder from the backup."""
+    from . import library as L
+    from . import songpkg as P
+    notes: list[str] = []
+    d = _lib_dir()
+    songs = idx.setdefault("songs", {})
+    if not d.is_dir():
+        return idx, notes
+    for f in sorted(d.glob("*.mst")):
+        if f.stem not in songs:
+            songs[f.stem] = {"id": f.stem}
+            notes.append(f"{f.stem}: 補進索引")
+    for sub in sorted(p for p in d.iterdir() if p.is_dir() and not p.name.startswith(".") and (p / P.CONTENT).is_file()):
+        if sub.name not in songs and not (d / f"{sub.name}.mst").is_file():
+            if not _DRY_RUN:
+                songs[sub.name] = L._disk_entry(sub)
+            notes.append(f"{sub.name}: 資料夾補進索引")
+    for sid in list(songs):
+        e = songs[sid]
+        if not isinstance(e, dict):
+            songs.pop(sid)
+            notes.append(f"{sid}: 索引條目壞了，移除")
+            continue
+        flat, old_imgs, folder = d / f"{sid}.mst", d / f"{sid}.images", d / sid
+        if not flat.is_file():
+            if (folder / P.CONTENT).is_file():
+                if not _DRY_RUN:
+                    songs[sid] = {**e, **L._disk_entry(folder)}
+                continue
+            songs.pop(sid)
+            notes.append(f"{sid}: 找不到 {sid}.mst，從索引移除")
+            continue
+        raw = flat.read_bytes()
+        text = flat.read_text(encoding="utf-8")  # same reading as the old library (its sha / verified.sha)
+        if (folder / P.CONTENT).is_file() and (folder / P.MANIFEST).is_file() and (folder / P.CONTENT).read_bytes() == raw:
+            if not _DRY_RUN:
+                flat.unlink()
+                if old_imgs.is_dir():
+                    shutil.rmtree(old_imgs)
+                songs[sid] = {**e, **L._disk_entry(folder)}
+            notes.append(f"{sid}: 已經是資料夾，清掉舊檔")
+            continue
+        if folder.exists():
+            raise RuntimeError(f"{sid}: 已有同名的資料夾 {folder}（內容不同），沒有轉換；請先把它改名或移走")
+        listed = [n for n in (e.get("source_images") or []) if isinstance(n, str)]
+        present = sorted(p.name for p in old_imgs.iterdir() if p.is_file()) if old_imgs.is_dir() else []
+        images: list[tuple[str, bytes]] = []
+        for n in [n for n in listed if n in present] + [n for n in present if n not in listed]:
+            b = (old_imgs / n).read_bytes()
+            if not P.image_kind(b):
+                notes.append(f"{sid}: {n} 不是圖片，沒有搬（在備份裡）")
+                continue
+            name = n if P.valid_image_name(n) else L._image_name(len(images), n, b)
+            images.append((name, b))
+        for n in listed:
+            if n not in present:
+                notes.append(f"{sid}: 索引列的圖片 {n} 不存在，略過")
+        msg = f"{sid}: 轉成資料夾（{len(images)} 張原稿圖片{'、人工檢查標記' if e.get('verified') else ''}）"
+        if _DRY_RUN:
+            notes.append(msg)
+            continue
+        mtime = int(flat.stat().st_mtime)
+        base = {"created": int(e.get("created") or e.get("updated") or mtime), "updated": int(e.get("updated") or mtime),
+                "active_layout": None, "verified": e["verified"] if isinstance(e.get("verified"), dict) else None}
+        layouts_bytes = P.dump_json(P.empty_layouts())
+        m = P.build_manifest(base, sid=sid, content=raw, layouts_bytes=layouts_bytes, images=images, touch=False)
+        staging = d / f".{sid}.migrating"
+        if staging.exists():
+            shutil.rmtree(staging)
+        P.write_folder(staging, {"content": raw, "layouts_bytes": layouts_bytes, "images": images, "manifest": m})
+        # verify the copy before anything is removed
+        if P.sha256((staging / P.CONTENT).read_bytes()) != P.sha256(raw):
+            raise RuntimeError(f"{sid}: 複製後 content.mst 的 sha256 不符")
+        copied = sorted(p.name for p in (staging / P.IMAGES).iterdir() if p.is_file())
+        if copied != sorted(n for n, _ in images) or any(
+                P.sha256((staging / P.IMAGES / n).read_bytes()) != P.sha256(b) for n, b in images):
+            raise RuntimeError(f"{sid}: 複製後圖片數量或內容不符（{len(copied)}／{len(images)}）")
+        staging.rename(folder)
+        flat.unlink()
+        if old_imgs.is_dir():
+            shutil.rmtree(old_imgs)
+        new = L._entry_from(sid, text, m, P.empty_layouts())
+        merged = {k: v for k, v in e.items() if k not in ("verified", "source_images", "file")}
+        merged.update(new)
+        songs[sid] = merged
+        notes.append(msg)
     return idx, notes
 
 
@@ -221,12 +319,14 @@ def config_v1_to_v2(data: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
 STORES: dict[str, Store] = {
     "config": Store("config", CONFIG_VERSION, _cfg_version, lambda: _read_json(_cfg_file()), _cfg_save,
                     lambda: [_cfg_file()]),
-    "library": Store("library", LIBRARY_SCHEMA, _lib_version, _lib_load, _lib_save, lambda: [_lib_index()]),
+    # the whole library folder is backed up: v2->v3 moves song files, not just the index
+    "library": Store("library", LIBRARY_SCHEMA, _lib_version, _lib_load, _lib_save, lambda: [_lib_dir()]),
 }
 
 MIGRATIONS: list[Migration] = [
     Migration("config", 1, 2, "舊專案名的預設簽名改回目前預設；加上 config_version", config_v1_to_v2),
     Migration("library", 1, 2, "曲庫索引：每首加指紋 sha、人工檢查標記統一格式、補進漏掉的 .mst；加上 schema", library_v1_to_v2),
+    Migration("library", 2, 3, "曲庫改成每首一個資料夾（manifest.json、content.mst、layouts.json、images/）", library_v2_to_v3),
 ]
 
 
@@ -422,6 +522,7 @@ def pending(store: str) -> list[Migration]:
 
 def run_pending(store: str | None = None, *, dry_run: bool = False, relocate: bool = True) -> dict[str, Any]:
     """Apply pending migrations (all stores, or one); -> report dict. Never leaves a store half-migrated."""
+    global _DRY_RUN
     rep = Report(dry_run=dry_run)
     stamp = time.strftime(_TS_FMT, time.gmtime())
     log: list[str] = []
@@ -447,10 +548,14 @@ def run_pending(store: str | None = None, *, dry_run: bool = False, relocate: bo
             continue
         if dry_run:
             state = st.load()
-            for m in steps:
-                state, notes = _apply(m, state)
-                rep.pending.append({"store": name, "from": m.from_version, "to": m.to_version,
-                                    "description": m.description, "changes": notes})
+            _DRY_RUN = True
+            try:
+                for m in steps:
+                    state, notes = _apply(m, state)
+                    rep.pending.append({"store": name, "from": m.from_version, "to": m.to_version,
+                                        "description": m.description, "changes": notes})
+            finally:
+                _DRY_RUN = False
             continue
         if backup_root is None:
             backup_root = _new_backup_dir(stamp)
