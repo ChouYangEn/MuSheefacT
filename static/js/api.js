@@ -224,8 +224,35 @@
     const v = row.verified;
     return Object.assign({}, row, v ? { verified: true, verifiedAt: v.at, verifiedStale: v.mst !== row.mst } : { verified: false });
   }
+  // .mstz song packages (docs/MST-SPEC.md §14) are made and checked by the server (zip, sha256, zip-slip checks);
+  // the browser-only library (localStorage) keeps working with plain .mst text.
+  const NEED_SERVER = '歌曲包（.mstz）需要連上 MuSheefacT 伺服器；瀏覽器版只能開啟／匯出 .mst 純文字';
+  async function errorOf(r) {
+    let d = null;
+    try { d = await r.json(); } catch (e) { d = null; }
+    const err = new Error((d && (d.detail || d.error)) || ('HTTP ' + r.status)); err.status = r.status; err.data = d;
+    return err;
+  }
   const library = {
+    NEED_SERVER,
     async source() { return (await hasBackend()) ? 'api' : 'local'; },
+    /** a library song as a .mstz song package (server only) → Blob */
+    async exportPackage(id) {
+      if (!(await hasBackend())) throw new Error(NEED_SERVER);
+      const r = await fetch('/api/library/' + encodeURIComponent(id) + '/export.mstz', { cache: 'no-cache' });
+      if (!r.ok) throw await errorOf(r);
+      return r.blob();
+    },
+    /** import a .mstz (or .mst) File/Blob into the server library (never overwrites: a taken id gets a new one)
+     *  → the new library record {id, title, mst, source_image_urls, verified..., imported, requested_id} */
+    async importFile(file, name) {
+      if (!(await hasBackend())) throw new Error(NEED_SERVER);
+      const fd = new FormData();
+      fd.append('file', file, name || file.name || 'song.mstz');
+      const r = await fetch('/api/library/import', { method: 'POST', body: fd });
+      if (!r.ok) throw await errorOf(r);
+      return r.json();
+    },
     /** → {source:'api'|'local', items:[{id,title,key,updatedAt,...}]} */
     async list() {
       if (await hasBackend()) {

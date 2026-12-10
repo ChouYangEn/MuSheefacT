@@ -142,6 +142,32 @@ module.exports = async function frontendTests(h) {
     eq(API.library.imageUrls({ source_image_urls: ['/u/1.png'], source_images: ['1.png'] }), ['/u/1.png'], 'api: source_image_urls preferred');
   }
 
+  /* ---------------- api.js .mstz song packages ---------------- */
+  section('frontend: api .mstz export/import');
+  {
+    const calls = [];
+    class FormDataStub { constructor() { this.parts = []; } append(k, v, n) { this.parts.push([k, v, n]); } }
+    const fetch = async (url, opt) => {
+      opt = opt || {}; const method = opt.method || 'GET'; calls.push([method + ' ' + url, opt.body]);
+      const res = (status, body, blob) => ({ ok: status < 400, status, json: async () => body, blob: async () => blob, headers: { get: () => 'application/json' } });
+      if (method === 'GET' && url === '/api/library/a%20b/export.mstz') return res(200, null, 'ZIPBLOB');
+      if (method === 'POST' && url === '/api/library/import') return res(200, { id: 'x-2', requested_id: 'x', imported: 'mstz', mst: 'title: X\n' });
+      return res(400, { error: 'Bad Request', detail: '歌曲包裡有不安全的路徑' });
+    };
+    const G = load(['api.js'], { fetch, FormData: FormDataStub });
+    const API = G.MstApi; API.state.backend = true;
+    eq(await API.library.exportPackage('a b'), 'ZIPBLOB', 'api: exportPackage downloads /api/library/<id>/export.mstz');
+    const rec = await API.library.importFile({ name: 'song.mstz' });
+    eq([calls.slice(-1)[0][0], calls.slice(-1)[0][1].parts[0][0], calls.slice(-1)[0][1].parts[0][2], rec.id], ['POST /api/library/import', 'file', 'song.mstz', 'x-2'], 'api: importFile posts multipart "file" and returns the new record');
+    let err = null;
+    try { await API.library.exportPackage('bad'); } catch (e) { err = e; }
+    eq(err && [err.status, err.message], [400, '歌曲包裡有不安全的路徑'], 'api: server error detail is the thrown message');
+    API.state.backend = false;
+    err = null;
+    try { await API.library.importFile({ name: 'song.mstz' }); } catch (e) { err = e; }
+    ok(err && /需要連上 MuSheefacT 伺服器/.test(err.message), 'api: without a backend .mstz says it needs the server');
+  }
+
   /* ---------------- migrate.js (localStorage adjuster) ---------------- */
   section('frontend: migrate.js localStorage migrations');
   {
