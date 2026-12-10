@@ -18,15 +18,37 @@
   /* ---------------- text helpers ---------------- */
   function lines() { return ctx.editor.value.split('\n'); }
   function lineStart(ls, ln) { let p = 0; for (let i = 0; i < ln; i++) p += ls[i].length + 1; return p; }
+  /* score-edit undo: every edit made from the score records {before, after}; Ctrl+Z on the score (or the toolbar ↶)
+     steps back while the text is still what that edit left (typing in the editor afterwards → the editor's own Ctrl+Z) */
+  let undoStack = [];
+  function setText(text) {
+    const before = ctx.editor.value;
+    if (text === before) return;
+    ctx.editor.value = text;
+    undoStack.push({ before, after: text }); if (undoStack.length > 100) undoStack.shift();
+  }
+  function canUndo() { return undoStack.length > 0 && undoStack[undoStack.length - 1].after === ctx.editor.value; }
+  function undo() {
+    if (!undoStack.length) { if (ctx.toast) ctx.toast('沒有可以復原的譜上修改'); return false; }
+    const top = undoStack[undoStack.length - 1];
+    if (top.after !== ctx.editor.value) { undoStack = []; if (ctx.toast) ctx.toast('文字在那之後改過了：請在左邊的文字框按 Ctrl+Z 復原'); return false; }
+    undoStack.pop();
+    ctx.editor.value = top.before;
+    ctx.renderNow();
+    if (sel) reselect(sel.kind, sel.key);
+    if (ctx.toast) ctx.toast('已復原');
+    return true;
+  }
+  function resetUndo() { undoStack = []; }
   /** apply [{ln, a, b, str}] edits (same or different lines), later positions first so earlier ones stay valid */
   function applyEdits(edits, keepSel) {
     const ls = lines();
     edits.slice().sort((x, y) => (y.ln - x.ln) || (y.a - x.a)).forEach(e => { const l = ls[e.ln] || ''; ls[e.ln] = l.slice(0, e.a) + e.str + l.slice(e.b); });
-    ctx.editor.value = ls.join('\n');
+    setText(ls.join('\n'));
     ctx.renderNow();
     if (keepSel && sel) reselect(sel.kind, sel.key);
   }
-  function insertLine(afterLn, text) { const ls = lines(); ls.splice(afterLn + 1, 0, text); ctx.editor.value = ls.join('\n'); ctx.renderNow(); }
+  function insertLine(afterLn, text) { const ls = lines(); ls.splice(afterLn + 1, 0, text); setText(ls.join('\n')); ctx.renderNow(); }
   function selectText(ln, a, b) {
     const ls = lines(); const p = lineStart(ls, ln);
     ctx.editor.setSelectionRange(p + a, p + (b == null ? (ls[ln] || '').length : b));
@@ -153,9 +175,80 @@
       }
     }));
     pages.forEach(svg => svg.addEventListener('click', () => { if (sel) clearSel(); }));
+    if (mode === 'edit') drawReflowControls(hits);
     if (sel) reselect(sel.kind, sel.key);
     drawLyricRange(); drawNoteRange();
   }
+  /* ---------------- 換行工具: move measures between lines (static/js/reflow.js) ---------------- */
+  const REFLOW_OPS = {
+    pull: { fn: (t, line) => global.MstReflow.pullUp(t, line.src, reflowOpts()) },
+    push: { fn: (t, line) => global.MstReflow.pushDown(t, line.src, reflowOpts()) },
+    join: { fn: (t, line) => global.MstReflow.joinUp(t, line.src, reflowOpts()) },
+    split: { fn: (t, line, mi) => global.MstReflow.splitAt(t, line.src, mi, reflowOpts()) },
+  };
+  /** the density check uses the current view and the engraving scale of the current render */
+  function reflowOpts() {
+    const st = ctx.getState ? ctx.getState() : {};
+    if (st.perLine && st.perLine !== 'source') return {}; // the view re-cuts lines anyway: nothing to check
+    const k = st.pages && +st.pages.k > 0 ? +st.pages.k : (+st.density > 0 ? +st.density : 0.85);
+    return { fits: (sg, line) => R._.lineFits(sg, line, { view: st.view, staffScale: k, key: st.key || null, capo: st.capo, capoMode: st.capoMode, chordStyle: st.chordStyle }) };
+  }
+  function doReflow(op, line, mi) {
+    if (!global.MstReflow) return;
+    const r = REFLOW_OPS[op].fn(ctx.editor.value, line, mi);
+    if (r.error) { ctx.toast(r.error, 5200); return; }
+    setText(r.text);
+    ctx.renderNow();
+    const st = ctx.getState ? ctx.getState() : {};
+    const tips = (r.notes || []).slice();
+    if (st.perLine && st.perLine !== 'source') tips.push('「每行」不是照原稿，畫面不會照這個換行');
+    ctx.toast(r.message + (tips.length ? '；' + tips.join('；') : '') + '（Ctrl+Z 復原）', tips.length ? 4200 : 2600);
+    if (r.sel && r.sel.ln != null) {
+      const l2 = lineByLn(r.sel.ln); const m2 = l2 && l2.measures && l2.measures[r.sel.mi];
+      if (m2) { select('measure', { ln: r.sel.ln, mi: r.sel.mi }, { line: l2, m: m2 }, true); if (m2.src) selectText(r.sel.ln, m2.src.a, m2.src.b); }
+    }
+  }
+  /** small ⤒ / ⤴ / ⤵ buttons in the page margins next to each melody line; they show while the pointer is on that line */
+  function drawReflowControls(hits) {
+    const st = ctx.getState ? ctx.getState() : {};
+    if (!global.MstReflow || (st.perLine && st.perLine !== 'source')) return;
+    const zones = pages.map(() => []);
+    song.sections.forEach(sec => sec.lines.forEach(line => {
+      if (line.type !== 'melody' || line.standalone || !line.measures.length || isLocked(line)) return;
+      const b0 = line.measures[0]._box, b1 = line.measures[line.measures.length - 1]._box;
+      if (!b0 || !b1 || !hits[b0.page] || !hits[b1.page]) return;
+      const can = global.MstReflow.canDo(song, line.src);
+      const items = [];
+      const mk = (page, x, y, glyph, title, fn) => {
+        const g = S.group(hits[page], { class: 'rfc', visibility: 'hidden' });
+        S.el('circle', { cx: x, cy: y, r: 9, fill: '#fff', stroke: '#1a6fd6', 'stroke-width': 1 }, g);
+        const t = S.el('text', { x, y: y + 4.5, 'font-size': 12, 'text-anchor': 'middle', fill: '#1a6fd6', 'pointer-events': 'none' }, g); t.textContent = glyph;
+        S.el('title', {}, g).textContent = title;
+        g.addEventListener('click', ev => { ev.stopPropagation(); fn(); });
+        items.push(g);
+      };
+      const yL = (b0.top + b0.bottom) / 2, yR = (b1.top + b1.bottom) / 2;
+      const xL = Math.max(10, b0.x0 - 16), xR = Math.min(R.PAGE.w - 10, b1.x1 + 16);
+      if (can.join) mk(b0.page, xL, yL, '⤒', '⤒ 整行併到上一行', () => doReflow('join', line));
+      if (can.pull) mk(b1.page, xR, yR - 11, '⤴', '⤴ 把下一行的第一小節拉上來', () => doReflow('pull', line));
+      if (can.push) mk(b1.page, xR, yR + 11, '⤵', '⤵ 把最後一小節推到下一行', () => doReflow('push', line));
+      if (!items.length) return;
+      const byPage = {};
+      line.measures.forEach(m => { const b = m._box; if (!b) return; const z = byPage[b.page] || (byPage[b.page] = { top: b.top, bottom: b.bottom }); z.top = Math.min(z.top, b.top); z.bottom = Math.max(z.bottom, b.bottom); });
+      Object.keys(byPage).forEach(p => zones[p].push(Object.assign(byPage[p], { items })));
+    }));
+    pages.forEach((svg, pi) => {
+      let shown = null;
+      const show = items => { if (shown === items) return; if (shown) shown.forEach(g => g.setAttribute('visibility', 'hidden')); shown = items; if (items) items.forEach(g => g.setAttribute('visibility', 'visible')); };
+      svg.addEventListener('mousemove', ev => {
+        const rect = svg.getBoundingClientRect(); const y = (ev.clientY - rect.top) * R.PAGE.w / rect.width;
+        const z = zones[pi].find(zz => y >= zz.top - 4 && y <= zz.bottom + 4);
+        show(z ? z.items : null);
+      });
+      svg.addEventListener('mouseleave', () => show(null));
+    });
+  }
+
   /* ---------------- note runs (shift+click): ties & slurs ---------------- */
   function pitchedNotes(line) { const out = []; line.measures.forEach((m, mi) => m.notes.forEach((n, ni) => { if (n.kind === 'note' && !n.implicit) out.push({ mi, ni, n }); })); return out; }
   function setNoteRange(k1, k2) {
@@ -677,6 +770,15 @@
       return;
     }
     bar.appendChild(group(btn('選取文字', '在左邊選取這小節的文字（也可以雙擊小節）', () => { if (o.m.src) { selectText(o.line.src, o.m.src.a, o.m.src.b); ctx.editor.focus(); } }), btn('↹ 跨行重排歌詞', '把這一段的歌詞照音符順序重新分配到每一行', () => reflowLyrics(o.line, 0)), btn('⚑ 標記有問題', '在這一行加上 # ? 註解，驗證模式會列出', () => markLine(o.line, '第 ' + idx + ' 小節請再確認')), btn('✓ 這小節正確', '寫死這小節：鎖定不可改，其他小節照常調整', () => setLockedMeasure(o.line, o.m, true)), btn('✓ 整行正確', '這一行改好了：鎖定', () => setLocked(o.line, true)), btn('▶ 從這裡播', '練習模式從這小節開始', () => { if (global.MstApp && global.MstApp.playFromMeasure) global.MstApp.playFromMeasure(o.line.src, o.line.measures.indexOf(o.m)); })));
+    if (global.MstReflow && !o.line.standalone) {
+      const mi = o.line.measures.indexOf(o.m), can = global.MstReflow.canDo(song, o.line.src);
+      bar.appendChild(group(label('換行'),
+        mi > 0 ? btn('✂ 從這裡換行', '這一小節開始新的一行（歌詞、v2、tab 一起切）', () => doReflow('split', o.line, mi)) : null,
+        can.join ? btn('⤒', '整行併到上一行', () => doReflow('join', o.line)) : null,
+        can.pull ? btn('⤴', '把下一行的第一小節拉上來，接在這行最後', () => doReflow('pull', o.line)) : null,
+        can.push ? btn('⤵', '把這行最後一小節推到下一行', () => doReflow('push', o.line)) : null));
+    }
+    if (canUndo()) bar.appendChild(group(btn('↶ 復原', '復原上一個譜上修改（Ctrl+Z）', undo)));
     bar.appendChild(label('點音符、和弦、歌詞可直接改'));
   }
   function measureNumber(m) { let k = 0; for (const sec of song.sections) for (const line of sec.lines) if (line.type === 'melody') for (const mm of line.measures) { k++; if (mm === m) return k; } return '?'; }
@@ -722,7 +824,7 @@
     if (is.kind === 'uncertain') {
       const ls = lines(); const l = ls[is.ln] || '';
       if (is.trailing) { let a = is.a; while (a > 0 && l[a - 1] === ' ') a--; applyEdits([{ ln: is.ln, a, b: l.length, str: '   # ✓' }]); }
-      else { ls.splice(is.ln, 1); ctx.editor.value = ls.join('\n'); ctx.renderNow(); const line = lineByLn(is.ln); if (line) setLocked(line, true); }
+      else { ls.splice(is.ln, 1); setText(ls.join('\n')); ctx.renderNow(); const line = lineByLn(is.ln); if (line) setLocked(line, true); }
     } else {
       const line = lineByLn(is.ln) || (song.sections.flatMap(sc => sc.lines).find(l => l.type === 'melody' && l.lyrics.some(v => v.src === is.ln)));
       if (line) setLocked(line, true);
@@ -753,9 +855,11 @@
     select(k, { ln: line.src, mi: nx.mi, ni: nx.ni, vi: sel.key.vi || 0 }, { line, m: nx.m, n: nx.n, vi: sel.key.vi || 0 });
   }
   function onKey(e) {
-    if (!sel || mode !== 'edit') return;
+    if (mode !== 'edit') return;
     const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) { if (undoStack.length) { e.preventDefault(); undo(); } return; }
+    if (!sel) return;
     const o = sel.obj;
     if (e.key === 'ArrowLeft') { e.preventDefault(); moveSel(-1); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); moveSel(1); return; }
@@ -773,6 +877,6 @@
     if (e.key === '+' || e.key === '=') { e.preventDefault(); insertAfter(o); return; }
   }
 
-  global.MstEdit = { init, attach, clearSel, issues, computeIssues, resolveIssue, selectText, markLine, get sel() { return sel; }, reselect,
+  global.MstEdit = { init, attach, clearSel, issues, computeIssues, resolveIssue, selectText, markLine, get sel() { return sel; }, reselect, undo, canUndo, resetUndo, reflow: doReflow,
     _pure: { noteToken, parseLockComment, mergeLockComment } };
 })(typeof window !== 'undefined' ? window : globalThis);
