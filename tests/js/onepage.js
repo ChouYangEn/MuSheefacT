@@ -150,8 +150,10 @@ module.exports = function onePageTests(h) {
       ok(hit.lay.rows.length > 0 && hit.lay.rows.every(r => typeof r.ln === 'number' && r.mi >= 0 && r.n > 0), 'fitLayout: rows say which .mst line / measure each system starts at', JSON.stringify(hit.lay.rows.slice(0, 3)));
       const pg = R.render(sg, { view: 'jianpu', perLine: 'onepage' });
       eq([pg.length, pg.onePage.spacingLevel], [1, hit.lay.spacingLevel], 'render onepage: uses fitLayout\'s result');
-      const stored = R.render(P.parse(make(hit.n)), { view: 'jianpu', perLine: 'onepage', layout: { density: hit.lay.density, spacing: hit.lay.spacing } });
-      eq([stored.length, JSON.stringify(stored.onePage.rows)], [1, JSON.stringify(hit.lay.rows)], 'render onepage with a stored layout: same pages and rows');
+      // a stored 排版方案 without breaks (rows by width) at that spacing draws the same rows
+      const stored = R.render(P.parse(make(hit.n)), { view: 'jianpu', layout: { density: hit.lay.density, spacing: hit.lay.spacing } });
+      const rowsOf = rs => JSON.stringify(rs.map(r => [r.ln, r.mi, r.n]));
+      eq([stored.length, rowsOf(stored.layout.rows)], [1, rowsOf(hit.lay.rows)], 'render with a stored layout preset (no breaks): same pages and rows');
       eq(R.PAGE.mt, 44, 'render: page margins back to normal afterwards');
     }
   }

@@ -73,7 +73,7 @@
   <label class="chk" id="optFingersWrap"><input type="checkbox" id="optFingers"> 圖上標手指</label>
   <label class="chk"><input type="checkbox" id="optLyrics" checked> 歌詞</label>
   <span class="sep"></span>
-  <label id="optPerLineWrap" title="每一行排幾個小節：照原稿＝照 .mst 的換行；依段落填滿＝同一段落接起來、照寬度換行；縮成一頁＝整首接起來（段落標題畫在該小節上方，不換行），從寬鬆到很緊湊找能放進一頁的密度；數字＝固定每行幾小節。都只改畫面、不改文字。">每行 <select class="ctl" id="selPerLine"><option value="source">照原稿</option><option value="fill">依段落填滿</option><option value="onepage">縮成一頁</option><option value="2">2 小節</option><option value="3">3 小節</option><option value="4">4 小節</option><option value="5">5 小節</option><option value="6">6 小節</option></select></label>
+  <label id="optLayoutWrap" title="排版方案：原稿排版＝照 .mst 文字的換行（不能改）；自己做的方案（一頁版、大字版…）記下哪些小節開新的一行、哪裡換頁、密度、縮到幾頁，存在這首歌裡。換排版永遠不改文字。">排版 <select class="ctl" id="selLayout"><option value="">原稿排版</option></select></label><span class="lay-saved" id="layoutSaved" hidden></span>
       <label id="optDensityWrap" title="五線譜的大小：自動會盡量照原稿一行幾小節">密度 <select class="ctl" id="selDensity"><option value="auto">自動</option><option value="0.95">寬鬆</option><option value="0.85">標準</option><option value="0.72">緊湊</option><option value="0.65">很緊湊</option></select></label>
   <label>縮放 <select class="ctl" id="selZoom"><option value="fit">適合寬度</option><option value="0.6">60%</option><option value="0.8">80%</option><option value="1">100%</option><option value="1.25">125%</option></select></label>
   <span class="spacer"></span>
@@ -122,6 +122,7 @@
   <div class="resizer" id="resizer"></div>
   <section class="pane-preview" id="panePreview">
     <div class="onepage-note" id="onePageNote" hidden></div>
+    <div class="layout-note" id="layoutNote" hidden></div>
     <div class="pages" id="pages"><div class="preview-empty">右邊會即時顯示樂譜。<br>先從「匯入」選一個範例看看。</div></div>
   </section>
 </main>
@@ -213,6 +214,33 @@
   <p class="note" id="updateNotes" style="white-space:pre-wrap"></p>
 </div></div>
 
+<div class="modal-bg" id="mLayoutNew"><div class="modal lay-modal">
+  <button class="close" data-close>×</button>
+  <h2>新增排版方案</h2>
+  <p class="note">排版方案只決定譜怎麼排（哪些小節開新的一行、哪裡換頁、密度、縮到幾頁），<b>不會改文字</b>。之後在「📐 排版」模式可以一行一行微調。</p>
+  <div class="lay-form">
+    <label>名稱 <input class="ctl" id="layNewName" maxlength="40"></label>
+    <label>起點 <select class="ctl" id="layNewFrom">
+      <option value="source">照原稿的換行（把目前的換行另存成排版方案）</option>
+      <option value="fill">依段落填滿（同一段落接起來、照寬度換行）</option>
+      <option value="fit1">縮成一頁（自動找密度與行距；內容改了也會重新縮）</option>
+      <option value="fit2">縮成兩頁</option>
+      <option value="2">每行 2 小節</option><option value="3">每行 3 小節</option><option value="4">每行 4 小節</option><option value="5">每行 5 小節</option><option value="6">每行 6 小節</option>
+    </select></label>
+    <label id="layNewDensityWrap">密度 <select class="ctl" id="layNewDensity"></select></label>
+  </div>
+  <p class="note" id="layNewHint"></p>
+  <div class="row"><button class="btn primary" id="layNewOk">建立並使用</button><button class="btn ghost" data-close>取消</button></div>
+</div></div>
+
+<div class="modal-bg" id="mLayouts"><div class="modal lay-modal">
+  <button class="close" data-close>×</button>
+  <h2>管理排版方案</h2>
+  <p class="note">「原稿排版」就是 .mst 文字自己的換行，不能改也不能刪，隨時可以切回去。這裡的方案存在這首歌裡（曲庫的歌自動存；還沒存進曲庫的歌按「💾 儲存」一起存）。</p>
+  <div id="layList"></div>
+  <div class="row"><button class="btn" id="laySaveSource" title="把 .mst 文字目前的換行記成一個排版方案（例：以前用換行工具改過文字的歌）">把目前的換行另存成排版方案</button><button class="btn" id="layAddNew">＋ 新增排版方案…</button></div>
+</div></div>
+
 <div class="modal-bg" id="mExport"><div class="modal">
   <button class="close" data-close>×</button>
   <h2 id="exportTitle">匯出</h2>
@@ -259,6 +287,7 @@
 <script src="js/serializer.js"></script>
 <script src="js/svgutil.js"></script>
 <script src="js/chords.js"></script>
+<script src="js/layouts.js"></script>
 <script src="js/render.js"></script>
 <script src="js/piano.js"></script>
 <script src="js/chart.js"></script>
@@ -268,7 +297,6 @@
 <script src="js/practice.js"></script>
 <script src="js/export-audio.js"></script>
 <script src="js/subst.js"></script>
-<script src="js/reflow.js"></script>
 <script src="js/edit.js"></script>
 <script src="js/migrate.js"></script>
 <script src="js/api.js"></script>

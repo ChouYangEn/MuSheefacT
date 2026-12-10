@@ -308,6 +308,18 @@
       const vs = lsVerified(row);
       return { id: sid, source: 'local', verified: vs.verified, verifiedAt: vs.verifiedAt, verifiedStale: vs.verifiedStale };
     },
+    /** 排版方案 of a library song (MST-SPEC §14.3): data = {version, layouts}, active = a layout name | null (原稿排版).
+     *  Server: PUT /api/library/<id>/layouts (validated, never touches the content); browser library: kept on the row.
+     *  → {version, layouts, active_layout} */
+    async setLayouts(id, data, active) {
+      const body = { version: (data && data.version) || 1, layouts: (data && data.layouts) || [], active_layout: active == null ? null : active };
+      if (await hasBackend()) return apiJson('PUT', '/api/library/' + encodeURIComponent(id) + '/layouts', body);
+      const list = lsList(); const row = list.find(x => x.id === id);
+      if (!row) throw new Error('曲庫沒有這首（先按「💾 儲存」）');
+      row.layout_presets = { version: body.version, layouts: body.layouts }; row.active_layout = body.active_layout;
+      lsSave(list);
+      return Object.assign({}, row.layout_presets, { active_layout: row.active_layout });
+    },
     /** displayable URLs for a library record's source images (data URLs pass through; bare names → image route) */
     imageUrls(rec, id) {
       if (!rec) return [];

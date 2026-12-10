@@ -381,9 +381,23 @@ def _register_library(app: Flask) -> None:
         text = _opt(b, "mst") or _opt(b, "text")
         if not text:
             abort(400, description="缺少欄位：mst（或 text）")
+        # optional layout presets saved with the song (MST-SPEC §14.3): checked before anything is written
+        presets = b.get("layout_presets")
+        if presets is not None:
+            from . import songpkg as P
+            try:
+                names = P.layout_names(P.validate_layouts(presets))
+            except ValueError as exc:
+                abort(400, description=str(exc))
+            active = b.get("active_layout")
+            if active is not None and active not in names:
+                abort(400, description=f"沒有叫「{active}」的排版")
         try:
             new, keep = _decode_images(b.get("images") or b.get("source_images"))
             e = L.save(text, sid, new, keep)
+            if presets is not None:
+                L.set_layouts(e["id"], presets, b.get("active_layout"))
+                e = L.get(e["id"]) or e
         except ValueError as exc:  # bad id / not an image
             abort(400, description=str(exc))
         return jsonify(_lib_out(e))

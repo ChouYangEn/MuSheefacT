@@ -123,7 +123,7 @@ MuSheefacT/
 | `GET /api/library`, `GET/PUT/DELETE /api/library/<id>` | 本機曲庫（每首一個資料夾；含 source_images 選存；回應多 `active_layout`、`layouts`［名稱］） |
 | `GET /api/library/<id>/export.mstz` | 下載歌曲包（MST-SPEC §14；`application/zip`） |
 | `POST /api/library/import` multipart `file`（.mstz 或 .mst） | 匯入成曲庫新的一首（id 被占用就換新 id）→ 曲庫紀錄 + `imported_from_id`；壞包 400 `{error, detail}` |
-| `GET/PUT /api/library/<id>/layouts` `{version, layouts, active_layout?}` | 排版預設讀寫（MST-SPEC §14.3；UI 在 phase B） |
+| `GET/PUT /api/library/<id>/layouts` `{version, layouts, active_layout?}` | 排版方案讀寫（MST-SPEC §14.3；網頁「排版」選單與 📐 排版模式自動存；`PUT /api/library/<id>` 也可帶 `layout_presets`＋`active_layout` 一起存） |
 | `POST /api/ocr` multipart `images[]`, `mode`, `hint`, `model?` | → `{text, model, per_image:[...]}`；長任務用 `job_id` + `GET /api/jobs/<id>` 輪詢（SSE 可選） |
 | `POST /api/ai/compose` `{prompt, text?}` | AI 寫譜／修譜 → `{text}` |
 | `GET /api/ai/providers` | 列 provider 與能力（vision?） |
@@ -239,7 +239,7 @@ class Completion: text: str; model: str; raw: Any = None; cost_usd: float | None
 | 歌曲（資料夾／`.mstz`） | `<id>/manifest.json`、`.mstz` 裡的 `manifest.json` | `"version"`（必填） | 1（MST-SPEC §14.2）；較新版本 → 拒絕匯入 |
 | 排版預設 | `<id>/layouts.json` | `"version"`（必填；檔案缺 = 空清單） | 1（MST-SPEC §14.3） |
 | `config` | `config.local.json` | `"config_version"`（1）——直接寫在使用者檔案裡（JSON、本來就是使用者的；不另開 sidecar） | 2 |
-| browser | localStorage | `mst.schema`（0）；`static/js/migrate.js` 的 `STEPS` | 2 |
+| browser | localStorage | `mst.schema`（0）；`static/js/migrate.js` 的 `STEPS` | 3（3：移除 `mst.perLine`——「每行」改成每首歌的排版方案；瀏覽器曲庫的列多 `layout_presets`、`active_layout`，缺 = 沒有排版方案，不需轉換） |
 | 讀圖佇列 | IndexedDB `musheefact-readqueue`（`kv['queue']` = 佇列狀態，`blobs[<page key>]` = 頁面圖片）；沒有 IndexedDB 時 localStorage `mst.readqueue`（不含圖片）；另有 `mst.rqAutoSave`（`'0'`／`'1'`，缺 = 開） | 狀態物件的 `v`（`static/js/readqueue.js` 的 `QUEUE_V`；不認得的版本 = 空佇列） | 1 |
 | `.mst` | 使用者的檔案 | 檔頭 `mst: 2`（沒有 = v1） | 兩版解析器都讀 v1／v2；`mst upgrade` 改寫 |
 | 匯出 HTML | `.musheefact.html` | `<meta name="musheefact-standalone">`（舊名 `musheetfact-`／`musheefect-`／`mustisheet-standalone` 永遠認得） | — |

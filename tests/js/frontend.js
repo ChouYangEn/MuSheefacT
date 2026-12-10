@@ -168,6 +168,36 @@ module.exports = async function frontendTests(h) {
     ok(err && /需要連上 MuSheefacT 伺服器/.test(err.message), 'api: without a backend .mstz says it needs the server');
   }
 
+  /* ---------------- api.js 排版方案 (layout presets) ---------------- */
+  section('frontend: api layout presets (server and browser library)');
+  {
+    const calls = [];
+    const fetch = async (url, opt) => {
+      opt = opt || {}; const method = opt.method || 'GET'; calls.push([method + ' ' + url, opt.body ? JSON.parse(opt.body) : null]);
+      const res = (status, body) => ({ ok: status < 400, status, json: async () => body, headers: { get: () => 'application/json' } });
+      if (method === 'PUT' && url === '/api/library/a%20b/layouts') return res(200, Object.assign({}, JSON.parse(opt.body)));
+      return res(404, {});
+    };
+    const m = new Map();
+    const localStorage = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) };
+    const G = load(['api.js'], { fetch, localStorage });
+    const API = G.MstApi; API.state.backend = true;
+    const preset = { name: '一頁版', density: 0.72, fit: { pages: 1 }, breaks: [], page_breaks: [], spacing: {} };
+    const r = await API.library.setLayouts('a b', { version: 1, layouts: [preset] }, '一頁版');
+    eq([calls[0][0], calls[0][1].active_layout, calls[0][1].layouts[0].name, r.active_layout], ['PUT /api/library/a%20b/layouts', '一頁版', '一頁版', '一頁版'], 'api: setLayouts PUTs {version, layouts, active_layout}');
+    // browser-only library: presets ride on the row, saved with the song and read back by get()
+    API.state.backend = false;
+    const saved = await API.library.save(null, { title: 'X', mst: 'title: X\n', layout_presets: { version: 1, layouts: [preset] }, active_layout: '一頁版' });
+    let got = await API.library.get(saved.id);
+    eq([got.layout_presets.layouts[0].name, got.active_layout], ['一頁版', '一頁版'], 'api (browser library): presets saved with 💾 儲存 come back');
+    await API.library.setLayouts(saved.id, { version: 1, layouts: [] }, null);
+    got = await API.library.get(saved.id);
+    eq([got.layout_presets.layouts.length, got.active_layout, got.mst], [0, null, 'title: X\n'], 'api (browser library): setLayouts changes only the presets');
+    let err = null;
+    try { await API.library.setLayouts('nope', { version: 1, layouts: [] }, null); } catch (e) { err = e; }
+    ok(err && /曲庫沒有這首/.test(err.message), 'api (browser library): unknown song → clear error');
+  }
+
   /* ---------------- migrate.js (localStorage adjuster) ---------------- */
   section('frontend: migrate.js localStorage migrations');
   {
@@ -180,13 +210,13 @@ module.exports = async function frontendTests(h) {
     eq(M.STEPS.map(s => s.to), M.STEPS.map((s, i) => i + 1), 'migrate: steps are consecutive versions 1..N');
     // old browser data: no mst.schema, obsolete keys, old library rows
     const ls = fakeLs({
-      'mst.draft': 'title: x\n', 'mst.jianpuDo': 'fixed', 'mst.hintJianpuDo': '1',
+      'mst.draft': 'title: x\n', 'mst.jianpuDo': 'fixed', 'mst.hintJianpuDo': '1', 'mst.perLine': 'onepage',
       'mst.lib': JSON.stringify([{ id: 'a', title: 'A', text: 'title: A\n', updatedAt: 5, verified: true }, { id: 'b', mst: 'title: B\n', verified: { at: 9, mst: 'title: B\n' } }, null]),
     });
     const r = M.run(ls);
     eq([r.from, r.to, r.ran.length, !!r.error], [0, M.SCHEMA, M.STEPS.length, false], 'migrate: old data runs every step');
     eq(ls.getItem('mst.schema'), String(M.SCHEMA), 'migrate: mst.schema stamped');
-    eq([ls.getItem('mst.jianpuDo'), ls.getItem('mst.hintJianpuDo'), ls.getItem('mst.draft')], [null, null, 'title: x\n'], 'migrate: obsolete keys dropped, draft kept');
+    eq([ls.getItem('mst.jianpuDo'), ls.getItem('mst.hintJianpuDo'), ls.getItem('mst.perLine'), ls.getItem('mst.draft')], [null, null, null, 'title: x\n'], 'migrate: obsolete keys dropped (jianpuDo, perLine), draft kept');
     const lib = JSON.parse(ls.getItem('mst.lib'));
     eq(lib, [{ id: 'a', title: 'A', updatedAt: 5, verified: { at: 5, mst: null }, mst: 'title: A\n' }, { id: 'b', mst: 'title: B\n', verified: { at: 9, mst: 'title: B\n' } }], 'migrate: library rows text→mst, verified normalised');
     const snapshot = JSON.stringify([...ls._m]);

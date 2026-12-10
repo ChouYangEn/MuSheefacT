@@ -156,6 +156,34 @@ def layout_names(layouts: dict[str, Any]) -> list[str]:
     return [it["name"] for it in layouts.get("layouts") or [] if isinstance(it, dict) and it.get("name")]
 
 
+def measure_index(song: dict[str, Any]) -> list[dict[str, int]]:
+    """The global measure numbers of MST-SPEC §14.3 (``breaks``): every measure of the parsed song's melody lines in
+    order of appearance (``sections[].lines[]`` → ``measures[]``), across sections, repeats not unrolled; ``>>`` refs,
+    chord-lyric and text lines have none. Item ``k`` (0-based) is measure number ``k + 1``: ``{"ln": source row of
+    its melody line, "mi": index in that line}``. The renderer counts the same way (static/js/layouts.js measureIndex)."""
+    out: list[dict[str, int]] = []
+    for sec in song.get("sections") or []:
+        for line in sec.get("lines") or []:
+            if line.get("type") != "melody":
+                continue
+            for mi, _m in enumerate(line.get("measures") or []):
+                out.append({"ln": int(line.get("src", -1)), "mi": mi})
+    return out
+
+
+def layout_status(text: str, layout: dict[str, Any]) -> dict[str, Any]:
+    """How a preset fits the current content: ``stale`` (made for another text: ``based_on_sha`` ≠ sha256 of the
+    UTF-8 text, LF or CRLF line ends alike), ``measures`` (count), ``beyond`` (breaks past the last measure: dropped
+    when rendering)."""
+    from .parser import parse
+    count = len(measure_index(parse(text)))
+    lf = text.replace("\r\n", "\n")
+    shas = {sha256(lf.encode("utf-8")), sha256(lf.replace("\n", "\r\n").encode("utf-8"))}
+    based = layout.get("based_on_sha")
+    return {"stale": bool(based) and based not in shas, "measures": count,
+            "beyond": [b for b in layout.get("breaks") or [] if isinstance(b, int) and b > count]}
+
+
 # ----------------------------------------------------------------------------- manifest
 
 def build_manifest(base: dict[str, Any] | None, *, sid: str, content: bytes, layouts_bytes: bytes,

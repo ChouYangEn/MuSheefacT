@@ -13,7 +13,7 @@
   const NEW_SONG = 'mst: 2\ntitle: 新歌\nkey: C\ntime: 4/4\ntempo: 80\n\n[Verse]\n| [C] 1 2 3 4 | [G] 5 - - 0 |\nw: 一二三四 五\n';
   const EMBED = document.getElementById('mst-embedded');
 
-  const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'shape', jianpuDo: 'movable', pages: [], dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
+  const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'shape', jianpuDo: 'movable', pages: [], layouts: { version: 1, layouts: [] }, activeLayout: null, layoutsUnsaved: false, dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
   /* 純享 (focus) mode: full-screen practice, see the ---------- focus ---------- section */
   const FOCUS = { on: false, fs: false, fit: 'width', follow: true, followT: null, idleT: null, cue: null, boxes: null, top: false };
   const el = {
@@ -62,41 +62,10 @@
   /** the options the page is rendered with (renderNow and the layout tools' off-screen trial render use the same) */
   function renderOpts() {
     const pat = (state.view === 'chords' || state.view === 'arp') ? viewPattern() : (state.view === 'tab' || state.view === 'bass' || state.view === 'pianofull') ? null : (state.practice && state.patternOnScore ? currentPattern() : null);
-    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: state.perLine, densities: densityValues(), chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined };
+    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: 'source', layout: activePreset() || undefined, densities: densityValues(), chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined };
   }
   /** the 密度 menu's fixed levels, roomy → tight (縮成一頁 searches them in this order) */
   function densityValues() { return Array.from($('#selDensity').options).map(o => +o.value).filter(v => v > 0).sort((a, b) => b - a); }
-  function densityLabel(k) { const o = Array.from($('#selDensity').options).find(x => +x.value === +k); return o ? o.textContent.trim() : Math.round(k * 100) + '%'; }
-  const BREAK_NAMES = { chordlyric: '行和弦歌詞', text: '行說明文字', ref: '個段落引用（>>）', staves: '行有第二聲部／TAB／鋼琴譜', rows: '處上下兩行歌詞段數不同', key: '個段落換調（@key）', wt: '行有翻譯（wt:）', overflow: '行歌詞比音符多', section: '個段落標題（這個視圖不跨段落接）' };
-  /** 每行 → 縮成一頁: the 密度 menu's 自動 says which level was chosen; a short note says how many pages and, when it is
-   *  more than one, why (tightest level's pages, the longest section, what keeps its own row). Text is never changed. */
-  function showOnePage(pages) {
-    const box = $('#onePageNote'), auto = $('#selDensity option[value="auto"]');
-    const op = state.perLine === 'onepage' && pages && pages.onePage;
-    if (auto) auto.textContent = op && op.auto ? `自動（${densityLabel(op.k)}）` : '自動';
-    if (!box) return;
-    if (!op) { box.hidden = true; box.textContent = ''; return; }
-    const fmt = x => (Math.ceil(x * 10 - 1e-6) / 10).toFixed(1);
-    const name = op.k ? `「${densityLabel(op.k)}」` : '';
-    let msg;
-    const spName = ['', '行距稍緊', '行距較緊', '行距與頁邊最緊'][op.spacingLevel] || '';
-    if (op.one) msg = '縮成一頁：' + [op.k ? `用${name}密度` : '', spName].filter(Boolean).join('、') + '排成 1 頁';
-    else {
-      const tight = op.tried[op.tried.length - 1] || { k: op.k, used: op.used };
-      const head = !op.k ? `簡譜沒有密度可調，整首接起來、行距最緊還要 ${fmt(op.used)} 頁`
-        : op.auto ? `最緊（${densityLabel(tight.k)}、行距最緊）也要 ${fmt(tight.used)} 頁` + (+op.k !== +tight.k || op.used !== tight.used ? `；用${name}${spName ? '、' + spName : ''}排成 ${fmt(op.used)} 頁（最接近一頁）` : '')
-          : `${name}密度、行距最緊要 ${fmt(op.used)} 頁（密度改成「自動」會從寬鬆到很緊湊找能放進一頁的）`;
-      const why = Object.keys(op.breaks || {}).filter(k => op.breaks[k] && BREAK_NAMES[k]).map(k => op.breaks[k] + ' ' + BREAK_NAMES[k]);
-      msg = `縮成一頁：${head}` + (op.longest ? `；最長的一段「${op.longest.name}」要 ${fmt(op.longest.frac)} 頁` : '') + (why.length ? `；各自佔一行、不能接在一起的：${why.join('、')}` : '');
-    }
-    box.textContent = msg + '。只改畫面、不改文字；「每行」改回「照原稿」就恢復。';
-    box.className = 'onepage-note' + (op.one ? '' : ' warn'); box.hidden = false;
-  }
-  /** render `text` at `density` off-screen (nothing on the page changes) → {splitSrc, k} | null when it cannot render */
-  function trialRender(text, density) {
-    try { const pages = R.render(P.parse(text), Object.assign(renderOpts(), { staffScale: density })); return { splitSrc: pages.splitSrc || [], k: pages.k, plan: pages.plan || [] }; }
-    catch (e) { console.warn('trial render failed', e); return null; }
-  }
   function renderNow() {
     if (!booted) return;
     state.text = el.editor.value;
@@ -111,9 +80,9 @@
     updateViewAvailability(song);
     const opts = renderOpts();
     let pages;
-    try { pages = R.render(song, opts); } catch (e) { console.error(e); showOnePage(null); el.status.textContent = '渲染錯誤：' + e.message; el.pages.innerHTML = ''; const d = document.createElement('div'); d.className = 'vf-missing'; d.textContent = '這個視圖無法顯示：' + e.message; el.pages.appendChild(d); return; }
+    try { pages = R.render(song, opts); } catch (e) { console.error(e); showLayoutNote(null); el.status.textContent = '渲染錯誤：' + e.message; el.pages.innerHTML = ''; const d = document.createElement('div'); d.className = 'vf-missing'; d.textContent = '這個視圖無法顯示：' + e.message; el.pages.appendChild(d); return; }
     state.pages = pages;
-    showOnePage(pages);
+    fillLayoutSelect(); showLayoutNote(pages);
     el.pages.innerHTML = '';
     pages.forEach(p => el.pages.appendChild(p));
     applyZoom();
@@ -125,7 +94,7 @@
   }
   /** empty editor → start screen (the saved draft is kept, not overwritten, and can be restored from here) */
   function showStart() {
-    state.song = P.parse(''); state.pages = []; showOnePage(null);
+    state.song = P.parse(''); state.pages = []; showLayoutNote(null);
     try { fillKeySelect(); } catch (e) { }
     fillImages(); $('#verifyBadge').textContent = ''; $('#verifyList').innerHTML = ''; $('#verifyCount').textContent = '';
     showWarnings([]); el.info.textContent = ''; el.status.textContent = '';
@@ -150,6 +119,295 @@
     el.pages.appendChild(box);
     updateGutter();
   }
+  /* ---------- 排版方案 (layout presets, docs/MST-SPEC.md §14.3) ----------
+     A song = its text (whose own line breaks are 「原稿排版」: read-only, always there) + named presets that only say how
+     to lay it out: which measures start a row (breaks), page breaks, density, spacing, fit to N pages. Choosing or editing
+     a preset never changes the text. state.layouts = {version, layouts: [...]}, state.activeLayout = name | null (原稿).
+     The old 「每行」 choices (照原稿 / 依段落填滿 / 縮成一頁 / N 小節) are the starting points of a new preset. */
+  const LY = window.MstLayouts;
+  const isVex = v => v === 'staff' || v === 'piano' || v === 'pianofull' || (v === 'bass' && !(state.song && state.song.instrument === 'bass'));
+  function activePreset() { return LY.find(state.layouts, state.activeLayout); }
+  /** 'ok' (made for this text) | 'soft' (text changed, same number of measures) | 'stale' (measure count changed or unknown) */
+  function presetState(p) {
+    if (!p || !LY.isStale(p, el.editor.value)) return 'ok';
+    let n = -1; try { n = LY.measureIndex(state.song).count; } catch (e) { n = -1; }
+    return p.measures != null && p.measures === n ? 'soft' : 'stale';
+  }
+  function layoutNames() { return state.layouts.layouts.map(l => l.name); }
+  function layoutSnap() { return { layouts: JSON.parse(JSON.stringify(state.layouts.layouts)), active: state.activeLayout }; }
+  /** fingerprint of the current text (MST-SPEC §14.3 based_on_sha) + its measure count (informative, kept in the preset) */
+  function layoutStamp() { let n = 0; try { n = LY.measureIndex(state.song || P.parse(el.editor.value)).count; } catch (e) { n = 0; } return { based_on_sha: LY.sha256(el.editor.value), measures: n }; }
+  function setLayoutsFrom(presets, active) {
+    const list = presets && Array.isArray(presets.layouts) ? presets.layouts.filter(l => l && l.name).map(l => LY.normalize(l)) : [];
+    state.layouts = { version: LY.VERSION, layouts: list };
+    state.activeLayout = active && list.some(l => l.name === active) ? active : null;
+    state.layoutsUnsaved = false;
+    fillLayoutSelect(); syncDensitySelect(); showLayoutSaved('');
+  }
+  /** the 排版 select: 原稿排版, the presets (⚠ = made for other content), ＋ 新增…, 管理… */
+  function fillLayoutSelect() {
+    const sel = $('#selLayout'); if (!sel) return;
+    sel.innerHTML = '';
+    const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); return o; };
+    add('', '原稿排版');
+    state.layouts.layouts.forEach(l => add('p:' + l.name, (presetState(l) === 'stale' ? '⚠ ' : '') + l.name));
+    add('__sep', '──────').disabled = true;
+    add('__new', '＋ 新增排版方案…');
+    add('__manage', '管理排版方案…');
+    sel.value = state.activeLayout ? 'p:' + state.activeLayout : '';
+    $('#optLayoutWrap').classList.toggle('on', !!state.activeLayout);
+  }
+  $('#selLayout').addEventListener('change', e => {
+    const v = e.target.value;
+    e.target.value = state.activeLayout ? 'p:' + state.activeLayout : '';
+    if (v === '__new') { openLayoutNew(); return; }
+    if (v === '__manage') { openLayoutManager(); return; }
+    setActiveLayout(v ? v.slice(2) : null);
+  });
+  /** a layouts change made here (switch, density, rename, …): one undo step (the score's Ctrl+Z), render, save */
+  function changeLayouts(fn, msg) {
+    const before = layoutSnap();
+    fn();
+    const after = layoutSnap();
+    if (window.MstEdit && window.MstEdit.recordLayout) window.MstEdit.recordLayout(before, after, msg);
+    afterLayoutsChange();
+  }
+  function afterLayoutsChange() {
+    if (window.MstEdit) window.MstEdit.clearSel();
+    fillLayoutSelect(); syncDensitySelect(); renderNow(); persistLayouts();
+    if ($('#mLayouts').classList.contains('open')) fillLayoutManager();
+  }
+  function setActiveLayout(name) {
+    if ((name || null) === state.activeLayout) return;
+    changeLayouts(() => { state.activeLayout = name || null; }, name ? `換成排版方案「${name}」` : '換成原稿排版');
+    toast(name ? `排版方案「${name}」（只換排版，文字沒變）` : '原稿排版：照 .mst 文字的換行');
+  }
+  /** replace the active preset (排版 tools) */
+  function putActivePreset(p) {
+    const i = state.layouts.layouts.findIndex(l => l.name === state.activeLayout);
+    if (i < 0) return;
+    const clean = LY.normalize(p); delete clean.wasFit; delete clean.wasAuto;
+    state.layouts.layouts[i] = clean;
+    afterLayoutsChange();
+  }
+  /** spacing as stored: only the knobs that differ from the default */
+  function spacingDiff(sp) { const d = R._.SPACING_DEFAULT, out = {}; Object.keys(sp || {}).forEach(k => { if (k in d && +sp[k] !== d[k]) out[k] = +sp[k]; }); return out; }
+  const uniqSorted = a => Array.from(new Set(a)).sort((x, y) => x - y);
+  /** a new preset. from: 'source' (the text's line breaks) | 'fill' | '2'…'6' (measures per row) | 'fit1' / 'fit2' (pages).
+   *  The rows of the chosen start are computed off-screen and frozen into breaks; fit presets stay dynamic. */
+  function makePreset(name, from, density) {
+    const text = el.editor.value, song = P.parse(text), vex = isVex(state.view);
+    const p = Object.assign({ name, density: 'auto', fit: null, breaks: [], page_breaks: [], spacing: {} }, layoutStamp());
+    if (from === 'fit1' || from === 'fit2') { p.fit = { pages: from === 'fit1' ? 1 : 2 }; p.density = density && density !== 'auto' ? +density : 'auto'; return p; }
+    const pages = R.render(song, Object.assign(renderOpts(), { layout: undefined, perLine: from, staffScale: density || 'auto' }));
+    p.breaks = uniqSorted((pages.rows || []).map(r => r.g).filter(g => g > 0));
+    p.density = vex ? (density && density !== 'auto' ? +density : (+pages.k || 0.85)) : (density && density !== 'auto' ? +density : 'auto');
+    return p;
+  }
+  /** add a preset and make it the active one (one undo step) */
+  function addPreset(p, msg) {
+    changeLayouts(() => { state.layouts.layouts.push(LY.normalize(p)); state.activeLayout = p.name; }, msg || `建立排版方案「${p.name}」`);
+  }
+  /** the preset as drawn now, for editing: fit → its rows, density and spacing; 自動 → the density chosen */
+  function frozenPreset() {
+    const p = activePreset(), lay = state.pages && state.pages.layout;
+    if (!p || !lay) return p;
+    if (!p.fit && (p.density !== 'auto' || lay.density == null)) return Object.assign({}, p); // jianpu etc.: no density to fix
+    const out = Object.assign({}, p, { wasFit: !!p.fit, wasAuto: !p.fit && p.density === 'auto' });
+    if (lay.density != null) out.density = lay.density;
+    if (p.fit) {
+      const ad = LY.adoptRows(lay.rows, p.page_breaks);
+      Object.assign(out, { fit: null, breaks: ad.starts, page_breaks: ad.pb, spacing: spacingDiff(lay.spacing) });
+    }
+    return out;
+  }
+  /** render a preset off-screen with the page's options (nothing on the page changes) → pages | null */
+  function trialLayout(preset) {
+    try { return R.render(P.parse(el.editor.value), Object.assign(renderOpts(), { layout: preset })); }
+    catch (e) { console.warn('trial render failed', e); return null; }
+  }
+  /* --- 密度 follows the active preset --- */
+  function syncDensitySelect() {
+    const sel = $('#selDensity'), p = activePreset();
+    sel.querySelectorAll('option[data-tmp]').forEach(o => o.remove());
+    const v = p ? (p.density === 'auto' ? 'auto' : String(p.density)) : state.density;
+    if (!Array.from(sel.options).some(o => o.value === v)) { const o = document.createElement('option'); o.value = v; o.dataset.tmp = '1'; o.textContent = Math.round(+v * 100) + '%'; sel.appendChild(o); }
+    sel.value = v;
+  }
+  /* --- the note above the score: which preset, pages, stale / rows that do not fit --- */
+  const BREAK_NAMES = { chordlyric: '行和弦歌詞', text: '行說明文字', ref: '個段落引用（>>）', staves: '行有第二聲部／TAB／鋼琴譜', rows: '處上下兩行歌詞段數不同', key: '個段落換調（@key）', wt: '行有翻譯（wt:）', overflow: '行歌詞比音符多', section: '個段落標題（這個視圖不跨段落接）' };
+  function densityLabel(k) { const o = Array.from($('#selDensity').options).find(x => !x.dataset.tmp && +x.value === +k); return o ? o.textContent.replace(/（.*）$/, '').trim() : Math.round(k * 100) + '%'; }
+  function showLayoutNote(pages) {
+    const box = $('#layoutNote'), auto = $('#selDensity option[value="auto"]');
+    const p = activePreset(), lay = p && pages && pages.layout;
+    if (auto) auto.textContent = lay && lay.auto && lay.density ? `自動（${densityLabel(lay.density)}）` : '自動';
+    box.innerHTML = ''; box.className = 'layout-note';
+    if (!lay) { box.hidden = true; return; }
+    const fmt = x => (Math.ceil(x * 10 - 1e-6) / 10).toFixed(1);
+    const parts = [];
+    const head = document.createElement('b'); head.textContent = `排版方案「${p.name}」`;
+    parts.push(lay.density ? `密度「${densityLabel(lay.density)}」` : '', `${pages.length} 頁`);
+    if (p.fit) {
+      const spName = ['', '行距稍緊', '行距較緊', '行距與頁邊最緊'][lay.spacingLevel] || '';
+      if (lay.one) parts.push(`縮成 ${p.fit.pages} 頁` + (spName ? `（${spName}）` : ''));
+      else {
+        const tight = lay.tried[lay.tried.length - 1] || { used: lay.used };
+        parts.push(`縮成 ${p.fit.pages} 頁做不到：最緊也要 ${fmt(tight.used)} 頁` + (lay.longest ? `，最長的一段「${lay.longest.name}」要 ${fmt(lay.longest.frac)} 頁` : ''));
+        const why = Object.keys(lay.breaks || {}).filter(k => lay.breaks[k] && BREAK_NAMES[k]).map(k => lay.breaks[k] + ' ' + BREAK_NAMES[k]);
+        if (why.length) parts.push('各自佔一行、不能接在一起的：' + why.join('、'));
+        box.classList.add('warn');
+      }
+    }
+    if (lay.forced.length) {
+      const f = lay.forced[0];
+      parts.push(`有 ${lay.forced.length} 行在這個密度放不下，畫面上被拆開了（第 ${f.g} 小節開始那一行${f.need ? `最少要 ${f.need}px，只有 ${f.avail}px` : ''}）：換緊一點的「密度」，或在「📐 排版」少放一小節`);
+      box.classList.add('warn');
+    }
+    const stale = presetState(p);
+    box.appendChild(head); box.appendChild(document.createTextNode('：' + parts.filter(Boolean).join('・') + '。只改排版、不改文字。'));
+    if (stale !== 'ok') {
+      // the text changed since the preset was made: a warning when the measure count changed (breaks may be off by
+      // some measures), a soft note when it is the same (e.g. a lyric fixed)
+      if (stale === 'stale') box.classList.add('warn');
+      const w = document.createElement('div'); w.className = 'stale' + (stale === 'soft' ? ' soft' : '');
+      w.textContent = (stale === 'soft' ? `內容改過（小節數一樣：${lay.count}），排版應該還對；` : '⚠ 內容改過，排版需要檢查：' + (p.measures != null ? `這個方案做的時候有 ${p.measures} 小節，現在 ${lay.count} 小節，換行可能錯位。` : '這個方案是照舊的內容做的，小節號可能對不上。')) + (lay.dropped ? `有 ${lay.dropped} 個換行點超過最後一小節，已略過。` : '');
+      const b = document.createElement('button'); b.className = 'btn small'; b.textContent = '已檢查，標記為最新';
+      b.title = '這個方案照現在的內容看過了：更新它的內容指紋（based_on_sha）';
+      b.addEventListener('click', () => markPresetChecked(p.name));
+      w.appendChild(b); box.appendChild(w);
+    }
+    box.hidden = false;
+  }
+  function markPresetChecked(name) {
+    changeLayouts(() => { const l = LY.find(state.layouts, name); if (l) Object.assign(l, layoutStamp()); }, `排版方案「${name}」標記為最新`);
+    toast(`排版方案「${name}」已標記為照目前的內容檢查過`);
+  }
+  /* --- saving: library songs save presets right away; others with 💾 儲存 (the song and its presets together) --- */
+  let layoutSaveT = null, layoutSavedT = null;
+  function showLayoutSaved(msg, warn) {
+    const s = $('#layoutSaved'); if (!s) return;
+    clearTimeout(layoutSavedT);
+    s.textContent = msg || ''; s.hidden = !msg; s.classList.toggle('warn', !!warn);
+    if (msg && !warn) layoutSavedT = setTimeout(() => { s.hidden = true; }, 2500);
+  }
+  function persistLayouts() {
+    clearTimeout(layoutSaveT);
+    if (!state.libId) {
+      state.layoutsUnsaved = state.layouts.layouts.length > 0 || state.activeLayout != null;
+      if (state.layoutsUnsaved) showLayoutSaved(STANDALONE ? '排版方案只留在這個頁面（離線檔不存排版）' : '排版方案還沒存：按「💾 儲存」把歌和排版一起存進曲庫', true);
+      return;
+    }
+    const id = state.libId, data = { version: LY.VERSION, layouts: state.layouts.layouts }, active = state.activeLayout;
+    layoutSaveT = setTimeout(async () => {
+      try { await API.library.setLayouts(id, data, active); if (state.libId === id) { state.layoutsUnsaved = false; showLayoutSaved('排版已儲存'); } }
+      catch (e) { showLayoutSaved('排版沒有存成功：' + (e.message || e), true); }
+    }, 400);
+  }
+  /* --- dialogs: 新增 / 管理 --- */
+  function openLayoutNew(from) {
+    if (!state.song || !el.editor.value.trim()) { toast('先開一首歌'); return; }
+    $('#layNewName').value = LY.uniqueName(from === 'source' ? '原稿換行' : '我的排版', layoutNames());
+    $('#layNewFrom').value = from || 'source';
+    const ds = $('#layNewDensity'); ds.innerHTML = '';
+    Array.from($('#selDensity').options).filter(o => !o.dataset.tmp).forEach(o => { const c = document.createElement('option'); c.value = o.value; c.textContent = o.value === 'auto' ? '自動' : o.textContent; ds.appendChild(c); });
+    const p = activePreset();
+    ds.value = p ? (p.density === 'auto' ? 'auto' : String(p.density)) : state.density;
+    if (!ds.value) ds.value = 'auto';
+    updateLayoutNewHint();
+    openModal('#mLayoutNew');
+    setTimeout(() => { $('#layNewName').focus(); $('#layNewName').select(); }, 30);
+  }
+  function updateLayoutNewHint() {
+    const from = $('#layNewFrom').value, vex = isVex(state.view);
+    $('#layNewDensityWrap').style.display = vex ? '' : 'none';
+    $('#layNewHint').textContent = (from === 'source' ? '用 .mst 文字現在的換行當起點（以前用換行工具改過文字的歌，可以把那個換行留成一個方案）。'
+      : from === 'fill' ? '同一段落的行接起來，照寬度換行。'
+        : /^fit/.test(from) ? '整首接起來（段落標題畫在該小節上方），從寬鬆到很緊湊找放得進的密度和行距；內容改了也會自動重新縮。在「📐 排版」調整後會改成固定換行。'
+          : `每行 ${from} 小節（段落開頭另起一行）。`) + (vex ? '' : ' 簡譜沒有密度：密度只在五線譜類視圖用。');
+  }
+  $('#layNewFrom').addEventListener('change', updateLayoutNewHint);
+  $('#layNewName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#layNewOk').click(); });
+  $('#layNewOk').addEventListener('click', () => {
+    const chk = LY.checkName($('#layNewName').value, layoutNames());
+    if (chk.error) { toast(chk.error); return; }
+    if (state.layouts.layouts.length >= 20) { toast('一首歌最多 20 個排版方案'); return; }
+    let p;
+    try { p = makePreset(chk.name, $('#layNewFrom').value, $('#layNewDensity').value); } catch (e) { toast('建立失敗：' + (e.message || e)); return; }
+    closeModal('#mLayoutNew');
+    addPreset(p);
+    toast(`已建立排版方案「${p.name}」（文字沒變）`);
+  });
+  /** 把目前的換行另存成排版方案: a preset from the text's own line breaks (for songs whose text was re-flowed before) */
+  function saveSourceAsPreset() {
+    if (!state.song || !el.editor.value.trim()) { toast('先開一首歌'); return; }
+    if (state.layouts.layouts.length >= 20) { toast('一首歌最多 20 個排版方案'); return; }
+    const p = makePreset(LY.uniqueName('原稿換行', layoutNames()), 'source', state.activeLayout ? 'auto' : state.density);
+    addPreset(p, `把目前的換行另存成「${p.name}」`);
+    toast(`已把目前的換行存成排版方案「${p.name}」`);
+  }
+  function openLayoutManager() { fillLayoutManager(); openModal('#mLayouts'); }
+  function fillLayoutManager() {
+    const list = $('#layList'); list.innerHTML = '';
+    const row = (name, info, acts, cls) => {
+      const d = document.createElement('div'); d.className = 'lay-item' + (cls ? ' ' + cls : '');
+      const t = document.createElement('div'); t.className = 't';
+      const b = document.createElement('b'); b.textContent = name; t.appendChild(b);
+      const sm = document.createElement('small'); sm.textContent = info; t.appendChild(sm);
+      d.appendChild(t); acts.forEach(a => a && d.appendChild(a)); list.appendChild(d);
+    };
+    const mk = (txt, fn, ghost, title) => { const b = document.createElement('button'); b.className = 'btn small' + (ghost ? ' ghost' : ''); b.textContent = txt; if (title) b.title = title; b.addEventListener('click', fn); return b; };
+    row('原稿排版', '.mst 文字自己的換行（唯讀）', [state.activeLayout ? mk('使用', () => setActiveLayout(null)) : null], state.activeLayout ? '' : 'active');
+    state.layouts.layouts.forEach(l => {
+      const stale = presetState(l) !== 'ok';
+      const info = [l.fit ? `縮成 ${l.fit.pages} 頁` : l.breaks.length ? `${l.breaks.length} 行` : '照寬度換行', l.density === 'auto' ? '密度自動' : `密度 ${densityLabel(l.density)}`, l.page_breaks.length ? `${l.page_breaks.length} 個換頁` : '', stale ? (presetState(l) === 'soft' ? '內容改過（小節數一樣）' : '⚠ 內容改過，排版需要檢查') : ''].filter(Boolean).join('・');
+      const del = mk('刪除', () => {
+        if (!confirm(`刪除排版方案「${l.name}」？\n（只刪排版，不動文字；刪了可以用 Ctrl+Z 復原）`)) return;
+        changeLayouts(() => { state.layouts.layouts = state.layouts.layouts.filter(x => x.name !== l.name); if (state.activeLayout === l.name) state.activeLayout = null; }, `刪除排版方案「${l.name}」`);
+        toast(`已刪除排版方案「${l.name}」`);
+      }, true);
+      row(l.name, info, [
+        state.activeLayout !== l.name ? mk('使用', () => setActiveLayout(l.name)) : null,
+        mk('改名', () => {
+          const v = prompt('新的名稱', l.name); if (v == null) return;
+          const chk = LY.checkName(v, layoutNames(), l.name); if (chk.error) { toast(chk.error); return; }
+          if (chk.name === l.name) return;
+          changeLayouts(() => { const x = LY.find(state.layouts, l.name); x.name = chk.name; if (state.activeLayout === l.name) state.activeLayout = chk.name; }, `改名「${l.name}」→「${chk.name}」`);
+        }),
+        mk('複製', () => {
+          if (state.layouts.layouts.length >= 20) { toast('一首歌最多 20 個排版方案'); return; }
+          const c = Object.assign(JSON.parse(JSON.stringify(l)), { name: LY.copyName(l.name, layoutNames()) });
+          changeLayouts(() => { state.layouts.layouts.push(c); }, `複製「${l.name}」`);
+        }),
+        stale ? mk('已檢查', () => markPresetChecked(l.name), false, '照現在的內容看過了：標記為最新') : null,
+        del,
+      ], state.activeLayout === l.name ? 'active' : '');
+    });
+    if (!state.layouts.layouts.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = '還沒有排版方案。按「＋ 新增排版方案…」，或在「📐 排版」模式直接調整（會先問要不要建立）。'; list.appendChild(p); }
+  }
+  $('#laySaveSource').addEventListener('click', () => { saveSourceAsPreset(); fillLayoutManager(); });
+  $('#layAddNew').addEventListener('click', () => { closeModal('#mLayouts'); openLayoutNew(); });
+  /** for edit.js (排版 tools): the active preset, snapshots for undo, create / freeze / put / trial */
+  const LAYOUT_API = {
+    active: activePreset,
+    snapshot: layoutSnap,
+    restore(s) { state.layouts = { version: LY.VERSION, layouts: JSON.parse(JSON.stringify(s.layouts)) }; state.activeLayout = s.active; afterLayoutsChange(); },
+    nextName: () => LY.uniqueName('我的排版', layoutNames()),
+    /** a preset from the rows drawn now (原稿排版 → 我的排版 N) */
+    createFromRows(name) {
+      if (state.layouts.layouts.length >= 20) { toast('一首歌最多 20 個排版方案'); return false; }
+      const pages = state.pages, rows = (pages && pages.rows) || [];
+      if (!rows.length) return false;
+      const vex = isVex(state.view);
+      const p = Object.assign({ name, density: vex ? (+pages.k || 0.85) : (state.density !== 'auto' ? +state.density : 'auto'), fit: null, breaks: uniqSorted(rows.map(r => r.g).filter(g => g > 0)), page_breaks: [], spacing: {} }, layoutStamp());
+      state.layouts.layouts.push(LY.normalize(p)); state.activeLayout = name;
+      afterLayoutsChange();
+      return true;
+    },
+    frozen: frozenPreset,
+    stamp: layoutStamp,
+    put: putActivePreset,
+    trial: trialLayout,
+  };
   /* ---------- modes ---------- */
   function setMode(mode) {
     if (!['edit', 'layout', 'verify', 'practice'].includes(mode)) mode = 'edit';
@@ -425,9 +683,12 @@
   el.optFingers.addEventListener('change', () => { state.fingers = el.optFingers.checked; renderNow(); });
   el.optLyrics.addEventListener('change', () => { state.lyrics = el.optLyrics.checked; renderNow(); });
   el.selZoom.addEventListener('change', () => { state.zoom = el.selZoom.value; applyZoom(); });
-  $('#selDensity').addEventListener('change', e => { state.density = e.target.value; renderNow(); });
-  $('#selPerLine').addEventListener('change', e => { state.perLine = e.target.value; lsSet('mst.perLine', state.perLine); renderNow(); });
-  (function () { const v = lsGet('mst.perLine'); if (v && $('#selPerLine option[value="' + v + '"]')) { state.perLine = v; $('#selPerLine').value = v; } })();
+  // 密度: the display density of 原稿排版, or (a preset is active) that preset's density — an undoable preset change
+  $('#selDensity').addEventListener('change', e => {
+    const v = e.target.value, p = activePreset();
+    if (!p) { state.density = v; renderNow(); return; }
+    changeLayouts(() => { const l = LY.find(state.layouts, p.name); if (l) l.density = v === 'auto' ? 'auto' : +v; }, `排版方案「${p.name}」密度改成「${v === 'auto' ? '自動' : densityLabel(v)}」`);
+  });
   $('#selChart').addEventListener('change', e => { state.chartStyle = e.target.value; renderNow(); });
   $('#selCapoMode').addEventListener('change', e => { state.capoMode = e.target.value; renderNow(); });
   /** the key the music actually sounds in (capo in 升音高 mode raises it) */
@@ -474,6 +735,7 @@
   /** open text in the editor; applies the file's v2 display hints (views, capo-mode, transpose-display) */
   function openSongText(text, view) {
     el.editor.value = text; state.libId = null; state.verified = null; state.savedText = null; state.key = ''; state.capo = 0; el.selCapo.value = '0'; state.sourceImages = [];
+    setLayoutsFrom(null, null);
     resetSongUndo();
     let hint = null;
     try { hint = P.parse(text); } catch (e) { hint = null; }
@@ -550,7 +812,7 @@
     async openResult(r) {
       const append = r.append && el.editor.value.trim();
       if (append) el.editor.value = el.editor.value.replace(/\s+$/, '') + '\n\n' + r.text;
-      else { el.editor.value = r.text; resetSongUndo(); }
+      else { el.editor.value = r.text; setLayoutsFrom(null, null); resetSongUndo(); }
       state.libId = append ? null : r.libId;
       state.sourceImages = append ? state.sourceImages.concat(r.images) : r.images;
       renderNow();
@@ -736,6 +998,7 @@
     openSongText(full.mst || full.text || '');
     state.libId = id; state.sourceImages = API.library.imageUrls(full, id);
     state.savedText = el.editor.value; setVerifiedFrom(verifiedFrom || full, el.editor.value);
+    setLayoutsFrom(full.layout_presets, full.active_layout); // 排版方案 + the one in use (MST-SPEC §14.3)
     renderNow();
   }
 
@@ -743,7 +1006,8 @@
   async function saveSong(quiet) {
     if (!state.song) return;
     const title = state.song.meta.title || '未命名';
-    const rec = { title, key: state.song.key.name, mst: el.editor.value, id: state.song.meta.id || undefined };
+    const rec = { title, key: state.song.key.name, mst: el.editor.value, id: state.song.meta.id || undefined,
+      layout_presets: { version: LY.VERSION, layouts: state.layouts.layouts }, active_layout: state.activeLayout }; // the song's 排版方案 go with it
     // only newly added images (data URLs) are uploaded; images already in the library are referenced by URL and kept server-side
     const imgs = state.sourceImages.filter(u => typeof u === 'string' && /^data:/.test(u)); const bytes = imgs.reduce((a, u) => a + u.length, 0);
     if (imgs.length && bytes < 900000) rec.images = imgs;
@@ -751,6 +1015,7 @@
       const r = await API.library.save(state.libId, rec);
       state.libId = r.id; state.savedText = rec.mst;
       setVerifiedFrom(r, rec.mst);
+      if (state.layoutsUnsaved) { state.layoutsUnsaved = false; showLayoutSaved('排版已儲存'); }
       if (quiet !== true) toast((r.source === 'api' ? `已存到曲庫：${title}` : `已存到本機曲庫（此瀏覽器）：${title}`) + (r.verified && r.verifiedStale ? '（人工檢查標記需要重新確認）' : ''));
       fillVerifyList(); updateTitleInfo();
     } catch (e) { toast('儲存失敗：' + (e.message || e)); if (quiet === true) throw e; }
@@ -1550,12 +1815,10 @@
     document.fonts && document.fonts.ready.then(() => scheduleRender(50));
   }
   boot();
-  window.MstApp = { state, renderNow, trialRender, loadTextFile, openSongText, saveSong, buildStandaloneHtml, exportPngPages, exportPdf, togglePractice, startPlayback, stopPlayback, exportAudio, currentPattern, setView, setMode, playFromMeasure, revealLine, enterFocus, exitFocus, get focus() { return { on: FOCUS.on, fs: FOCUS.fs, fit: FOCUS.fit, follow: FOCUS.follow, cue: FOCUS.cue, top: FOCUS.top, idle: document.body.classList.contains('fc-idle') }; }, get config() { return CFG; }, serialize: () => SER.serialize(state.song) };
+  window.MstApp = { state, renderNow, trialLayout, setActiveLayout, activePreset, makePreset, addPreset, saveSourceAsPreset, openLayoutNew, openLayoutManager, layoutApi: LAYOUT_API, loadTextFile, openSongText, saveSong, buildStandaloneHtml, exportPngPages, exportPdf, togglePractice, startPlayback, stopPlayback, exportAudio, currentPattern, setView, setMode, playFromMeasure, revealLine, enterFocus, exitFocus, get focus() { return { on: FOCUS.on, fs: FOCUS.fs, fit: FOCUS.fit, follow: FOCUS.follow, cue: FOCUS.cue, top: FOCUS.top, idle: document.body.classList.contains('fc-idle') }; }, get config() { return CFG; }, serialize: () => SER.serialize(state.song) };
   if (window.MstEdit) window.MstEdit.init({ editor: el.editor, renderNow, toast, pane: el.panePreview, getState: () => state, onIssueChange: () => { if (state.mode === 'verify') fillVerifyList(); },
-    // 排版: the density / per-line choices the layout tools may change (no render here — the caller renders once)
-    setDensity: v => { state.density = v; $('#selDensity').value = v; },
-    trialRender,
-    setPerLine: v => { state.perLine = v; $('#selPerLine').value = v; lsSet('mst.perLine', v); },
-    densityLevels: () => Array.from($('#selDensity').options).map(o => ({ value: o.value, name: o.textContent.trim() })) });
+    // 排版: the tools edit the active layout preset through this (never the text)
+    layouts: LAYOUT_API,
+    densityLevels: () => Array.from($('#selDensity').options).filter(o => !o.dataset.tmp).map(o => ({ value: o.value, name: o.textContent.replace(/（.*）$/, '').trim() })) });
   document.body.classList.add('mode-edit');
 })();
