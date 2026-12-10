@@ -107,6 +107,7 @@
     const tag = node.tagName.toLowerCase();
     if (tag === 'defs' || tag === 'title' || tag === 'desc' || tag === 'style') return;
     if (getProp(node, 'display', '') === 'none' || node.getAttribute('visibility') === 'hidden') return;
+    if (/(^|\s)(hits|marks|selbox|lyrange|noterange|caretmark)(\s|$)/.test(node.getAttribute('class') || '')) return; // editor overlays never go into PNG / PDF
     ctx.save();
     const tr = node.getAttribute('transform');
     if (tr) applyTransform(ctx, tr);

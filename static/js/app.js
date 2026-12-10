@@ -57,6 +57,16 @@
   /* ---------- parse + render ---------- */
   let renderTimer = null;
   function scheduleRender(delay) { clearTimeout(renderTimer); renderTimer = setTimeout(renderNow, delay === undefined ? 350 : delay); }
+  /** the options the page is rendered with (renderNow and the layout tools' off-screen trial render use the same) */
+  function renderOpts() {
+    const pat = (state.view === 'chords' || state.view === 'arp') ? viewPattern() : (state.view === 'tab' || state.view === 'bass' || state.view === 'pianofull') ? null : (state.practice && state.patternOnScore ? currentPattern() : null);
+    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: state.perLine, chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined };
+  }
+  /** render `text` at `density` off-screen (nothing on the page changes) → {splitSrc, k} | null when it cannot render */
+  function trialRender(text, density) {
+    try { const pages = R.render(P.parse(text), Object.assign(renderOpts(), { staffScale: density })); return { splitSrc: pages.splitSrc || [], k: pages.k, plan: pages.plan || [] }; }
+    catch (e) { console.warn('trial render failed', e); return null; }
+  }
   function renderNow() {
     if (!booted) return;
     state.text = el.editor.value;
@@ -69,8 +79,7 @@
     showWarnings(song.warnings);
     updateTitleInfo();
     updateViewAvailability(song);
-    const pat = (state.view === 'chords' || state.view === 'arp') ? viewPattern() : (state.view === 'tab' || state.view === 'bass' || state.view === 'pianofull') ? null : (state.practice && state.patternOnScore ? currentPattern() : null);
-    const opts = { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: state.perLine, chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined };
+    const opts = renderOpts();
     let pages;
     try { pages = R.render(song, opts); } catch (e) { console.error(e); el.status.textContent = '渲染錯誤：' + e.message; el.pages.innerHTML = ''; const d = document.createElement('div'); d.className = 'vf-missing'; d.textContent = '這個視圖無法顯示：' + e.message; el.pages.appendChild(d); return; }
     state.pages = pages;
@@ -112,10 +121,10 @@
   }
   /* ---------- modes ---------- */
   function setMode(mode) {
-    if (!['edit', 'verify', 'practice'].includes(mode)) mode = 'edit';
+    if (!['edit', 'layout', 'verify', 'practice'].includes(mode)) mode = 'edit';
     const prev = state.mode; state.mode = mode;
     $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-    document.body.classList.remove('mode-edit', 'mode-verify', 'mode-practice'); document.body.classList.add('mode-' + mode);
+    document.body.classList.remove('mode-edit', 'mode-layout', 'mode-verify', 'mode-practice'); document.body.classList.add('mode-' + mode);
     el.editor.readOnly = mode === 'practice';
     el.editor.title = mode === 'practice' ? '練習模式：頁面已鎖定，回到「編輯」才能改' : '';
     if (mode === 'practice' && !state.practice) togglePractice(true);
@@ -276,7 +285,7 @@
     const ln = caretLine();
     state.song.sections.forEach(sec => sec.lines.forEach(line => {
       if (line.type !== 'melody' || !(line.src === ln || line.lyrics.some(v => v.src === ln))) return;
-      line.measures.forEach(m => { if (!m._box) return; const b = m._box, svg = state.pages[b.page]; if (!svg) return; caretMarks.push(S.el('rect', { x: b.x0, y: b.top, width: b.x1 - b.x0, height: b.bottom - b.top, fill: 'none', stroke: 'rgba(26,111,214,.45)', 'stroke-dasharray': '4,3', rx: 3, 'pointer-events': 'none' }, svg)); });
+      line.measures.forEach(m => { if (!m._box) return; const b = m._box, svg = state.pages[b.page]; if (!svg) return; caretMarks.push(S.el('rect', { x: b.x0, y: b.top, width: b.x1 - b.x0, height: b.bottom - b.top, fill: 'none', stroke: 'rgba(26,111,214,.45)', 'stroke-dasharray': '4,3', rx: 3, 'pointer-events': 'none', class: 'caretmark' }, svg)); });
     }));
   }
   el.editor.addEventListener('scroll', () => { $('#gutter').scrollTop = el.editor.scrollTop; });
@@ -1237,7 +1246,12 @@
     document.fonts && document.fonts.ready.then(() => scheduleRender(50));
   }
   boot();
-  window.MstApp = { state, renderNow, loadTextFile, openSongText, saveSong, buildStandaloneHtml, exportPngPages, exportPdf, togglePractice, startPlayback, stopPlayback, exportAudio, currentPattern, setView, setMode, playFromMeasure, revealLine, get config() { return CFG; }, serialize: () => SER.serialize(state.song) };
-  if (window.MstEdit) window.MstEdit.init({ editor: el.editor, renderNow, toast, pane: el.panePreview, getState: () => state, onIssueChange: () => { if (state.mode === 'verify') fillVerifyList(); } });
+  window.MstApp = { state, renderNow, trialRender, loadTextFile, openSongText, saveSong, buildStandaloneHtml, exportPngPages, exportPdf, togglePractice, startPlayback, stopPlayback, exportAudio, currentPattern, setView, setMode, playFromMeasure, revealLine, get config() { return CFG; }, serialize: () => SER.serialize(state.song) };
+  if (window.MstEdit) window.MstEdit.init({ editor: el.editor, renderNow, toast, pane: el.panePreview, getState: () => state, onIssueChange: () => { if (state.mode === 'verify') fillVerifyList(); },
+    // 排版: the density / per-line choices the layout tools may change (no render here — the caller renders once)
+    setDensity: v => { state.density = v; $('#selDensity').value = v; },
+    trialRender,
+    setPerLine: v => { state.perLine = v; $('#selPerLine').value = v; lsSet('mst.perLine', v); },
+    densityLevels: () => Array.from($('#selDensity').options).map(o => ({ value: o.value, name: o.textContent.trim() })) });
   document.body.classList.add('mode-edit');
 })();

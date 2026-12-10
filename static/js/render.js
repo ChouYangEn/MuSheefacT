@@ -121,7 +121,7 @@
       squeeze = room / flexSum;
       widths = ws.map((w, i) => mins[i] + flex[i] * room / flexSum);
     }
-    return { widths, natural, scale, squeeze };
+    return { widths, natural, scale, squeeze, mins, minSum };
   }
 
   /** split a line with too many measures into several systems (fit threshold) */
@@ -157,11 +157,46 @@
     for (let c = 0; c < k; c++) { const size = Math.ceil((list.length - i) / (k - c)); out.push(list.slice(i, i + size)); i += size; }
     return out;
   }
-  function splitLine(line, availW, view, firstExtra) {
+  /** lyric syllables a verse has beyond its last note (parser: verse.extra, 「歌詞比音符多」): they are drawn in red after the
+   *  line's last barline, so the system that holds the line's last measure keeps room for them → {w, rows:[{vi, text}]} | null */
+  const OVERFLOW_PX = 12;
+  function lyricOverflow(line, measures) {
+    if (!line || !line.lyrics || !line.measures.length || (measures && measures[measures.length - 1] !== line.measures[line.measures.length - 1])) return null;
+    const rows = [];
+    line.lyrics.forEach((v, vi) => { if (v.extra && v.extra.length) rows.push({ vi, text: '⚠多：' + v.extra.map(s => s.text || (s.ext ? '-' : '_')).join(' ') }); });
+    if (!rows.length) return null;
+    let w = 0;
+    rows.forEach(r => { r.w = S.measure(r.text, OVERFLOW_PX, S.FONT_SANS); w = Math.max(w, r.w); });
+    return { w: Math.min(Math.round(w) + 12, Math.round(CONTENT_W * 0.45)), rows };
+  }
+  /** red, after the last barline, one row per verse; class lyric-overflow (the 驗證 list also flags 「歌詞比音符多」) */
+  function drawLyricOverflow(g, xBar, yOf, ov, line) {
+    ov.rows.forEach(r => {
+      const t = S.text(g, xBar + 6, yOf(r.vi), r.text, { size: OVERFLOW_PX, fill: '#c62828' });
+      if (t && t.setAttribute) {
+        t.setAttribute('class', 'lyric-overflow');
+        const tt = (typeof document !== 'undefined' && document.createElementNS) ? document.createElementNS('http://www.w3.org/2000/svg', 'title') : null;
+        if (tt) { tt.textContent = `第 ${r.vi + 1} 段歌詞比音符多 ${line.lyrics[r.vi].extra.length} 個字（.mst 第 ${line.lyrics[r.vi].src + 1} 行）`; t.appendChild(tt); }
+      }
+    });
+  }
+  /** the one-system fit test shared by splitLine (render) and lineFits (editor): same widths, same threshold.
+   *  ok = the renderer keeps the line on one system; need = px the line needs at least (max of the minimum widths and
+   *  natural × 72%), avail = px it gets (content width minus room for overflowing lyrics) */
+  const FIT_MIN = 0.72;
+  function fitLine(line, availW, view, firstExtra) {
     applyV2Needs(line, line.measures);
+    const ov = lyricOverflow(line, null);
+    const avail = availW - (ov ? ov.w : 0);
     const extras = line.measures.map((m, i) => (i === 0 ? firstExtra : 0));
-    const mw = measureWidths(line, availW, view, extras);
-    if ((mw.scale >= 0.72 && mw.squeeze > 0) || line.measures.length <= 1) return [line.measures];
+    const mw = measureWidths(line, avail, view, extras);
+    const ok = (mw.scale >= FIT_MIN && mw.squeeze > 0) || line.measures.length <= 1;
+    return { ok, mw, avail, overflow: ov, need: Math.ceil(Math.max(mw.minSum + 1, mw.natural * FIT_MIN)) };
+  }
+  function splitLine(line, availW, view, firstExtra) {
+    const f = fitLine(line, availW, view, firstExtra);
+    const mw = f.mw;
+    if (f.ok) return [line.measures];
     // split into k groups
     const k = Math.max(2, Math.ceil(1 / mw.scale));
     const per = Math.ceil(line.measures.length / k);
@@ -440,7 +475,9 @@
     const sub = { measures };
     const extras = measures.map((m, i) => (i === 0 ? firstExtra : 0));
     applyV2Needs(line, measures);
-    let mw = measureWidths(sub, CONTENT_W, 'staff', extras);
+    const ovf = lyricOverflow(line, measures);          // lyrics beyond the last note: room after the last barline
+    const availW = CONTENT_W - (ovf ? ovf.w : 0);
+    let mw = measureWidths(sub, availW, 'staff', extras);
     const keyName = dc.toKey.mode === 'minor' ? dc.toKey.name : dc.toKey.tonic;
     const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
     const LYRIC_PX = lyricPxFor(k);
@@ -575,8 +612,8 @@
       // keep the room already granted to other measures, add what the engraver still needs
       const hard = measures.map((m, i) => Math.max(hardPrev ? hardPrev[i] : 0, m._overflow > 0.5 ? mw.widths[i] + m._overflow + 6 : 0));
       const hardSum = hard.reduce((a, h, i) => a + Math.max(h, mw.widths[i] * 0.9), 0);
-      if (hardSum > CONTENT_W + 1 && measures.length > 1) { needsSplit = true; break; }
-      mw = measureWidths(sub, CONTENT_W, 'staff', extras, hard);
+      if (hardSum > availW + 1 && measures.length > 1) { needsSplit = true; break; }
+      mw = measureWidths(sub, availW, 'staff', extras, hard);
       hardPrev = hard;
       probe = build(STAFF.staveY, null);
     }
@@ -724,6 +761,7 @@
             if (opts.showLyrics !== false && n.lyric && n.lyric[0] && n.lyric[0].text) S.text(over, nx, lyricY, n.lyric[0].text, { size: 13, anchor: 'middle', fill: '#555' });
           });
         });
+        if (ovf && opts.showLyrics !== false) drawLyricOverflow(over, mw.widths.reduce((a, b) => a + b, 0), vi => lyricY + vi * STAFF.verseGap, ovf, line);
         // ottava (8va / 8vb) brackets, one run per line: the file keeps sounding pitch, the staff shows it an octave in and marks it
         {
           let run = null;
@@ -836,7 +874,8 @@
     const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
     applyV2Needs(line, measures);
     applyPatternNeeds(measures, opts.pattern, song, 14);
-    const mw = measureWidths(sub, CONTENT_W, 'jianpu', extras);
+    const ovf = lyricOverflow(line, measures);
+    const mw = measureWidths(sub, CONTENT_W - (ovf ? ovf.w : 0), 'jianpu', extras);
     return {
       h,
       draw(g, pageIdx, pageY) {
@@ -942,6 +981,7 @@
         });
         // v2 (echo voice) as small row above lyrics? drawn below main digits
         voiceList(line).forEach((vk, vi) => drawV2(g, line, measures, base, dc, mw, extras, lyricY0, line.voices ? line.voices[vk] : line.v2, vi));
+        if (ovf && opts.showLyrics !== false) drawLyricOverflow(g, x, vi => lyricY0 + vi * JP.verseGap, ovf, line);
       },
     };
   }
@@ -1312,8 +1352,8 @@
   function render(song, opts) {
     opts = opts || {};
     const view = opts.view || 'staff';
-    const vexView = view === 'staff' || view === 'piano' || view === 'pianofull' || (view === 'bass' && song.instrument !== 'bass');
-    if (!vexView) { curStaffK = 0.85; return renderOnce(song, opts).pages; }
+    const vexView = isVexView(song, view);
+    if (!vexView) { curStaffK = 0.85; return renderOnce(song, Object.assign({}, opts, { staffScale: 0.85 })).pages; } // density is a staff setting
     if (!(global.Vex && global.Vex.Flow)) throw new Error('VexFlow 未載入（五線譜類視圖無法顯示；請檢查網路或執行 scripts/fetch_vendor.py）');
     if (opts.staffScale && opts.staffScale !== 'auto') { curStaffK = +opts.staffScale; return renderOnce(song, Object.assign({}, opts, { staffScale: curStaffK })).pages; }
     let best = null;
@@ -1327,7 +1367,9 @@
   }
   function renderOnce(song, opts) {
     const view = opts.view || 'staff';
-    const stats = { lines: 0, splits: 0 };
+    // splitSrc: .mst rows of the melody lines drawn on more than one system; plan: per melody line (照原稿) whether the width
+    // model (splitLine) split it — what lineFits predicts — and whether the engraver had to split it afterwards (needsSplit)
+    const stats = { lines: 0, splits: 0, splitSrc: [], plan: [] };
     const dc = displayCtx(song, opts);
     prepass(song);
     // precompute chord labels for width estimation
@@ -1383,7 +1425,9 @@
         const nPer = perLine && perLine !== 'fill' ? Math.max(1, +perLine) : 0;
         const groups = nPer ? chunkEven(line.measures, nPer)
           : splitLine(line, CONTENT_W, STAFF_VIEWS[view] ? 'staff' : (view === 'jianpu' ? 'jianpu' : 'jianpu'), firstExtra);
-        if (line.measures.length > 1) { stats.lines++; if (groups.length > 1) stats.splits++; }
+        if (line.measures.length > 1) { stats.lines++; if (groups.length > 1) { stats.splits++; if (!perLine) stats.splitSrc.push(line.src); } }
+        const planRow = perLine ? null : { src: line.src, n: line.measures.length, split: groups.length > 1, engraver: false };
+        if (planRow) stats.plan.push(planRow);
         let gi = 0;
         // line / section strum: / arp: overrides (v2 §7.4) when the app asks for the file's own pattern
         const lp = (view === 'chords' || view === 'arp') && opts.linePattern ? opts.linePattern(line, sec) : null;
@@ -1392,7 +1436,8 @@
           const ctx = { dc, opts: lopts, isSongStart, sectionName: first && gi === 0 ? secName : '', state };
           const blk = VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx));
           if (blk.needsSplit && measures.length > 1 && depth < 3) {
-            if (depth === 0 && groups.length === 1) stats.splits++;
+            if (planRow && !planRow.engraver) { planRow.engraver = true; planRow.over = measures.map(m => ({ mi: line.measures.indexOf(m), px: Math.round(m._overflow || 0) })).filter(o => o.px > 0); }
+            if (depth === 0 && groups.length === 1) { stats.splits++; if (!perLine) stats.splitSrc.push(line.src); }
             const half = Math.ceil(measures.length / 2);
             emit(measures.slice(0, half), depth + 1); emit(measures.slice(half), depth + 1);
             return;
@@ -1411,35 +1456,59 @@
     if (f) blocks.push(f);
     const pages = placeBlocks(blocks);
     pages.k = opts.staffScale;
+    pages.splitSrc = stats.splitSrc;
+    pages.plan = stats.plan;
     return { pages, stats };
   }
 
-  /** would this melody line fit on one system without the renderer splitting it (照原稿)? Same width model and
-   *  threshold as splitLine, at the given view / engraving scale (opts.staffScale: the scale of the current render).
-   *  → {ok, scale (natural fit factor), squeeze (0 = even the minimum widths overflow), min, view} */
+  /** would this melody line fit on one system without the renderer splitting it (照原稿)? Same inputs as renderOnce →
+   *  splitLine: the view's width model ('staff' for the staff-type views, otherwise the jianpu model), the engraving scale
+   *  the page renders with (opts.staffScale: a number — for 'auto' pass the scale the current render chose, pages.k), chord
+   *  labels as renderOnce estimates them, clef + key signature of the section (+ time signature on the first system).
+   *  Views that never split a melody line (flow chord chart) always fit.
+   *  → {ok, scale (natural fit factor), squeeze (0 = even the minimum widths overflow), min, view, k, need (px the line
+   *     needs at least), avail (px it gets), widest: {mi, w} (widest measure at its minimum), word: {text, w} (widest syllable)} */
   function lineFits(song, line, opts) {
     opts = opts || {};
     const view = opts.view || 'staff';
     const STAFF_VIEWS = { staff: 1, piano: 1, pianofull: 1, bass: 1 };
+    const k = isVexView(song, view) && +opts.staffScale > 0 ? +opts.staffScale : 0.85;
+    const base = { ok: true, scale: 1, squeeze: 1, min: FIT_MIN, view, k, need: 0, avail: CONTENT_W, widest: null, word: null };
+    if (!line || line.type !== 'melody' || line.measures.length <= 1) return base;
+    if ((view === 'chords' && (opts.chartStyle === 'flow' || !VIEWS.chart)) || (view === 'arp' && !VIEWS.arp)) return base;
     const kind = STAFF_VIEWS[view] ? 'staff' : 'jianpu';
-    const k = +opts.staffScale > 0 ? +opts.staffScale : 0.85;
     const sec = song.sections.find(s => s.lines.includes(line)) || null;
-    const dc = displayCtx(song, opts, sec && sec.key ? sec : null);
+    const dc = displayCtx(song, opts);                             // renderOnce labels chords with the song's context …
+    const sdc = sec && sec.key ? displayCtx(song, opts, sec) : dc;  // … and draws the section's key signature
     line.measures.forEach(m => m.chords.forEach(c => { c._label = dc.label(c.parsed); }));
-    let first = null;
-    for (const s of song.sections) { first = s.lines.find(l => l.type !== 'text' && l.type !== 'raw'); if (first) break; }
-    const firstExtra = STAFF_VIEWS[view] ? Math.round((62 + (first === line ? 24 : 0) + Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0) * 9) * k) : 0;
+    const firstExtra = STAFF_VIEWS[view] ? Math.round((62 + (firstSystemLine(song, view) === line ? 24 : 0) + Math.abs(T.KEY_SIG_SHARPS[sdc.toKey.relMajor.tonic] || 0) * 9) * k) : 0;
     const saved = curStaffK;
     curStaffK = kind === 'staff' ? k : 0.85;
     try {
-      applyV2Needs(line, line.measures);
-      const mw = measureWidths(line, CONTENT_W, kind, line.measures.map((m, i) => (i === 0 ? firstExtra : 0)));
-      return { ok: (mw.scale >= 0.72 && mw.squeeze > 0) || line.measures.length <= 1, scale: mw.scale, squeeze: mw.squeeze, min: 0.72, view };
+      const f = fitLine(line, CONTENT_W, kind, firstExtra);
+      const mw = f.mw;
+      let widest = null, word = null;
+      mw.mins.forEach((w, mi) => { if (!widest || w > widest.w) widest = { mi, w: Math.round(w) }; });
+      line.measures.forEach((m, mi) => m.notes.forEach(n => (n.lyric || []).forEach(l => { if (l && l.text && n._slot) { const w = n._slot.min; if (!word || w > word.w) word = { text: l.text, w: Math.round(w), mi }; } })));
+      return { ok: f.ok, scale: mw.scale, squeeze: mw.squeeze, min: FIT_MIN, view, k, need: f.need, avail: Math.floor(f.avail), widest, word };
     } finally { curStaffK = saved; }
+  }
+  function isVexView(song, view) { return view === 'staff' || view === 'piano' || view === 'pianofull' || (view === 'bass' && song.instrument !== 'bass'); }
+  /** the line renderOnce draws as the song's first system (isSongStart → time signature): the first melody line with
+   *  measures, or a chord-lyric / melody-less line when this view draws those as systems (text, >> and raw lines don't count) */
+  function firstSystemLine(song, view) {
+    const impl = VIEWS[view] || null;
+    for (const s of song.sections) for (const l of s.lines) {
+      if (l.type === 'chordlyric') { if (impl && impl.chordLine) return l; continue; }
+      if (l.type !== 'melody') continue;
+      if (l.standalone || !l.measures.length) { if (impl && impl.standalone) return l; continue; }
+      return l;
+    }
+    return null;
   }
 
   const VIEWS = {};
   function registerView(name, impl) { VIEWS[name] = impl; }
   const measureTicks = (t) => t.num * (Q * 4 / t.den);
-  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
+  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
 })(typeof window !== 'undefined' ? window : globalThis);
