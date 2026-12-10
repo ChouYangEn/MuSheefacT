@@ -278,7 +278,8 @@ def client():
 def test_api_export_import_layouts(client, song):
     r = client.get("/api/library/test-song/export.mstz")
     assert r.status_code == 200 and r.mimetype == "application/zip" and r.data[:2] == b"PK"
-    assert ".mstz" in r.headers["Content-Disposition"]
+    cd = r.headers["Content-Disposition"]
+    assert 'filename="test-song.mstz"' in cd and "filename*=UTF-8''%E6%B8%AC" in cd   # id fallback + UTF-8 title
     assert P.read_package(r.data)["text"] == SONG
     assert client.get("/api/library/nope/export.mstz").status_code == 404
     up = client.post("/api/library/import", data={"file": (io.BytesIO(r.data), "song.mstz")},

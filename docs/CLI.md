@@ -96,6 +96,16 @@ mst data add-chord "Bm7 = x24232 f=x13121 [b=1]"
 mst serve [--port N] [--host H] [--no-browser]
 ```
 
+歌曲包 `.mstz`（一首歌的內容＋排版＋原稿圖片，ZIP；格式見 MST-SPEC §14）：
+
+```text
+mst lib export ID [-o OUT.mstz]          曲庫的一首 → .mstz（預設 <id>.mstz）
+mst lib import FILE.mstz|FILE.mst         匯入成曲庫新的一首；id 被占用就換新 id（-2、-3），不覆蓋；壞包 exit 1
+mst pack ID|FOLDER [-o OUT.mstz]          曲庫 id 或歌曲資料夾（含 content.mst）→ .mstz；同樣的資料打包結果位元組相同
+mst unpack FILE.mstz [--to DIR] [--force] 驗證（路徑、sha256、格式、大小上限）後解成歌曲資料夾（預設 FILE 旁同名資料夾；
+                                          資料夾已存在且不是空的要 --force）；不安全／壞掉的包 exit 1、什麼都不寫
+```
+
 `mst lib path [--json]` 顯示曲庫實際所在（預設 `{documents}/MuSheefacT/library`，即「文件」資料夾；`config paths.library` 可改）；`mst lib list` 第一行也會印出位置。
 
 ## 更新與資料調整
@@ -113,8 +123,8 @@ mst upgrade FILE [-i | -o OUT] [--normalize]
 
 ```bash
 mst update --check              # 目前版本 0.2.0 / 最新版本 0.2.0（來源：source）/ 已經是最新版本。
-mst migrate --dry-run           # （試跑）library v1→v2：曲庫索引：每首加指紋 sha… 列出每首會改什麼
-mst migrate --status            # library: v2 / 目前 v2；config: —（沒有資料）/ 目前 v2
+mst migrate --dry-run           # （試跑）library v2→v3：曲庫改成每首一個資料夾… 列出每首會改什麼
+mst migrate --status            # library: v2 / 目前 v3（待調整 1 步）；config: —（沒有資料）/ 目前 v2
 mst upgrade old.mst -i          # 已升級 old.mst（原檔備份 old.mst.bak）
 ```
 

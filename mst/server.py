@@ -420,8 +420,12 @@ def _register_library(app: Flask) -> None:
         if not r:
             abort(404, description=f"曲庫沒有 {sid}")
         data, m = r
-        return send_file(io.BytesIO(data), mimetype="application/zip", as_attachment=True,
-                         download_name=_download_name(str(m.get("title") or ""), m["id"]), max_age=0)
+        resp = send_file(io.BytesIO(data), mimetype="application/zip", max_age=0)
+        from urllib.parse import quote
+        name = _download_name(str(m.get("title") or ""), m["id"])
+        # ASCII fallback = the id (werkzeug would strip a Chinese title down to ".mstz")
+        resp.headers["Content-Disposition"] = f"attachment; filename=\"{m['id'] if m['id'].isascii() else 'song'}.mstz\"; filename*=UTF-8''{quote(name)}"
+        return resp
 
     @app.post("/api/library/import")
     def lib_import():  # type: ignore[no-untyped-def]
