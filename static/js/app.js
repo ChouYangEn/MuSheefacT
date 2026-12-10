@@ -127,6 +127,12 @@
   const LY = window.MstLayouts;
   const isVex = v => v === 'staff' || v === 'piano' || v === 'pianofull' || (v === 'bass' && !(state.song && state.song.instrument === 'bass'));
   function activePreset() { return LY.find(state.layouts, state.activeLayout); }
+  /** 'ok' (made for this text) | 'soft' (text changed, same number of measures) | 'stale' (measure count changed or unknown) */
+  function presetState(p) {
+    if (!p || !LY.isStale(p, el.editor.value)) return 'ok';
+    let n = -1; try { n = LY.measureIndex(state.song).count; } catch (e) { n = -1; }
+    return p.measures != null && p.measures === n ? 'soft' : 'stale';
+  }
   function layoutNames() { return state.layouts.layouts.map(l => l.name); }
   function layoutSnap() { return { layouts: JSON.parse(JSON.stringify(state.layouts.layouts)), active: state.activeLayout }; }
   /** fingerprint of the current text (MST-SPEC §14.3 based_on_sha) + its measure count (informative, kept in the preset) */
@@ -144,7 +150,7 @@
     sel.innerHTML = '';
     const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); return o; };
     add('', '原稿排版');
-    state.layouts.layouts.forEach(l => add('p:' + l.name, (LY.isStale(l, el.editor.value) ? '⚠ ' : '') + l.name));
+    state.layouts.layouts.forEach(l => add('p:' + l.name, (presetState(l) === 'stale' ? '⚠ ' : '') + l.name));
     add('__sep', '──────').disabled = true;
     add('__new', '＋ 新增排版方案…');
     add('__manage', '管理排版方案…');
@@ -206,7 +212,7 @@
   function frozenPreset() {
     const p = activePreset(), lay = state.pages && state.pages.layout;
     if (!p || !lay) return p;
-    if (!p.fit && p.density !== 'auto') return Object.assign({}, p);
+    if (!p.fit && (p.density !== 'auto' || lay.density == null)) return Object.assign({}, p); // jianpu etc.: no density to fix
     const out = Object.assign({}, p, { wasFit: !!p.fit, wasAuto: !p.fit && p.density === 'auto' });
     if (lay.density != null) out.density = lay.density;
     if (p.fit) {
@@ -257,13 +263,14 @@
       parts.push(`有 ${lay.forced.length} 行在這個密度放不下，畫面上被拆開了（第 ${f.g} 小節開始那一行${f.need ? `最少要 ${f.need}px，只有 ${f.avail}px` : ''}）：換緊一點的「密度」，或在「📐 排版」少放一小節`);
       box.classList.add('warn');
     }
-    const stale = LY.isStale(p, el.editor.value);
+    const stale = presetState(p);
     box.appendChild(head); box.appendChild(document.createTextNode('：' + parts.filter(Boolean).join('・') + '。只改排版、不改文字。'));
-    if (stale) {
-      box.classList.add('warn');
-      const w = document.createElement('div'); w.className = 'stale';
-      const same = p.measures != null && p.measures === lay.count;
-      w.textContent = '⚠ 內容改過，排版需要檢查：' + (same ? `這個方案是照舊的內容做的（小節數一樣：${lay.count}）。` : p.measures != null ? `這個方案做的時候有 ${p.measures} 小節，現在 ${lay.count} 小節，換行可能錯位。` : '這個方案是照舊的內容做的，小節號可能對不上。') + (lay.dropped ? `有 ${lay.dropped} 個換行點超過最後一小節，已略過。` : '');
+    if (stale !== 'ok') {
+      // the text changed since the preset was made: a warning when the measure count changed (breaks may be off by
+      // some measures), a soft note when it is the same (e.g. a lyric fixed)
+      if (stale === 'stale') box.classList.add('warn');
+      const w = document.createElement('div'); w.className = 'stale' + (stale === 'soft' ? ' soft' : '');
+      w.textContent = (stale === 'soft' ? `內容改過（小節數一樣：${lay.count}），排版應該還對；` : '⚠ 內容改過，排版需要檢查：' + (p.measures != null ? `這個方案做的時候有 ${p.measures} 小節，現在 ${lay.count} 小節，換行可能錯位。` : '這個方案是照舊的內容做的，小節號可能對不上。')) + (lay.dropped ? `有 ${lay.dropped} 個換行點超過最後一小節，已略過。` : '');
       const b = document.createElement('button'); b.className = 'btn small'; b.textContent = '已檢查，標記為最新';
       b.title = '這個方案照現在的內容看過了：更新它的內容指紋（based_on_sha）';
       b.addEventListener('click', () => markPresetChecked(p.name));
@@ -351,8 +358,8 @@
     const mk = (txt, fn, ghost, title) => { const b = document.createElement('button'); b.className = 'btn small' + (ghost ? ' ghost' : ''); b.textContent = txt; if (title) b.title = title; b.addEventListener('click', fn); return b; };
     row('原稿排版', '.mst 文字自己的換行（唯讀）', [state.activeLayout ? mk('使用', () => setActiveLayout(null)) : null], state.activeLayout ? '' : 'active');
     state.layouts.layouts.forEach(l => {
-      const stale = LY.isStale(l, el.editor.value);
-      const info = [l.fit ? `縮成 ${l.fit.pages} 頁` : l.breaks.length ? `${l.breaks.length} 行` : '照寬度換行', l.density === 'auto' ? '密度自動' : `密度 ${densityLabel(l.density)}`, l.page_breaks.length ? `${l.page_breaks.length} 個換頁` : '', stale ? '⚠ 內容改過，排版需要檢查' : ''].filter(Boolean).join('・');
+      const stale = presetState(l) !== 'ok';
+      const info = [l.fit ? `縮成 ${l.fit.pages} 頁` : l.breaks.length ? `${l.breaks.length} 行` : '照寬度換行', l.density === 'auto' ? '密度自動' : `密度 ${densityLabel(l.density)}`, l.page_breaks.length ? `${l.page_breaks.length} 個換頁` : '', stale ? (presetState(l) === 'soft' ? '內容改過（小節數一樣）' : '⚠ 內容改過，排版需要檢查') : ''].filter(Boolean).join('・');
       const del = mk('刪除', () => {
         if (!confirm(`刪除排版方案「${l.name}」？\n（只刪排版，不動文字；刪了可以用 Ctrl+Z 復原）`)) return;
         changeLayouts(() => { state.layouts.layouts = state.layouts.layouts.filter(x => x.name !== l.name); if (state.activeLayout === l.name) state.activeLayout = null; }, `刪除排版方案「${l.name}」`);

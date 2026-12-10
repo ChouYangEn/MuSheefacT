@@ -393,6 +393,7 @@ body.fc-idle .focusbar{opacity:0;pointer-events:none}
 .layout-note.warn{border-color:#e0b25a;background:#fff7e6}
 .layout-note[hidden]{display:none}
 .layout-note .stale{margin-top:4px;color:#7a4a00}
+.layout-note .stale.soft{color:var(--ink-soft)}
 .layout-note .stale .btn{margin-left:8px}
 .lay-form{display:flex;flex-direction:column;gap:8px;margin:10px 0}
 .lay-form label{display:flex;gap:8px;align-items:center}
