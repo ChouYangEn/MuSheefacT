@@ -14,6 +14,8 @@
   const EMBED = document.getElementById('mst-embedded');
 
   const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'shape', jianpuDo: 'movable', pages: [], dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
+  /* 純享 (focus) mode: full-screen practice, see the ---------- focus ---------- section */
+  const FOCUS = { on: false, fs: false, fit: 'width', follow: true, followT: null, idleT: null, cue: null, boxes: null, top: false };
   const el = {
     paneEditor: $('#paneEditor'), editor: $('#editor'), pages: $('#pages'), warnings: $('#warnings'), status: $('#status'), info: $('#editorInfo'),
     selKey: $('#selKey'), selCapo: $('#selCapo'), selChordStyle: $('#selChordStyle'), selZoom: $('#selZoom'),
@@ -24,7 +26,7 @@
 
   /* ---------- helpers ---------- */
   let toastT = null;
-  function toast(msg, ms) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2600); }
+  function toast(msg, ms, inFocus) { if (FOCUS.on && !inFocus) return; const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2600); }
   function openModal(id) { $(id).classList.add('open'); }
   function closeModal(id) { $(id).classList.remove('open'); }
   $$('.modal-bg').forEach(m => { m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }); $$('[data-close]', m).forEach(b => b.addEventListener('click', () => m.classList.remove('open'))); });
@@ -156,6 +158,7 @@
     document.body.classList.remove('mode-edit', 'mode-layout', 'mode-verify', 'mode-practice'); document.body.classList.add('mode-' + mode);
     el.editor.readOnly = mode === 'practice';
     el.editor.title = mode === 'practice' ? '練習模式：頁面已鎖定，回到「編輯」才能改' : '';
+    if (mode !== 'practice' && FOCUS.on) exitFocus();
     if (mode === 'practice' && !state.practice) togglePractice(true);
     else if (mode !== 'practice' && state.practice) togglePractice(false);
     else renderNow();
@@ -373,8 +376,13 @@
   function applyZoom() {
     const z = state.zoom;
     const paneW = el.panePreview.clientWidth;
-    const avail = paneW - (window.innerWidth <= 860 ? 16 : 36);
-    const scale = z === 'fit' ? Math.min(1.4, avail / R.PAGE.w) : parseFloat(z);
+    const pcs = FOCUS.on ? getComputedStyle(el.panePreview) : null;
+    const avail = paneW - (FOCUS.on ? (parseFloat(pcs.paddingLeft) || 0) + (parseFloat(pcs.paddingRight) || 0) : window.innerWidth <= 860 ? 16 : 36);
+    let scale = z === 'fit' ? Math.min(1.4, avail / R.PAGE.w) : parseFloat(z);
+    if (FOCUS.on) { // 純享: fit the width (capped), or a whole page in the viewport
+      const fitW = avail / R.PAGE.w;
+      scale = FOCUS.fit === 'page' ? Math.min(fitW, (el.panePreview.clientHeight - 16) / R.PAGE.h) : Math.min(1.8, fitW);
+    }
     el.pages.style.transformOrigin = 'top left';
     el.pages.style.transform = `scale(${scale})`;
     el.pages.style.width = R.PAGE.w + 'px';
@@ -994,7 +1002,7 @@
     if (PR.player.running) PR.stop();
     startPlayback(pm ? pm.start : undefined);
   }
-  function setBpmUi(v) { v = Math.max(30, Math.min(240, Math.round(v))); el.inpBpm.value = v; el.rngBpm.value = v; PR.setBpm(v); }
+  function setBpmUi(v) { v = Math.max(30, Math.min(240, Math.round(v))); el.inpBpm.value = v; el.rngBpm.value = v; PR.setBpm(v); if (FOCUS.on) syncFocusBar(); }
   el.inpBpm.addEventListener('change', () => { el.inpBpm.dataset.touched = '1'; setBpmUi(+el.inpBpm.value || 80); });
   el.rngBpm.addEventListener('input', () => { el.inpBpm.dataset.touched = '1'; setBpmUi(+el.rngBpm.value); });
   let taps = [];
@@ -1021,15 +1029,16 @@
     if (v !== '') { const secs = tl.sections.filter(s => String(s.si) === v); if (secs.length) return { from: secs[0].startTick, to: secs[0].endTick }; } // first run of that section
     return { from: 0, to: tl.total };
   }
-  function startPlayback(fromTick) {
+  /** opt.countIn: force the count-in on/off (still only if 預備拍 is checked); default: only when starting from the range start */
+  function startPlayback(fromTick, opt) {
     if (!state.song) return;
     A.unlock();
     const tl = buildTl();
-    if (!tl.played.length) { toast('這份譜沒有可以播放的小節'); return; }
+    if (!tl.played.length) { toast('這份譜沒有可以播放的小節', 0, true); return; }
     const r = rangeOf(tl);
     const start = fromTick != null && fromTick >= r.from && fromTick < r.to ? fromTick : r.from;
     PR.start(state.song, tl, {
-      bpm: +el.inpBpm.value || 80, startTick: start, loopFrom: r.from, endTick: r.to, loop: $('#optLoop').checked, countIn: $('#optCountIn').checked && fromTick == null,
+      bpm: +el.inpBpm.value || 80, startTick: start, loopFrom: r.from, endTick: r.to, loop: $('#optLoop').checked, countIn: $('#optCountIn').checked && (opt && opt.countIn != null ? !!opt.countIn : fromTick == null),
       metro: $('#optMetro').checked, chord: $('#optChordSound').checked, melody: $('#optMelody').checked, tone: $('#selTone').value, capo: state.capo, customChords: state.song.meta.chords,
       cursorCb: drawCursor, onStop: () => { el.btnPlay.textContent = '▶ 播放'; el.btnPlay.classList.remove('on'); el.practiceNote.textContent = ''; },
     });
@@ -1076,7 +1085,7 @@
   function drawCursor(cur) {
     if (!cur) { clearCursor(); return; }
     if (cur.countIn) { const f = Math.max(0, Math.min(1, cur.frac || 0)); el.practiceNote.textContent = '預備拍 ' + '●'.repeat(Math.min(8, Math.floor(f * 4) + 1)); return; }
-    const loc = PR.locate(PR.player.tl, cur.tick);
+    const loc = PR.locate(cur.tl || PR.player.tl, cur.tick);
     if (!loc) return;
     const svg = state.pages[loc.page]; if (!svg) return;
     if (!cursorEls.length || cursorEls[0].ownerSVGElement !== svg) {
@@ -1089,6 +1098,8 @@
     r.setAttribute('x', loc.x - 1.5); r.setAttribute('y', loc.sysTop); r.setAttribute('height', loc.sysH);
     if (loc.pm && loc.pm.m && loc.pm.m.m) { /* measure highlight */ }
     const sysKey = loc.page + ':' + Math.round(loc.sysTop);
+    if (FOCUS.on) focusCursor(svg, loc, r, bar);
+    else bar.setAttribute('width', 0);
     if (sysKey !== lastSys) { lastSys = sysKey; scrollToSystem(svg, loc); }
     const pm = loc.pm;
     const chordAt = pm.chordAt ? pm.chordAt.filter(c => pm.start + c.tick <= cur.tick).pop() : null;
@@ -1099,8 +1110,244 @@
     const scale = parseFloat((el.pages.style.transform.match(/scale\(([\d.]+)\)/) || [0, 1])[1]) || 1;
     const top = svg.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop + loc.sysTop * scale;
     const bottom = top + loc.sysH * scale;
+    if (FOCUS.on) { // 純享: page-turn so the playing system sits in the upper-middle; paused while the player scrolls by hand
+      if (!FOCUS.follow) return;
+      const h = pane.clientHeight;
+      if (FOCUS.fit === 'page') { // whole pages: turn to the page of the playing system
+        const pageTop = svg.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - 8;
+        if (Math.abs(pane.scrollTop - pageTop) > 4 && (top < pane.scrollTop || bottom > pane.scrollTop + h)) pane.scrollTo({ top: Math.max(0, pageTop), behavior: 'smooth' });
+        return;
+      }
+      if (top < pane.scrollTop + h * 0.06 || bottom > pane.scrollTop + h * 0.62) pane.scrollTo({ top: Math.max(0, top - h * 0.2), behavior: 'smooth' });
+      return;
+    }
     if (top < pane.scrollTop + 10 || bottom > pane.scrollTop + pane.clientHeight - 10) pane.scrollTo({ top: Math.max(0, top - 40), behavior: 'smooth' });
   }
+
+  /* ---------- 純享 (focus) mode: full-screen practice on top of 練習 ----------
+     Only the score + a slim auto-hiding control strip. Uses the 練習 bar's settings (tempo, range, loop, count-in,
+     metronome, sounds, pattern) as they are; clicking a measure plays from there; the cursor's system is kept in the
+     upper-middle unless the player scrolls by hand. */
+  const fx = { bar: $('#focusBar'), play: $('#fcPlay'), bpm: $('#fcBpm'), loop: $('#fcLoop'), range: $('#fcRange'), metro: $('#fcMetro'), fit: $('#fcFit'), note: $('#fcNote') };
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  /** re-scale without losing the place: the page at the top edge stays there (snapPage: its top edge, for fit-page) */
+  function keepScrollPlace(fn, snapPage) {
+    const P = el.panePreview, top0 = P.getBoundingClientRect().top;
+    let idx = -1, frac = 0, off = 0;
+    state.pages.forEach((svg, i) => { const r = svg.getBoundingClientRect(); if (idx < 0 && r.bottom > top0 + 1) { idx = i; frac = Math.max(0, (top0 - r.top) / (r.height || 1)); off = Math.max(0, r.top - top0); } });
+    fn();
+    if (idx < 0) return;
+    const r = state.pages[idx].getBoundingClientRect();
+    P.scrollTop += snapPage ? r.top - top0 - 8 : r.top + frac * r.height - top0 - off;
+  }
+  function enterFocus() {
+    if (FOCUS.on) return;
+    if (!state.song) { toast('先開一首歌，再進純享模式'); return; }
+    if (state.mode !== 'practice') setMode('practice');
+    $('#toast').classList.remove('show');
+    Object.assign(FOCUS, { on: true, fs: false, cue: null, follow: true, top: false, topAt: 0 });
+    document.body.classList.add('focus-mode'); document.body.classList.remove('fc-top', 'fc-idle');
+    fx.bar.hidden = false;
+    const de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
+    if (req && !fsEl()) { // if the browser says no, the in-page full-viewport layout (body.focus-mode) is all there is
+      try { const p = req.call(de, { navigationUI: 'hide' }); if (p && p.then) p.then(() => { FOCUS.fs = !!fsEl(); }, () => { FOCUS.fs = false; }); } catch (e) { FOCUS.fs = false; }
+    }
+    keepScrollPlace(applyZoom);
+    lastSys = null; syncFocusBar(); focusWake();
+  }
+  function exitFocus() {
+    if (!FOCUS.on) return;
+    FOCUS.on = false; FOCUS.cue = null; FOCUS.follow = true;
+    clearTimeout(FOCUS.idleT); clearTimeout(FOCUS.followT);
+    document.body.classList.remove('focus-mode', 'fc-top', 'fc-idle');
+    fx.bar.hidden = true;
+    if (fsEl()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; try { const p = ex && ex.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) { } }
+    FOCUS.fs = false;
+    if (!PR.player.running) { clearCursor(); el.practiceNote.textContent = ''; }
+    else if (cursorEls[1]) cursorEls[1].setAttribute('width', 0);
+    keepScrollPlace(applyZoom);
+    lastSys = null;
+  }
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+    if (fsEl()) { if (FOCUS.on) FOCUS.fs = true; }
+    else if (FOCUS.on && FOCUS.fs) exitFocus(); // Esc / F11 / the browser's own exit
+  }));
+  function syncFocusBar() {
+    if (!FOCUS.on) return;
+    const playing = el.btnPlay.classList.contains('on');
+    fx.play.textContent = playing ? '■' : '▶'; fx.play.classList.toggle('on', playing);
+    fx.bpm.textContent = '♩' + el.inpBpm.value;
+    fx.loop.classList.toggle('on', $('#optLoop').checked);
+    const o = el.selLoopSec.selectedOptions[0]; fx.range.textContent = o ? o.textContent : '全曲';
+    fx.metro.classList.toggle('on', $('#optMetro').checked);
+    fx.fit.textContent = FOCUS.fit === 'page' ? '↕' : '↔';
+    fx.fit.title = FOCUS.fit === 'page' ? '目前：整頁（P 換成適合寬度）' : '目前：適合寬度（P 換成整頁）';
+  }
+  new MutationObserver(syncFocusBar).observe(el.btnPlay, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { fx.note.textContent = el.practiceNote.textContent; }).observe(el.practiceNote, { childList: true, characterData: true, subtree: true });
+  el.practiceBar.addEventListener('change', syncFocusBar);
+  el.practiceBar.addEventListener('input', syncFocusBar);
+  /* the strip hides after 2.5 s without mouse movement; a tap on an empty spot shows / hides it */
+  function focusWake() {
+    if (!FOCUS.on) return;
+    document.body.classList.remove('fc-idle');
+    clearTimeout(FOCUS.idleT); FOCUS.idleT = setTimeout(focusSleep, 2500);
+  }
+  function focusSleep() {
+    if (!FOCUS.on) return;
+    if (fx.bar.matches(':hover')) { FOCUS.idleT = setTimeout(focusSleep, 2500); return; }
+    document.body.classList.add('fc-idle');
+  }
+  document.addEventListener('pointermove', e => { if (FOCUS.on && e.pointerType === 'mouse' && (e.movementX || e.movementY)) focusWake(); });
+  /* while the player scrolls by hand, stop following the cursor; pick it up again after 4 s or on the next play */
+  function focusManualScroll() {
+    if (!FOCUS.on) return;
+    FOCUS.follow = false; clearTimeout(FOCUS.followT);
+    FOCUS.followT = setTimeout(() => { FOCUS.follow = true; lastSys = null; }, 4000);
+  }
+  function focusFollowNow() { FOCUS.follow = true; clearTimeout(FOCUS.followT); lastSys = null; }
+  el.panePreview.addEventListener('wheel', focusManualScroll, { passive: true });
+  el.panePreview.addEventListener('touchmove', focusManualScroll, { passive: true });
+  el.panePreview.addEventListener('mousedown', e => { if (e.target === el.panePreview) focusManualScroll(); }); // scrollbar drag
+  /** the cursor's measure gets a soft box; the strip moves to the top edge if it would cover the playing system */
+  function focusCursor(svg, loc, r, bar) {
+    const b = loc.pm && loc.pm.m && loc.pm.m.m && loc.pm.m.m._box;
+    if (b && b.page === loc.page) { bar.setAttribute('x', b.x0); bar.setAttribute('y', b.top); bar.setAttribute('width', Math.max(0, b.x1 - b.x0)); bar.setAttribute('height', Math.max(0, b.bottom - b.top)); }
+    else bar.setAttribute('width', 0);
+    const now = performance.now();
+    if (fx.bar.hidden || now - (FOCUS.topAt || 0) < 1500) return;
+    const cr = r.getBoundingClientRect(), fr = fx.bar.getBoundingClientRect();
+    if (cr.bottom > fr.top - 8 && cr.top < fr.bottom + 8) { FOCUS.top = !FOCUS.top; FOCUS.topAt = now; document.body.classList.toggle('fc-top', FOCUS.top); }
+  }
+  /* measure boxes for click → tick: the renderer's m._box, or (chord-only lines) from the chord to the next one on the system */
+  function focusBoxes(tl) {
+    if (FOCUS.boxes && FOCUS.boxes.tl === tl && FOCUS.boxes.pages === state.pages) return FOCUS.boxes.list;
+    const byKey = new Map(), pts = [];
+    tl.played.forEach(pm => {
+      const key = pm.m.m || pm.m.seg; if (!key || byKey.has(key)) return;
+      let box = pm.m.m && pm.m.m._box ? pm.m.m._box : null;
+      if (!box) { const a = PR.locate(tl, pm.start); if (a) { box = { page: a.page, x0: a.x - 6, x1: null, top: a.sysTop, bottom: a.sysTop + a.sysH }; pts.push(box); } }
+      byKey.set(key, box);
+    });
+    pts.forEach(b => {
+      const nx = pts.filter(o => o !== b && o.page === b.page && Math.abs(o.top - b.top) < 2 && o.x0 > b.x0).map(o => o.x0);
+      b.x1 = nx.length ? Math.min(...nx) : R.PAGE.w - R.PAGE.mx;
+    });
+    const list = [];
+    tl.played.forEach(pm => { const box = byKey.get(pm.m.m || pm.m.seg); if (box) list.push({ pm, box }); });
+    FOCUS.boxes = { tl, pages: state.pages, list };
+    return list;
+  }
+  function pagePoint(e) {
+    const svg = state.pages.find(s => s.contains(e.target)); if (!svg) return null;
+    const rc = svg.getBoundingClientRect(); if (!rc.width) return null;
+    return { page: state.pages.indexOf(svg), x: (e.clientX - rc.left) * R.PAGE.w / rc.width, y: (e.clientY - rc.top) * R.PAGE.h / rc.height };
+  }
+  function focusHits(tl, p) {
+    const list = focusBoxes(tl).filter(o => o.box.page === p.page);
+    let hits = list.filter(o => p.x >= o.box.x0 && p.x <= o.box.x1 && p.y >= o.box.top && p.y <= o.box.bottom);
+    if (!hits.length) { // a little slack above / below a system (chords, lyrics)
+      const near = list.filter(o => p.x >= o.box.x0 && p.x <= o.box.x1 && p.y >= o.box.top - 14 && p.y <= o.box.bottom + 14);
+      if (near.length) { const d = o => Math.min(Math.abs(p.y - o.box.top), Math.abs(p.y - o.box.bottom)); const best = Math.min(...near.map(d)); hits = near.filter(o => d(o) === best); }
+    }
+    if (!hits.length) return [];
+    const box = hits[0].box; return hits.filter(o => o.box === box);
+  }
+  /** play from a tick (honours range / loop; count-in only when starting from silence) */
+  function focusPlayFrom(tick) {
+    focusFollowNow(); FOCUS.cue = null;
+    if (PR.player.running) { PR.stop(); startPlayback(tick, { countIn: false }); }
+    else startPlayback(tick, { countIn: true });
+  }
+  function focusClick(e) {
+    if (!FOCUS.on) return;
+    const p = pagePoint(e);
+    const tl = PR.player.running ? PR.player.tl : buildTl();
+    const hits = p && tl ? focusHits(tl, p) : [];
+    if (!hits.length) { // empty spot: show / hide the controls
+      if (document.body.classList.contains('fc-idle')) focusWake(); else { clearTimeout(FOCUS.idleT); document.body.classList.add('fc-idle'); }
+      return;
+    }
+    e.stopPropagation();
+    const r = rangeOf(tl);
+    let cands = hits.filter(o => o.pm.start >= r.from && o.pm.start < r.to);
+    if (!cands.length) { // outside the practice range → the whole song
+      if (PR.player.running) PR.stop();
+      el.selLoopSec.value = ''; el.selLoopSec.dispatchEvent(new Event('change', { bubbles: true }));
+      toast('這小節不在練習範圍內，範圍改成全曲', 2200, true);
+      cands = hits;
+    }
+    let pick = cands[0];
+    if (PR.player.running) { // repeats: the pass being played now, else the next one ahead
+      const c = PR.currentTick(); const t = c.countIn ? PR.player.startTick : c.tick;
+      pick = cands.find(o => t >= o.pm.start && t < o.pm.start + o.pm.ticks) || cands.find(o => o.pm.start > t) || cands[0];
+    }
+    focusPlayFrom(pick.pm.start);
+  }
+  el.panePreview.addEventListener('click', focusClick);
+  function focusToggle() {
+    if (PR.player.running) { stopPlayback(); return; }
+    const cue = FOCUS.cue; FOCUS.cue = null; focusFollowNow();
+    startPlayback(cue != null ? cue : undefined, cue != null ? { countIn: true } : undefined);
+  }
+  /** ←/→: previous / next measure (in the practice range); while stopped it moves a start marker that ▶ starts from */
+  function focusStep(d) {
+    const running = PR.player.running;
+    const tl = running ? PR.player.tl : buildTl();
+    if (!tl || !tl.played.length) return;
+    const r = rangeOf(tl);
+    const ms = tl.played.filter(p => p.start >= r.from && p.start < r.to);
+    if (!ms.length) return;
+    let t = null;
+    if (running) { const c = PR.currentTick(); t = c.countIn ? PR.player.startTick : c.tick; } else if (FOCUS.cue != null) t = FOCUS.cue;
+    let i = t == null ? (d > 0 ? -1 : 1) : ms.findIndex(p => t >= p.start && t < p.start + p.ticks);
+    if (t != null && i < 0) i = d > 0 ? ms.findIndex(p => p.start > t) - 1 : ms.length;
+    const tick = ms[Math.max(0, Math.min(ms.length - 1, i + d))].start;
+    if (running) { focusPlayFrom(tick); return; }
+    FOCUS.cue = tick; focusFollowNow(); drawCursor({ tick, tl });
+  }
+  function focusTempo(d) { el.inpBpm.dataset.touched = '1'; setBpmUi((+el.inpBpm.value || 80) + d); focusWake(); }
+  function focusToggleOpt(id) { const c = $('#' + id); c.checked = !c.checked; c.dispatchEvent(new Event('change', { bubbles: true })); focusWake(); }
+  function focusFit() { FOCUS.fit = FOCUS.fit === 'page' ? 'width' : 'page'; keepScrollPlace(applyZoom, FOCUS.fit === 'page'); lastSys = null; syncFocusBar(); focusWake(); }
+  function focusScroll(dy) { focusManualScroll(); el.panePreview.scrollBy({ top: dy, behavior: 'smooth' }); }
+  const fcBtn = (id, fn) => $(id).addEventListener('click', e => { e.stopPropagation(); fn(e); e.currentTarget.blur(); focusWake(); });
+  $('#btnFocus').addEventListener('click', enterFocus);
+  fcBtn('#fcPlay', focusToggle);
+  fcBtn('#fcSlower', e => focusTempo(e.shiftKey ? -1 : -5));
+  fcBtn('#fcFaster', e => focusTempo(e.shiftKey ? 1 : 5));
+  fcBtn('#fcLoop', () => focusToggleOpt('optLoop'));
+  fcBtn('#fcMetro', () => focusToggleOpt('optMetro'));
+  fcBtn('#fcFit', focusFit);
+  fcBtn('#fcExit', exitFocus);
+  // capture phase: in 純享 these win over the 練習 Space handler and the editors' keys; outside 純享 only F (in 練習) is taken
+  window.addEventListener('keydown', e => {
+    const a = document.activeElement, tag = (a && a.tagName || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || !!(a && a.isContentEditable);
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!FOCUS.on) {
+      if ((e.key === 'f' || e.key === 'F') && state.mode === 'practice' && !typing && !$$('.modal-bg.open').length) { e.preventDefault(); enterFocus(); }
+      return;
+    }
+    if (typing && e.key !== 'Escape') return;
+    const h = el.panePreview.clientHeight;
+    switch (e.key) {
+      case ' ': case 'Spacebar': focusToggle(); break;
+      case 'ArrowLeft': focusStep(-1); break;
+      case 'ArrowRight': focusStep(1); break;
+      case 'ArrowUp': focusScroll(-h * 0.2); break;
+      case 'ArrowDown': focusScroll(h * 0.2); break;
+      case 'PageUp': focusScroll(-h * 0.85); break;
+      case 'PageDown': focusScroll(h * 0.85); break;
+      case '+': case '=': focusTempo(5); break;
+      case '-': case '_': focusTempo(-5); break;
+      case 'l': case 'L': focusToggleOpt('optLoop'); break;
+      case 'm': case 'M': focusToggleOpt('optMetro'); break;
+      case 'p': case 'P': focusFit(); break;
+      case 'f': case 'F': case 'Escape': exitFocus(); break;
+      default: return;
+    }
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
 
   /* ---------- chord substitution ---------- */
   $('#btnSubst').addEventListener('click', openSubst);
@@ -1275,7 +1522,7 @@
     document.fonts && document.fonts.ready.then(() => scheduleRender(50));
   }
   boot();
-  window.MstApp = { state, renderNow, trialRender, loadTextFile, openSongText, saveSong, buildStandaloneHtml, exportPngPages, exportPdf, togglePractice, startPlayback, stopPlayback, exportAudio, currentPattern, setView, setMode, playFromMeasure, revealLine, get config() { return CFG; }, serialize: () => SER.serialize(state.song) };
+  window.MstApp = { state, renderNow, trialRender, loadTextFile, openSongText, saveSong, buildStandaloneHtml, exportPngPages, exportPdf, togglePractice, startPlayback, stopPlayback, exportAudio, currentPattern, setView, setMode, playFromMeasure, revealLine, enterFocus, exitFocus, get focus() { return { on: FOCUS.on, fs: FOCUS.fs, fit: FOCUS.fit, follow: FOCUS.follow, cue: FOCUS.cue, top: FOCUS.top, idle: document.body.classList.contains('fc-idle') }; }, get config() { return CFG; }, serialize: () => SER.serialize(state.song) };
   if (window.MstEdit) window.MstEdit.init({ editor: el.editor, renderNow, toast, pane: el.panePreview, getState: () => state, onIssueChange: () => { if (state.mode === 'verify') fillVerifyList(); },
     // 排版: the density / per-line choices the layout tools may change (no render here — the caller renders once)
     setDensity: v => { state.density = v; $('#selDensity').value = v; },

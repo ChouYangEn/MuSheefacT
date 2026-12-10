@@ -86,6 +86,7 @@
   <span class="grp"><label>伴奏型 <select class="ctl" id="selPattern"><option value="">無（整拍）</option></select></label><input class="ctl" id="inpPatternCustom" placeholder="自訂：D-DU-UDU 或 T1213121" style="display:none;width:150px"><label class="chk"><input type="checkbox" id="optPatternOnScore" checked> 標在譜上</label></span>
   <button class="btn" id="btnExportAudio" data-fmt="wav" title="把整首（目前的調、Capo、反覆、伴奏型、速度與聲部開關）輸出成音檔，不會播出聲音">⬇ 輸出音檔</button>
   <button class="btn" id="btnSubst" title="換成更好聽的和弦、加過渡和弦">✨ 和弦替代</button>
+  <button class="btn" id="btnFocus" title="純享模式：全螢幕，只留譜和播放控制；點小節從那裡播（F；Esc 離開）">⛶ 純享</button>
   <span class="note" id="practiceNote"></span>
 </div>
 <main id="main" class="show-editor">
@@ -240,6 +241,15 @@
   <div id="passList"></div>
 </div></div>
 
+<div class="focusbar" id="focusBar" hidden>
+  <button type="button" class="fc-play" id="fcPlay" title="播放／停止（空白鍵）">▶</button>
+  <span class="fc-grp"><button type="button" id="fcSlower" title="慢一點（−；Shift 每次 1）">−</button><span class="fc-bpm" id="fcBpm" title="速度">♩80</span><button type="button" id="fcFaster" title="快一點（+；Shift 每次 1）">+</button></span>
+  <button type="button" class="fc-tog" id="fcLoop" title="循環開／關（L）；範圍在「練習」列設定"><span class="fc-ic">🔁</span><span class="fc-range" id="fcRange">全曲</span></button>
+  <button type="button" class="fc-tog" id="fcMetro" title="節拍器開／關（M）"><span class="fc-wide">節拍器</span><span class="fc-narrow">拍</span></button>
+  <span class="fc-note" id="fcNote"></span>
+  <button type="button" class="fc-fit" id="fcFit" title="適合寬度 ↔ 整頁（P）">↔</button>
+  <button type="button" class="fc-exit" id="fcExit" title="離開純享（Esc）">✕<span class="fc-wide"> 離開</span></button>
+</div>
 <div class="toast" id="toast"></div>
 <input type="file" id="fileOpen" accept=".mst,.txt,.html,.htm" style="display:none">
 
