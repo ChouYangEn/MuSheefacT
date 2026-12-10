@@ -395,6 +395,8 @@ try { require('./timeline_parity.js')({ ok, eq, section }); } catch (e) { ok(fal
 
 /* ---------------- 換行工具 static/js/reflow.js (tests/js/reflow.js; also runs the Python parser on reflowed texts) ---------------- */
 try { require('./reflow.js')({ ok, eq, section }); } catch (e) { ok(false, 'reflow tests crashed', e && e.stack); }
+/* ---------------- 每行 → 縮成一頁 (tests/js/onepage.js: render.js joinFlow / cutRows / fitSearch) ---------------- */
+try { require('./onepage.js')({ ok, eq, section }); } catch (e) { ok(false, 'onepage tests crashed', e && e.stack); }
 
 /* ---------------- frontend UI-layer tests (tests/js/frontend.js) + summary ---------------- */
 require('./frontend.js')({ ok, eq, section }).catch(e => ok(false, 'frontend tests crashed', e && e.stack)).then(() => {

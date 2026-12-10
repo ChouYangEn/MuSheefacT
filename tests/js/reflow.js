@@ -153,6 +153,10 @@ module.exports = function reflowTests(h) {
   {
     ok(/另一|［B］/.test(R.pullUp(SONG, 11).error), 'reflow: pull across a section header is refused', R.pullUp(SONG, 11).error);
     ok(/［A］|段落/.test(R.joinUp(SONG, 19).error), 'reflow: join across a section header is refused', R.joinUp(SONG, 19).error);
+    { const e = R.pullUp(SONG, 11); ok(e.section && /段落開頭要另起一行，不能和上一段接在同一行；要整首擠在一起，請用「每行 → 縮成一頁」（不改文字）/.test(e.error), 'reflow: the section refusal explains and points to 每行 → 縮成一頁', e.error); }
+    { const e = R.joinUp(SONG, 19); ok(e.section && /縮成一頁/.test(e.error), 'reflow: … for ⤒ too', e.error); }
+    { const sg = P.parse(SONG); const c = R.canDo(sg, 11), d = R.canDo(sg, 19); eq([!!c.pull, c.crossPull, !!d.join, d.crossJoin], [false, true, false, true], 'reflow canDo: ⤴ / ⤒ at a section header are offered (to explain)'); }
+    ok(!R.pullUp('key: C\n| 1 2 3 4 |\n', 1).section, 'reflow: the last line of the song is not a section refusal');
     const t = 'key: C\n| 1 2 3 4 |\nw: a b c d\nw: e f g h\n| 5 6 7 1 |\nw: i j k l\n';
     { const r = R.pullUp(t, 1); ok(!r.error && R._.sameMusic(P.parse(t), P.parse(r.text)), 'reflow: different number of verses is padded (not refused), words unchanged', r.error); }
     const t2 = 'key: C\n| 1 2 3 4 |\nv2: | 1 - - - |\n| 5 6 7 1 |\n';

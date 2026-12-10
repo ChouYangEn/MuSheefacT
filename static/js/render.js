@@ -157,6 +157,76 @@
     for (let c = 0; c < k; c++) { const size = Math.ceil((list.length - i) / (k - c)); out.push(list.slice(i, i + size)); i += size; }
     return out;
   }
+  /** 縮成一頁 (opts.perLine 'onepage'): the song as one flow. Like joinSectionLines, but a run of plain melody lines may also
+   *  continue across a section header (cross = true: the staff and jianpu views, which draw the label mid-system) when
+   *  both sides have the same number of lyric rows and the same key (an @key section starts its own system). Not joined
+   *  after a line with wt: (the translation is drawn right after it) or with lyrics beyond its last note (drawn in red
+   *  after it). Chord-lyric, text, `>>` and melody lines with v2…/tab/rh/lh stay their own systems and end the flow;
+   *  drum:/uke: lines (never drawn) are skipped. The .mst text is not touched: notes keep n._line.
+   *  → { groups: [{sec, first, lines}], breaks: {reason: count} }; a joined line is a copy with _joined and
+   *  _sectionStarts: [{mi, sec}] (index into its measures where a later section begins: its label goes above that measure).
+   *  first = the section's label is still to be drawn at its first system (false when its first line joined the flow). */
+  function joinFlow(song, cross) {
+    const keyOf = sec => (sec.key ? sec.key.name : '');
+    const hasExtra = l => (l.lyrics || []).some(v => v.extra && v.extra.length);
+    const kindOf = l => (l.type === 'chordlyric' || l.type === 'text' || l.type === 'ref' ? l.type : 'staves'); // staves: v2…/tab/rh/lh
+    const groups = [], breaks = {};
+    const why = r => { breaks[r] = (breaks[r] || 0) + 1; };
+    let flow = null;      // the open run: {g, idx, sec} (a plain melody line at groups[…].lines[idx])
+    for (const sec of song.sections) {
+      const g = { sec, first: true, lines: [] };
+      groups.push(g);
+      for (const line of sec.lines) {
+        if (line.type === 'raw') continue;
+        const plain = plainMelody(line);
+        const endsRun = plain && ((line.translations && line.translations.length) ? 'wt' : hasExtra(line) ? 'overflow' : null);
+        if (flow && plain) {
+          const head = flow.g.lines[flow.idx];
+          const reason = (head.lyrics || []).length !== (line.lyrics || []).length ? 'rows'
+            : flow.sec !== sec && !cross ? 'section' : flow.sec !== sec && keyOf(flow.sec) !== keyOf(sec) ? 'key' : null;
+          if (!reason) {
+            let j = head;
+            if (!j._joined) { j = Object.assign({}, head, { measures: head.measures.slice(), _joined: true, _sectionStarts: [] }); flow.g.lines[flow.idx] = j; }
+            if (!j._sectionStarts) j._sectionStarts = [];
+            if (flow.sec !== sec && g.first) { j._sectionStarts.push({ mi: j.measures.length, sec }); g.first = false; }
+            j.measures.push(...line.measures);
+            j.lyrics = line.lyrics;               // the run's last line: its overflow (if any) is drawn at the run's end
+            j.translations = line.translations || [];
+            flow.sec = sec;
+            if (endsRun) { flow = null; why(endsRun); }
+            continue;
+          }
+          why(reason);
+        }
+        if (!plain) why(kindOf(line)); else if (endsRun) why(endsRun); // each line that stops the flow, once
+        g.lines.push(line);
+        flow = plain && !endsRun ? { g, idx: g.lines.length - 1, sec } : null;
+      }
+    }
+    return { groups, breaks };
+  }
+  /** cut measures [0, n) into rows: fits(a, b) → measures a … b-1 fit one system. Longest rows first (greedy, fewest rows),
+   *  then the same number of rows made as even as possible (no lonely stretched last measure) when every row still fits.
+   *  A single measure always gets a row of its own. → [[a, b], …] */
+  function cutRows(n, fits) {
+    const rows = [];
+    for (let a = 0; a < n;) { let b = a + 1; while (b < n && fits(a, b + 1)) b++; rows.push([a, b]); a = b; }
+    if (rows.length < 2) return rows;
+    // even sizes by count (as chunkEven) when they all fit
+    const k = rows.length, even = [];
+    for (let c = 0, i = 0; c < k; c++) { const size = Math.ceil((n - i) / (k - c)); even.push([i, i + size]); i += size; }
+    if (even.every(([a, b]) => b - a <= 1 || fits(a, b))) return even;
+    // otherwise move measures from the end of each row into the next one while the next is shorter and both fit
+    for (let r = k - 1; r > 0; r--) {
+      for (;;) {
+        const [a0, b0] = rows[r - 1], [, b1] = rows[r];
+        if (b0 - a0 <= (b1 - b0) + 1 || b0 - a0 <= 1) break;
+        if (!fits(b0 - 1, b1)) break;
+        rows[r - 1] = [a0, b0 - 1]; rows[r] = [b0 - 1, b1];
+      }
+    }
+    return rows;
+  }
   /** lyric syllables a verse has beyond its last note (parser: verse.extra, 「歌詞比音符多」): they are drawn in red after the
    *  line's last barline, so the system that holds the line's last measure keeps room for them → {w, rows:[{vi, text}]} | null */
   const OVERFLOW_PX = 12;
@@ -188,7 +258,8 @@
     applyV2Needs(line, line.measures);
     const ov = lyricOverflow(line, null);
     const avail = availW - (ov ? ov.w : 0);
-    const extras = line.measures.map((m, i) => (i === 0 ? firstExtra : 0));
+    // firstExtra: px before the first measure's notes (clef + key [+ time]), or one number per measure (縮成一頁: section labels)
+    const extras = Array.isArray(firstExtra) ? firstExtra : line.measures.map((m, i) => (i === 0 ? firstExtra : 0));
     const mw = measureWidths(line, avail, view, extras);
     const ok = (mw.scale >= FIT_MIN && mw.squeeze > 0) || line.measures.length <= 1;
     return { ok, mw, avail, overflow: ov, need: Math.ceil(Math.max(mw.minSum + 1, mw.natural * FIT_MIN)) };
@@ -314,10 +385,13 @@
       page.y += b.h;
     });
     pages.forEach((p, i) => {
-      if (pages.length > 1) S.text(p.svg, PAGE.w / 2, PAGE.h - 18, `${i + 1} / ${pages.length}`, { size: 10, anchor: 'middle', fill: '#666' });
-      if (SIGNATURE.text) S.text(p.svg, PAGE.w - PAGE.mx, PAGE.h - 18, SIGNATURE.text, { size: 8.5, anchor: 'end', fill: '#888' });
+      const fy = PAGE.h - Math.min(18, PAGE.mb - 12); // footer baseline: 18px from the bottom, lower with a small margin
+      if (pages.length > 1) S.text(p.svg, PAGE.w / 2, fy, `${i + 1} / ${pages.length}`, { size: 10, anchor: 'middle', fill: '#666' });
+      if (SIGNATURE.text) S.text(p.svg, PAGE.w - PAGE.mx, fy, SIGNATURE.text, { size: 8.5, anchor: 'end', fill: '#888' });
     });
-    return pages.map(p => p.svg);
+    const out = pages.map(p => p.svg);
+    out.used = pages.length - 1 + pages[pages.length - 1].y / maxY; // pages used, the last one counted by how full it is
+    return out;
   }
 
   function headerBlock(song, dc, view) {
@@ -333,7 +407,7 @@
     // right-aligned credits never run past the left column: lines wider than 60% of the page wrap
     const maxW = CONTENT_W * 0.6;
     const credits = [].concat(...creditLines.map(l => wrapToWidth(l, maxW, 12)));
-    const h = 30 + (hasSub ? 18 : 0) + Math.max(2, credits.length) * 15 + 12;
+    const h = 30 + (hasSub ? 18 : 0) + Math.max(2, credits.length) * 15 + SPACE.headerPad;
     return {
       h,
       draw(g) {
@@ -469,7 +543,8 @@
     const VF = global.Vex.Flow;
     const k = opts.staffScale || 0.85;            // engraving scale: VexFlow units × k = page px
     const nVerses = Math.max(1, line.lyrics.length);
-    const labelRow = sectionName ? STAFF.labelRow : 0;
+    const midLabels = new Map((ctx.sectionLabels || []).map(l => [l.m, { name: l.name, note: sectionStartNote(line, [l.m]) }])); // 縮成一頁
+    const labelRow = sectionName || midLabels.size ? STAFF.labelRow : 0;
     const keySharps = Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0);
     const firstExtra = Math.round((62 + (isSongStart ? 24 : 0) + keySharps * 9) * k);
     const sub = { measures };
@@ -481,6 +556,7 @@
     const keyName = dc.toKey.mode === 'minor' ? dc.toKey.name : dc.toKey.tonic;
     const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
     const LYRIC_PX = lyricPxFor(k);
+    const vGap = Math.max(STAFF.verseGap, LYRIC_PX + 2); // lyric rows: never closer than the lyric size + 2px (縮成一頁 spacing)
 
     /** build staves + voices (VexFlow units); draws when vctx is given. staveYpx is in page px. */
     function build(staveYpx, vctx) {
@@ -621,15 +697,22 @@
     const padTop = Math.max(0, Math.ceil(STAFF.chordY + 8 - probe.minY));
     const staveY = STAFF.staveY + padTop;
     const patRow = opts.pattern ? PAT.h : 0;
-    const lyricY = Math.max(STAFF.lyricY + padTop - Math.round(40 * (1 - k)), Math.ceil(probe.maxY + padTop + 14)) + patRow;
-    const h = labelRow + lyricY + (nVerses - 1) * STAFF.verseGap + STAFF.bottom;
+    const lyricY = Math.max(STAFF.lyricY + padTop - Math.round(40 * (1 - k)) - SPACE.lyricFloor, Math.ceil(probe.maxY + padTop + SPACE.lyricGap)) + patRow;
+    const h = labelRow + lyricY + (nVerses - 1) * vGap + STAFF.bottom;
 
     return {
       h,
       needsSplit,
       draw(g0, pageIdx, pageY) {
         const startNote = sectionName ? sectionStartNote(line, measures) : null;
-        if (sectionName && !startNote) sectionLabelBox(g0, 0, 13, sectionName);
+        // section labels left to right on the label row: never on top of each other, never past the right edge
+        let labelRight = -1e9;
+        const putLabel = (x, name) => {
+          const w = S.measure(name, 12, S.FONT_SANS, 'bold') + 10;
+          x = Math.max(0, Math.min(Math.max(x, labelRight + 6), CONTENT_W - w));
+          labelRight = x + sectionLabelBox(g0, x, 13, name);
+        };
+        if (sectionName && !startNote) putLabel(0, sectionName);
         const g = labelRow ? S.group(g0, { transform: `translate(0,${labelRow})` }) : g0;
         const holder = document.createElement('div');
         const renderer = new VF.Renderer(holder, VF.Renderer.Backends.SVG);
@@ -710,6 +793,8 @@
           return m._x + m._w - 8;
         };
         measures.forEach((m, mi) => {
+          const ml = midLabels.get(m);
+          if (ml && !ml.note) putLabel(m._x + 2, ml.name); // a section that starts on this barline (縮成一頁)
           m.chords.forEach(ch => {
             const label = dc.label(ch.parsed);
             const cw = S.measure(label, 14, S.FONT_CHORD, 'bold');
@@ -741,11 +826,12 @@
             const list = noteVf.get(n);
             const nx = noteX(list[0]) + 5.5 * k;
             n._pos = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + labelRow + staveY + 20 * k, sysTop: pageY + PAGE.mt, sysH: h, staveTop: pageY + PAGE.mt + labelRow + staveY, staveH: 40 * k, headY: pageY + PAGE.mt + labelRow + (list[0].getYs ? list[0].getYs()[0] * k : staveY + 20 * k), w: Math.max(14, (n._slot ? n._slot.total : 20) * (mw.scale || 1)) };
-            if (n === startNote) sectionLabelBox(g0, Math.max(0, nx - 8), 13, sectionName);
+            if (n === startNote) putLabel(nx - 8, sectionName);
+            if (ml && n === ml.note) putLabel(nx - 8, ml.name);   // … or on its first worded note after a pickup
             n._lyricPos = [];
             if (opts.showLyrics !== false && n.kind === 'note') for (let vi = 0; vi < nVerses; vi++) {
               const l = n.lyric && n.lyric[vi];
-              const y = lyricY + vi * STAFF.verseGap;
+              const y = lyricY + vi * vGap;
               n._lyricPos[vi] = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + labelRow + y, size: LYRIC_PX };
               if (!l) continue;
               if (l.text) S.text(over, nx, y, l.text, { size: LYRIC_PX, anchor: 'middle' });
@@ -761,7 +847,7 @@
             if (opts.showLyrics !== false && n.lyric && n.lyric[0] && n.lyric[0].text) S.text(over, nx, lyricY, n.lyric[0].text, { size: 13, anchor: 'middle', fill: '#555' });
           });
         });
-        if (ovf && opts.showLyrics !== false) drawLyricOverflow(over, mw.widths.reduce((a, b) => a + b, 0), vi => lyricY + vi * STAFF.verseGap, ovf, line);
+        if (ovf && opts.showLyrics !== false) drawLyricOverflow(over, mw.widths.reduce((a, b) => a + b, 0), vi => lyricY + vi * vGap, ovf, line);
         // ottava (8va / 8vb) brackets, one run per line: the file keeps sounding pitch, the staff shows it an octave in and marks it
         {
           let run = null;
@@ -867,18 +953,28 @@
     const nVerses = Math.max(1, line.lyrics.length);
     const patRow = opts.pattern ? PAT.h : 0;
     const extraVoices = Math.max(0, voiceList(line).length - 1);
-    const lyricY0 = JP.lyricY + patRow + extraVoices * 13;
+    const lyricY0 = JP.lyricY - SPACE.jpLyricUp + patRow + extraVoices * 13;
     const h = lyricY0 + (nVerses - 1) * JP.verseGap + JP.bottom;
     const sub = { measures };
-    const extras = measures.map((m, i) => (i === 0 && sectionName ? S.measure(sectionName, 12, S.FONT_SANS, 'bold') + 20 : 0));
+    // a section label sits in the chord row before the measure's notes; 縮成一頁 also puts later sections' labels there
+    const midLabels = new Map((ctx.sectionLabels || []).map(l => [l.m, l.name]));
+    const extras = measures.map((m, i) => (i === 0 && sectionName ? S.measure(sectionName, 12, S.FONT_SANS, 'bold') + 20 : midLabels.has(m) ? S.measure(midLabels.get(m), 12, S.FONT_SANS, 'bold') + 20 : 0));
     const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
     applyV2Needs(line, measures);
     applyPatternNeeds(measures, opts.pattern, song, 14);
     const ovf = lyricOverflow(line, measures);
     const mw = measureWidths(sub, CONTENT_W - (ovf ? ovf.w : 0), 'jianpu', extras);
+    // every measure's inner width (minus the 8 + 6 px drawn around the notes) holds its notes' minimum widths → no overlap
+    const fitsInner = measures.every((m, mi) => mw.widths[mi] - 14 - (extras[mi] || 0) >= m.notes.reduce((a, n) => a + n._slot.min, 0) - 0.5);
+    // a direction drawn above the chord row (at the measure end, or where a chord is) reaches ~8px above the system: keep
+    // that room so it never runs into the lyrics of the system above
+    const raised = measures.some(m => m.directions.some(d => d.kind !== 'breath' && (d.atEnd ? m.chords.length : m.chords.some(c => Math.abs(c.tick - d.tick) < 3))));
+    const head = raised ? 8 : 0;
     return {
-      h,
-      draw(g, pageIdx, pageY) {
+      h: h + head,
+      fitsInner,
+      draw(g0, pageIdx, pageY0) {
+        const g = head ? S.group(g0, { transform: `translate(0,${head})` }) : g0, pageY = pageY0 + head;
         const base = JP.baseY;
         let x = 0;
         if (sectionName) { const w = sectionLabelBox(g, 0, JP.chordY, sectionName); }
@@ -890,16 +986,18 @@
           const extraL = extras[mi] || 0;
           // barline at start
           drawBar(g, x0, base, (mi === 0 && m.barStart === '|') ? null : m.barStart, true);
+          if (midLabels.has(m)) sectionLabelBox(g, x0 + 4, JP.chordY, midLabels.get(m));
           if (m.timeChange) S.text(g, x0 + 4 + extraL, base - 1, `${m.time.num}/${m.time.den}`, { size: 11, weight: 'bold', family: DIGIT_FONT });
           // layout notes inside
           const innerL = x0 + 8 + extraL, innerR = x1 - 6;
           m._jL = innerL; m._jR = innerR;
           const slotsTotal = m.notes.reduce((a, n) => a + n._slot.total, 0) || 1;
           const scale = (innerR - innerL) / slotsTotal;
+          const alloc = jianpuAlloc(m.notes, innerR - innerL);  // null = proportional (as always); else no note below its minimum
           let cx = innerL;
-          m.notes.forEach(n => {
-            const total = n._slot.total * scale;
-            const headW = Math.min(total, n._slot.head * scale);
+          m.notes.forEach((n, ni) => {
+            const total = alloc ? alloc[ni] : n._slot.total * scale;
+            const headW = alloc ? Math.min(total, Math.max(n._slot.head * total / n._slot.total, n._slot.min - (n.ext || 0) * 8)) : Math.min(total, n._slot.head * scale);
             const center = cx + headW / 2;
             n._jx = center;
             n._jExt = [];
@@ -986,6 +1084,19 @@
     };
   }
 
+  /** jianpu note widths in a measure: proportional to the natural slots (as always) unless that leaves a note below its
+   *  minimum (lyric width) — then each note gets its minimum plus a share of the rest (→ widths, or null = proportional) */
+  function jianpuAlloc(notes, inner) {
+    const tot = notes.reduce((a, n) => a + n._slot.total, 0);
+    if (!tot) return null;
+    const sc = inner / tot;
+    if (notes.every(n => n._slot.total * sc >= n._slot.min - 0.01)) return null;
+    const minSum = notes.reduce((a, n) => a + n._slot.min, 0);
+    const flexSum = notes.reduce((a, n) => a + Math.max(0, n._slot.total - n._slot.min), 0) || 1;
+    const room = inner - minSum;
+    if (room <= 0) return notes.map(n => n._slot.min * inner / minSum);
+    return notes.map(n => n._slot.min + Math.max(0, n._slot.total - n._slot.min) * room / flexSum);
+  }
   function jxOfTick(m, tick) {
     const notes = m.notes;
     if (!notes.length) return m._jL || 0;
@@ -1348,11 +1459,86 @@
   /* ------------------------------------------------------------------ */
   /* main                                                                 */
   const SCALES = [0.85, 0.78, 0.72, 0.65];
+  /** 縮成一頁 tries the 密度 menu's levels, roomy → tight (the app passes them as opts.densities) */
+  const ONEPAGE_LEVELS = [0.95, 0.85, 0.72, 0.65];
+  /** fit search: measure(level) → {pages (count), used (pages, the last by how full), …} for each level in order (least
+   *  change first). The first level that reaches `target` pages (default 1); none does → the fewest pages and, among
+   *  equals, the least room used (the layout closest to the target: the owner asked for 「硬縮成一張」; a roomier 2-page
+   *  layout would look like nothing happened). Every level is overlap-free by construction (rows are cut with the fit
+   *  test), so tighter only buys room. Pure: levels can be numbers or objects.
+   *  → {level, k (= level), r (measure's result), one, tried: [{…level, pages, used}], i (index in tried)} */
+  function fitSearch(levels, measure, target) {
+    target = target || 1;
+    const tried = [];
+    let best = null;
+    for (let i = 0; i < levels.length; i++) {
+      const lv = levels[i], r = measure(lv);
+      tried.push(Object.assign({}, typeof lv === 'object' ? lv : { k: lv }, { pages: r.pages, used: Math.round(r.used * 100) / 100 }));
+      if (!best || r.pages < best.r.pages || (r.pages === best.r.pages && r.pages > target && r.used < best.r.used - 0.005)) best = { level: lv, k: lv, r, i };
+      if (r.pages <= target) break;
+    }
+    return Object.assign(best, { one: best.r.pages <= target, tried });
+  }
+  /** the levels 縮成一頁 tries, least visual change first: at each engraving density (roomy → tight; one fixed level when
+   *  the 密度 menu is not 自動, none for jianpu) first the normal vertical spacing, then the tighter spacing levels, and
+   *  only then the next density → [{k, s (index into SPACING_LEVELS)}] */
+  function layoutLevels(song, opts) {
+    const vexView = isVexView(song, opts.view || 'staff');
+    const fixed = vexView && opts.staffScale && opts.staffScale !== 'auto' ? +opts.staffScale : null;
+    const ks = !vexView ? [0.85] : fixed ? [fixed] : (opts.densities && opts.densities.length ? opts.densities.map(Number) : ONEPAGE_LEVELS);
+    const out = [];
+    ks.forEach(k => SPACING_LEVELS.forEach((sp, s) => out.push({ k, s })));
+    return out;
+  }
+  /** fitLayout(song, {pages: 1, view, densities, staffScale, …render opts}) → the 縮成一頁 layout: {density (engraving
+   *  scale; null for views without one), spacing (vertical spacing, see SPACING_DEFAULT), spacingLevel, rows: [{ln (.mst
+   *  row of the line), mi (its first measure), n (measures)}] (the systems of the melody runs), pages, used, one (reached
+   *  the target), tried, breaks, longest}. A stored layout preset can re-run it, or draw a stored result directly:
+   *  render(song, {perLine: 'onepage', layout: {density, spacing}}). The search is fitSearch (pure); measuring renders
+   *  off-screen (needs the DOM / VexFlow like render). */
+  function fitLayout(song, opts) {
+    opts = Object.assign({}, opts || {}, { perLine: 'onepage' });
+    const vexView = isVexView(song, opts.view || 'staff');
+    const cuts = new Map();   // one row-cut cache per density (the cut depends on the density only)
+    const pick = fitSearch(layoutLevels(song, opts), lv => {
+      if (!cuts.has(lv.k)) cuts.set(lv.k, new Map());
+      curStaffK = lv.k;
+      const res = renderOnce(song, Object.assign({}, opts, { staffScale: lv.k, spacing: SPACING_LEVELS[lv.s], _cuts: cuts.get(lv.k) }));
+      return { pages: res.pages.length, used: res.pages.used, res };
+    }, opts.pages || 1);
+    const res = pick.r.res;
+    return Object.assign({}, res.stats.onePage, {
+      density: vexView ? pick.level.k : null, spacing: Object.assign({}, SPACING_DEFAULT, SPACING_LEVELS[pick.level.s]), spacingLevel: pick.level.s,
+      rows: res.stats.rows, pages: res.pages.length, used: Math.round(res.pages.used * 100) / 100, one: pick.one, last: pick.i === pick.tried.length - 1,
+      tried: pick.tried.map(t => ({ k: vexView ? t.k : null, s: t.s, pages: t.pages, used: t.used })), _res: res });
+  }
+  function renderOnePage(song, opts, vexView) {
+    const fixed = vexView && opts.staffScale && opts.staffScale !== 'auto' ? +opts.staffScale : null;
+    let lay = null, res;
+    if (opts.layout && opts.layout.spacing) { // a stored layout: draw it as it is
+      curStaffK = vexView ? +opts.layout.density || 0.85 : 0.85;
+      res = renderOnce(song, Object.assign({}, opts, { staffScale: curStaffK, spacing: opts.layout.spacing }));
+    } else {
+      lay = fitLayout(song, opts);
+      // the notes keep the positions of the last render (playback / selection / edit clicks): draw the chosen one last
+      if (lay.last) res = lay._res;
+      else { curStaffK = vexView ? lay.density : 0.85; res = renderOnce(song, Object.assign({}, opts, { staffScale: curStaffK, spacing: lay.spacing })); }
+    }
+    const pages = res.pages;
+    const info = lay || { density: vexView ? curStaffK : null, spacing: opts.layout.spacing, spacingLevel: null, tried: [] };
+    pages.onePage = Object.assign({}, res.stats.onePage, { k: info.density, density: info.density, spacing: info.spacing, spacingLevel: info.spacingLevel, rows: res.stats.rows,
+      auto: vexView && !fixed && !opts.layout, one: pages.length <= (opts.pages || 1), pages: pages.length, used: Math.round(pages.used * 100) / 100, tried: info.tried });
+    return pages;
+  }
   /** auto density: the largest engraving scale at which at most a quarter of the file's lines had to be split */
   function render(song, opts) {
     opts = opts || {};
     const view = opts.view || 'staff';
     const vexView = isVexView(song, view);
+    if (opts.perLine === 'onepage') {
+      if (vexView && !(global.Vex && global.Vex.Flow)) throw new Error('VexFlow 未載入（五線譜類視圖無法顯示；請檢查網路或執行 scripts/fetch_vendor.py）');
+      return renderOnePage(song, opts, vexView);
+    }
     if (!vexView) { curStaffK = 0.85; return renderOnce(song, Object.assign({}, opts, { staffScale: 0.85 })).pages; } // density is a staff setting
     if (!(global.Vex && global.Vex.Flow)) throw new Error('VexFlow 未載入（五線譜類視圖無法顯示；請檢查網路或執行 scripts/fetch_vendor.py）');
     if (opts.staffScale && opts.staffScale !== 'auto') { curStaffK = +opts.staffScale; return renderOnce(song, Object.assign({}, opts, { staffScale: curStaffK })).pages; }
@@ -1365,13 +1551,45 @@
     }
     return best.pages;
   }
+  /** vertical spacing (縮成一頁 squeezes it before going to a denser engraving). Default = the layout as always; every
+   *  level keeps sane minimums: page margins top ≥ 24px / bottom ≥ 26px (≈ 6.4 / 6.9 mm; the page number / signature
+   *  move to 14px from the bottom), the staff lyric row's floor at most 8px higher (it stays ≥ 11px under the lowest
+   *  note), jianpu lyrics at most 2px higher (clear of low-octave dots under two underlines), lyric rows
+   *  ≥ 14px (staff, and never closer than the lyric size + 2px) / 16px (jianpu) apart, the section-label row ≥ 14px
+   *  (label box 18px high, chords start below it), ≥ 11px between the lowest note and the lyrics, ≥ 2px between
+   *  sections, ≥ 2px under the header. The space under each system (staffBottom / jpBottom) is NOT squeezed: directions
+   *  and chord superscripts of the next system reach a few px above its top and would touch the lyrics above. */
+  const SPACING_DEFAULT = { marginTop: 44, marginBottom: 44, sectionGap: 8, staffBottom: 8, jpBottom: 10, staffVerse: 16, jpVerse: 18, labelRow: 16, headerPad: 12, lyricGap: 14, lyricFloor: 0, jpLyricUp: 0 };
+  const SPACING_LEVELS = [
+    {},
+    { marginTop: 36, marginBottom: 36, sectionGap: 4, headerPad: 6 },
+    { marginTop: 30, marginBottom: 30, sectionGap: 2, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11 },
+    { marginTop: 24, marginBottom: 26, sectionGap: 2, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11, lyricFloor: 8, jpLyricUp: 2 },
+  ];
+  const SPACE = Object.assign({}, SPACING_DEFAULT);
+  /** run fn with spacing sp applied to the shared constants (page margins, STAFF / JP rows), restored afterwards; every
+   *  block is built and drawn inside renderOnce, so positions (_pos, _box) are consistent with what is drawn */
+  function withSpacing(sp, fn) {
+    const v = Object.assign({}, SPACING_DEFAULT, sp || {});
+    const saved = { mt: PAGE.mt, mb: PAGE.mb, sv: STAFF.verseGap, sb: STAFF.bottom, sl: STAFF.labelRow, jv: JP.verseGap, jb: JP.bottom, space: Object.assign({}, SPACE) };
+    PAGE.mt = v.marginTop; PAGE.mb = v.marginBottom; STAFF.verseGap = v.staffVerse; STAFF.bottom = v.staffBottom; STAFF.labelRow = v.labelRow; JP.verseGap = v.jpVerse; JP.bottom = v.jpBottom;
+    Object.assign(SPACE, v);
+    try { return fn(); } finally {
+      PAGE.mt = saved.mt; PAGE.mb = saved.mb; STAFF.verseGap = saved.sv; STAFF.bottom = saved.sb; STAFF.labelRow = saved.sl; JP.verseGap = saved.jv; JP.bottom = saved.jb;
+      Object.assign(SPACE, saved.space);
+    }
+  }
   function renderOnce(song, opts) {
+    return opts.spacing ? withSpacing(opts.spacing, () => renderOnce0(song, opts)) : renderOnce0(song, opts);
+  }
+  function renderOnce0(song, opts) {
     const view = opts.view || 'staff';
     // splitSrc: .mst rows of the melody lines drawn on more than one system; plan: per melody line (照原稿) whether the width
     // model (splitLine) split it — what lineFits predicts — and whether the engraver had to split it afterwards (needsSplit)
-    const stats = { lines: 0, splits: 0, splitSrc: [], plan: [] };
+    const stats = { lines: 0, splits: 0, splitSrc: [], plan: [], rows: [] };
     const dc = displayCtx(song, opts);
     prepass(song);
+    for (const sec of song.sections) for (const line of sec.lines) if (line.type === 'melody') line.measures.forEach(m => { m._srcLine = line; });
     // precompute chord labels for width estimation
     for (const sec of song.sections) for (const line of sec.lines) if (line.type === 'melody') line.measures.forEach(m => m.chords.forEach(c => { c._label = dc.label(c.parsed); }));
     const blocks = [headerBlock(song, dc, view)];
@@ -1385,13 +1603,22 @@
     const state = { pendingTie: false, pendingSlur: null, carry: null, prevTop: null };
     let isSongStart = true;
     const STAFF_VIEWS = { staff: 1, piano: 1, pianofull: 1, bass: 1 };
-    song.sections.forEach(sec => {
-      let first = true;
+    const perLine = opts.perLine && opts.perLine !== 'source' ? opts.perLine : null;
+    const onePage = perLine === 'onepage';
+    // 縮成一頁: one flow across sections (staff / jianpu draw a section's label above the measure it starts at)
+    const flow = onePage ? joinFlow(song, view === 'staff' || view === 'jianpu') : null;
+    const groupList = flow ? flow.groups : song.sections.map(sec => ({ sec, first: true, lines: perLine ? joinSectionLines(sec.lines) : sec.lines }));
+    const secTitleOf = s => sectionTitle(s, s.key ? displayCtx(song, opts, s) : dc);
+    groupList.forEach((grp, gIdx) => {
+      const sec = grp.sec;
+      if (onePage && !grp.lines.length) return; // every line of it continued the run above (label drawn mid-system)
+      if (gIdx > 0 && (!onePage || grp.first)) blocks.push({ h: SPACE.sectionGap, draw() {} }); // gap between sections
+      const blocks0 = blocks.length;
+      let first = grp.first;
       const dcGlobal = dc;
       const sdc = sec.key ? displayCtx(song, opts, sec) : dcGlobal; // @key section
       const secName = sectionTitle(sec, sdc);
-      const perLine = opts.perLine && opts.perLine !== 'source' ? opts.perLine : null;
-      (perLine ? joinSectionLines(sec.lines) : sec.lines).forEach(line => {
+      grp.lines.forEach(line => {
         const dc = sdc;
         if (line.type === 'text') { blocks.push(textBlock(line)); return; }
         if (line.type === 'raw') return; // drum: / uke: are kept in the file but not drawn
@@ -1422,19 +1649,58 @@
         if (view === 'arp' && line.tab && VIEWS.tab) sysView = 'tab';          // explicit TAB wins over the auto pattern
         else if (view === 'tab' && !line.tab && VIEWS.arp) sysView = 'arp';    // lines without tab: fall back to auto arpeggio
         const firstExtra = STAFF_VIEWS[view] ? Math.round((62 + (isSongStart ? 24 : 0) + Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0) * 9) * (opts.staffScale || 0.85)) : 0;
-        const nPer = perLine && perLine !== 'fill' ? Math.max(1, +perLine) : 0;
-        const groups = nPer ? chunkEven(line.measures, nPer)
+        const nPer = perLine && perLine !== 'fill' && !onePage ? Math.max(1, +perLine) : 0;
+        // 縮成一頁: labels by measure (this line's own at its first measure, later sections where they begin) and rows cut by
+        // width with the renderer's fit test (fitLine: same widths, same 72% threshold → no overlap), clef + key on every row
+        const labelAt = new Map(), secAt = [];
+        // line / section strum: / arp: overrides (v2 §7.4) when the app asks for the file's own pattern
+        const lp = (view === 'chords' || view === 'arp') && opts.linePattern ? opts.linePattern(line, sec) : null;
+        const lopts = lp ? Object.assign({}, opts, { pattern: lp }) : opts;
+        const makeBlock = (measures, ctx) => (VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx)));
+        const labelCtx = (measures, ctx) => { if (onePage) { ctx.sectionName = labelAt.get(measures[0]) || ''; ctx.sectionLabels = measures.slice(1).filter(m => labelAt.has(m)).map(m => ({ m, name: labelAt.get(m) })); } return ctx; };
+        let groups;
+        if (onePage) {
+          if (first && secName) labelAt.set(line.measures[0], secName);
+          const starts = line._sectionStarts || [];
+          line.measures.forEach((m, mi) => { const st = starts.filter(s => s.mi <= mi).pop(); secAt.push(st ? st.sec : sec); });
+          starts.forEach(s => { const nm = secTitleOf(s.sec); if (nm) labelAt.set(line.measures[s.mi], nm); });
+          const kind = STAFF_VIEWS[view] ? 'staff' : 'jianpu';
+          const later = STAFF_VIEWS[view] ? Math.round((62 + Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0) * 9) * (opts.staffScale || 0.85)) : 0;
+          const labelW = nm => S.measure(nm, 12, S.FONT_SANS, 'bold') + 20;
+          const lastM = line.measures[line.measures.length - 1];
+          const noExtra = (line.lyrics || []).map(v => Object.assign({}, v, { extra: [] }));
+          // … and then the block itself: a row the width model accepts but the engraver would split (VexFlow views,
+          // needsSplit: notes / lyrics really overflow) or whose jianpu measures cannot hold their notes' minimum widths
+          // (fitsInner) is not a row — otherwise rows packed to the model's limit get halved or overlap
+          const memo = new Map();
+          const fits = (a, b) => {
+            const key = a + ':' + b;
+            if (memo.has(key)) return memo.get(key);
+            const ms = line.measures.slice(a, b);
+            const ex = ms.map((m, i) => kind === 'staff' ? (i ? 0 : a === 0 ? firstExtra : later) : (labelAt.has(m) ? labelW(labelAt.get(m)) : 0));
+            const sub = Object.assign({}, line, { measures: ms, lyrics: ms[ms.length - 1] === lastM ? line.lyrics : noExtra });
+            let ok = fitLine(sub, CONTENT_W, kind, ex).ok;
+            if (ok && ms.length > 1) {
+              const probe = makeBlock(ms, labelCtx(ms, { dc, opts: lopts, isSongStart: isSongStart && a === 0, state: { pendingTie: false, pendingSlur: null } }));
+              ok = !probe.needsSplit && probe.fitsInner !== false;
+            }
+            memo.set(key, ok);
+            return ok;
+          };
+          // the cut depends on the density, not on the vertical spacing: fitLayout passes one cache per density
+          const cut = opts._cuts && opts._cuts.has(line.src) ? opts._cuts.get(line.src) : cutRows(line.measures.length, fits);
+          if (opts._cuts) opts._cuts.set(line.src, cut);
+          groups = cut.map(([a, b]) => line.measures.slice(a, b));
+        } else groups = nPer ? chunkEven(line.measures, nPer)
           : splitLine(line, CONTENT_W, STAFF_VIEWS[view] ? 'staff' : (view === 'jianpu' ? 'jianpu' : 'jianpu'), firstExtra);
         if (line.measures.length > 1) { stats.lines++; if (groups.length > 1) { stats.splits++; if (!perLine) stats.splitSrc.push(line.src); } }
         const planRow = perLine ? null : { src: line.src, n: line.measures.length, split: groups.length > 1, engraver: false };
         if (planRow) stats.plan.push(planRow);
         let gi = 0;
-        // line / section strum: / arp: overrides (v2 §7.4) when the app asks for the file's own pattern
-        const lp = (view === 'chords' || view === 'arp') && opts.linePattern ? opts.linePattern(line, sec) : null;
-        const lopts = lp ? Object.assign({}, opts, { pattern: lp }) : opts;
         const emit = (measures, depth) => {
-          const ctx = { dc, opts: lopts, isSongStart, sectionName: first && gi === 0 ? secName : '', state };
-          const blk = VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx));
+          const ctx = labelCtx(measures, { dc, opts: lopts, isSongStart, sectionName: first && gi === 0 ? secName : '', state });
+          const blk = makeBlock(measures, ctx);
+          if (onePage) blk._sec = secAt[line.measures.indexOf(measures[0])] || sec;
           if (blk.needsSplit && measures.length > 1 && depth < 3) {
             if (planRow && !planRow.engraver) { planRow.engraver = true; planRow.over = measures.map(m => ({ mi: line.measures.indexOf(m), px: Math.round(m._overflow || 0) })).filter(o => o.px > 0); }
             if (depth === 0 && groups.length === 1) { stats.splits++; if (!perLine) stats.splitSrc.push(line.src); }
@@ -1443,6 +1709,7 @@
             return;
           }
           blocks.push(blk);
+          if (onePage) { const m0 = measures[0], src = m0._srcLine || line; stats.rows.push({ ln: src.src, mi: src.measures.indexOf(m0), n: measures.length }); }
           isSongStart = false;
           gi++;
         };
@@ -1450,14 +1717,23 @@
         const tb = translationBlock(line); if (tb) blocks.push(tb);
         first = false;
       });
-      blocks.push({ h: 8, draw() {} });
+      for (let i = blocks0; i < blocks.length; i++) if (!blocks[i]._sec) blocks[i]._sec = sec;
     });
+    blocks.push({ h: SPACE.sectionGap, draw() {} });
     const f = footerBlock(song);
     if (f) blocks.push(f);
     const pages = placeBlocks(blocks);
     pages.k = opts.staffScale;
     pages.splitSrc = stats.splitSrc;
     pages.plan = stats.plan;
+    if (onePage) {
+      // how much of a page each section takes (rows of a joined run count for the section their first measure is in)
+      const bySec = new Map();
+      blocks.forEach(b => { if (b._sec) bySec.set(b._sec, (bySec.get(b._sec) || 0) + b.h); });
+      let longest = null;
+      bySec.forEach((h, s) => { if (!longest || h > longest.h) longest = { name: s.name || '（開頭）', h, frac: h / (PAGE.h - PAGE.mt - PAGE.mb) }; });
+      stats.onePage = { breaks: flow.breaks, longest };
+    }
     return { pages, stats };
   }
 
@@ -1510,5 +1786,5 @@
   const VIEWS = {};
   function registerView(name, impl) { VIEWS[name] = impl; }
   const measureTicks = (t) => t.num * (Q * 4 / t.den);
-  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
+  global.MstRender = { render, fitLayout, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, joinFlow, cutRows, fitSearch, layoutLevels, ONEPAGE_LEVELS, SPACING_DEFAULT, SPACING_LEVELS, withSpacing, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
 })(typeof window !== 'undefined' ? window : globalThis);

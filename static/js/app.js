@@ -60,7 +60,35 @@
   /** the options the page is rendered with (renderNow and the layout tools' off-screen trial render use the same) */
   function renderOpts() {
     const pat = (state.view === 'chords' || state.view === 'arp') ? viewPattern() : (state.view === 'tab' || state.view === 'bass' || state.view === 'pianofull') ? null : (state.practice && state.patternOnScore ? currentPattern() : null);
-    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: state.perLine, chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined };
+    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: state.perLine, densities: densityValues(), chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined };
+  }
+  /** the 密度 menu's fixed levels, roomy → tight (縮成一頁 searches them in this order) */
+  function densityValues() { return Array.from($('#selDensity').options).map(o => +o.value).filter(v => v > 0).sort((a, b) => b - a); }
+  function densityLabel(k) { const o = Array.from($('#selDensity').options).find(x => +x.value === +k); return o ? o.textContent.trim() : Math.round(k * 100) + '%'; }
+  const BREAK_NAMES = { chordlyric: '行和弦歌詞', text: '行說明文字', ref: '個段落引用（>>）', staves: '行有第二聲部／TAB／鋼琴譜', rows: '處上下兩行歌詞段數不同', key: '個段落換調（@key）', wt: '行有翻譯（wt:）', overflow: '行歌詞比音符多', section: '個段落標題（這個視圖不跨段落接）' };
+  /** 每行 → 縮成一頁: the 密度 menu's 自動 says which level was chosen; a short note says how many pages and, when it is
+   *  more than one, why (tightest level's pages, the longest section, what keeps its own row). Text is never changed. */
+  function showOnePage(pages) {
+    const box = $('#onePageNote'), auto = $('#selDensity option[value="auto"]');
+    const op = state.perLine === 'onepage' && pages && pages.onePage;
+    if (auto) auto.textContent = op && op.auto ? `自動（${densityLabel(op.k)}）` : '自動';
+    if (!box) return;
+    if (!op) { box.hidden = true; box.textContent = ''; return; }
+    const fmt = x => (Math.ceil(x * 10 - 1e-6) / 10).toFixed(1);
+    const name = op.k ? `「${densityLabel(op.k)}」` : '';
+    let msg;
+    const spName = ['', '行距稍緊', '行距較緊', '行距與頁邊最緊'][op.spacingLevel] || '';
+    if (op.one) msg = '縮成一頁：' + [op.k ? `用${name}密度` : '', spName].filter(Boolean).join('、') + '排成 1 頁';
+    else {
+      const tight = op.tried[op.tried.length - 1] || { k: op.k, used: op.used };
+      const head = !op.k ? `簡譜沒有密度可調，整首接起來、行距最緊還要 ${fmt(op.used)} 頁`
+        : op.auto ? `最緊（${densityLabel(tight.k)}、行距最緊）也要 ${fmt(tight.used)} 頁` + (+op.k !== +tight.k || op.used !== tight.used ? `；用${name}${spName ? '、' + spName : ''}排成 ${fmt(op.used)} 頁（最接近一頁）` : '')
+          : `${name}密度、行距最緊要 ${fmt(op.used)} 頁（密度改成「自動」會從寬鬆到很緊湊找能放進一頁的）`;
+      const why = Object.keys(op.breaks || {}).filter(k => op.breaks[k] && BREAK_NAMES[k]).map(k => op.breaks[k] + ' ' + BREAK_NAMES[k]);
+      msg = `縮成一頁：${head}` + (op.longest ? `；最長的一段「${op.longest.name}」要 ${fmt(op.longest.frac)} 頁` : '') + (why.length ? `；各自佔一行、不能接在一起的：${why.join('、')}` : '');
+    }
+    box.textContent = msg + '。只改畫面、不改文字；「每行」改回「照原稿」就恢復。';
+    box.className = 'onepage-note' + (op.one ? '' : ' warn'); box.hidden = false;
   }
   /** render `text` at `density` off-screen (nothing on the page changes) → {splitSrc, k} | null when it cannot render */
   function trialRender(text, density) {
@@ -81,8 +109,9 @@
     updateViewAvailability(song);
     const opts = renderOpts();
     let pages;
-    try { pages = R.render(song, opts); } catch (e) { console.error(e); el.status.textContent = '渲染錯誤：' + e.message; el.pages.innerHTML = ''; const d = document.createElement('div'); d.className = 'vf-missing'; d.textContent = '這個視圖無法顯示：' + e.message; el.pages.appendChild(d); return; }
+    try { pages = R.render(song, opts); } catch (e) { console.error(e); showOnePage(null); el.status.textContent = '渲染錯誤：' + e.message; el.pages.innerHTML = ''; const d = document.createElement('div'); d.className = 'vf-missing'; d.textContent = '這個視圖無法顯示：' + e.message; el.pages.appendChild(d); return; }
     state.pages = pages;
+    showOnePage(pages);
     el.pages.innerHTML = '';
     pages.forEach(p => el.pages.appendChild(p));
     applyZoom();
@@ -94,7 +123,7 @@
   }
   /** empty editor → start screen (the saved draft is kept, not overwritten, and can be restored from here) */
   function showStart() {
-    state.song = P.parse(''); state.pages = [];
+    state.song = P.parse(''); state.pages = []; showOnePage(null);
     try { fillKeySelect(); } catch (e) { }
     fillImages(); $('#verifyBadge').textContent = ''; $('#verifyList').innerHTML = ''; $('#verifyCount').textContent = '';
     showWarnings([]); el.info.textContent = ''; el.status.textContent = '';
