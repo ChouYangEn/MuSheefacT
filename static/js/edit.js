@@ -28,18 +28,24 @@
     undoStack.push({ before, after: text }); if (undoStack.length > 100) undoStack.shift();
   }
   function canUndo() { return undoStack.length > 0 && undoStack[undoStack.length - 1].after === ctx.editor.value; }
+  /** an entry may also carry density {before, after} (排版: 「改用緊湊並搬過去」): undo restores both together */
   function undo() {
+    hideOffer();
     if (!undoStack.length) { if (ctx.toast) ctx.toast('沒有可以復原的譜上修改'); return false; }
     const top = undoStack[undoStack.length - 1];
     if (top.after !== ctx.editor.value) { undoStack = []; if (ctx.toast) ctx.toast('文字在那之後改過了：請在左邊的文字框按 Ctrl+Z 復原'); return false; }
     undoStack.pop();
     ctx.editor.value = top.before;
+    if (top.density && ctx.setDensity) ctx.setDensity(top.density.before);
+    const keep = sel && !top.layout ? { kind: sel.kind, key: sel.key } : null; // a content edit keeps its place; a layout move renumbers lines → drop it
+    clearSel();
     ctx.renderNow();
-    if (sel) reselect(sel.kind, sel.key);
-    if (ctx.toast) ctx.toast('已復原');
+    if (keep) reselect(keep.kind, keep.key);
+    if (ctx.toast) ctx.toast(top.density ? `已復原（密度也改回「${densityName(top.density.before)}」）` : '已復原');
     return true;
   }
-  function resetUndo() { undoStack = []; }
+  /** a different song: nothing of the old one may be undone into it, no selection or offer may point into it */
+  function resetUndo() { undoStack = []; hideOffer(); clearSel(); }
   /** apply [{ln, a, b, str}] edits (same or different lines), later positions first so earlier ones stay valid */
   function applyEdits(edits, keepSel) {
     const ls = lines();
@@ -116,6 +122,7 @@
 
   /* ---------------- attach hit layer ---------------- */
   function attach(pgs, sg, md) {
+    if (md !== mode || (offer && offer.snapshot !== ctx.editor.value)) hideOffer(); // an offer is only good for the text it was made for
     pages = pgs; song = sg; mode = md;
     hideBar();
     if (!song) return;
@@ -135,7 +142,8 @@
           if (isLockedM(line, m)) { S.el('rect', { x: b.x0, y: b.top, width: b.x1 - b.x0, height: b.bottom - b.top, fill: 'rgba(31,122,58,.07)', rx: 3 }, marks[b.page]); S.el('text', { x: b.x0 + 2, y: b.top + 9, 'font-size': 8, fill: '#1f7a3a', 'pointer-events': 'none' }, marks[b.page]).textContent = '✓'; }
           const r = S.el('rect', { x: b.x0, y: b.top, width: b.x1 - b.x0, height: b.bottom - b.top, fill: 'transparent', class: 'hit hit-measure' }, hits[b.page]);
           r.addEventListener('click', ev => { ev.stopPropagation(); select('measure', { ln: line.src, mi }, { line, m }); });
-          r.addEventListener('dblclick', ev => { ev.stopPropagation(); if (m.src) selectText(line.src, m.src.a, m.src.b); ctx.editor.focus(); });
+          if (mode !== 'layout') r.addEventListener('dblclick', ev => { ev.stopPropagation(); if (m.src) selectText(line.src, m.src.a, m.src.b); ctx.editor.focus(); });
+          if (mode === 'layout') return; // 排版: measures only — no note / chord / lyric targets
           // chords
           m.chords.forEach((ch, ci) => {
             if (!ch._pos || (isLockedM(line, m) && mode === 'edit')) return;
@@ -165,7 +173,7 @@
             });
           });
         });
-      } else if (line.type === 'chordlyric') {
+      } else if (line.type === 'chordlyric' && mode !== 'layout') {
         line.segments.forEach((seg, gi) => {
           if (!seg._pos || !seg.chord) return;
           const w = Math.max(18, S.measure(String(seg.chord), 14, S.FONT_CHORD, 'bold') + 6);
@@ -175,38 +183,97 @@
       }
     }));
     pages.forEach(svg => svg.addEventListener('click', () => { if (sel) clearSel(); }));
-    if (mode === 'edit') drawReflowControls(hits);
+    if (mode === 'layout') drawReflowControls(hits);
     if (sel) reselect(sel.kind, sel.key);
     drawLyricRange(); drawNoteRange();
   }
   /* ---------------- 換行工具: move measures between lines (static/js/reflow.js) ---------------- */
   const REFLOW_OPS = {
-    pull: { fn: (t, line) => global.MstReflow.pullUp(t, line.src, reflowOpts()) },
-    push: { fn: (t, line) => global.MstReflow.pushDown(t, line.src, reflowOpts()) },
-    join: { fn: (t, line) => global.MstReflow.joinUp(t, line.src, reflowOpts()) },
-    split: { fn: (t, line, mi) => global.MstReflow.splitAt(t, line.src, mi, reflowOpts()) },
+    pull: (t, ln, mi, o) => global.MstReflow.pullUp(t, ln, o),
+    push: (t, ln, mi, o) => global.MstReflow.pushDown(t, ln, o),
+    join: (t, ln, mi, o) => global.MstReflow.joinUp(t, ln, o),
+    split: (t, ln, mi, o) => global.MstReflow.splitAt(t, ln, mi, o),
   };
-  /** the density check uses the current view and the engraving scale of the current render */
-  function reflowOpts() {
-    const st = ctx.getState ? ctx.getState() : {};
+  const st_ = () => (ctx.getState ? ctx.getState() : {});
+  function densityName(v) { const l = (ctx.densityLevels ? ctx.densityLevels() : []).find(x => x.value === String(v)); return l ? l.name : String(v); }
+  /** the density check: current view, the engraving scale the page was rendered with (for 自動 = the scale it chose),
+   *  and the denser 密度 choices of the select (only in the VexFlow views — jianpu / chord charts have no density).
+   *  forceK: check at that scale only (accepting an offer). */
+  function reflowOpts(forceK) {
+    const st = st_();
     if (st.perLine && st.perLine !== 'source') return {}; // the view re-cuts lines anyway: nothing to check
-    const k = st.pages && +st.pages.k > 0 ? +st.pages.k : (+st.density > 0 ? +st.density : 0.85);
-    return { fits: (sg, line) => R._.lineFits(sg, line, { view: st.view, staffScale: k, key: st.key || null, capo: st.capo, capoMode: st.capoMode, chordStyle: st.chordStyle }) };
+    const vex = st.view === 'staff' || st.view === 'piano' || st.view === 'pianofull' || (st.view === 'bass' && !(song && song.instrument === 'bass'));
+    const curK = forceK || (vex && st.pages && +st.pages.k > 0 ? +st.pages.k : vex && +st.density > 0 ? +st.density : 0.85);
+    const fo = { view: st.view, key: st.key || null, capo: st.capo, capoMode: st.capoMode, chordStyle: st.chordStyle, chartStyle: st.chartStyle };
+    const fits = (sg, line, k) => R._.lineFits(sg, line, Object.assign({}, fo, { staffScale: forceK || k || curK }));
+    const levels = (ctx.densityLevels ? ctx.densityLevels() : []).filter(l => +l.value > 0);
+    const curName = forceK ? densityName(forceK) : st.density === 'auto' ? `自動（目前 ${Math.round(curK * 100)}%）` : densityName(st.density);
+    const denser = forceK || !vex ? [] : levels.filter(l => +l.value < curK - 1e-6).sort((a, b) => b.value - a.value).map(l => ({ value: l.value, name: l.name, k: +l.value }));
+    return { fits, level: { name: curName }, denser };
   }
   function doReflow(op, line, mi) {
     if (!global.MstReflow) return;
-    const r = REFLOW_OPS[op].fn(ctx.editor.value, line, mi);
-    if (r.error) { ctx.toast(r.error, 5200); return; }
-    setText(r.text);
+    hideOffer();
+    const text = ctx.editor.value;
+    const r = REFLOW_OPS[op](text, line.src, mi, reflowOpts());
+    if (r.error) { ctx.toast(r.error, 7000); return; }
+    if (r.offer) { showOffer(r, op, line.src, mi, text); return; }
+    applyReflow(r, null);
+  }
+  /** apply a move (and the density it needs) as ONE step; after rendering, the line that grew must really be on one
+   *  system — if the renderer split it anyway (the engraver needs more room than the width model said) or the render
+   *  failed, text AND density go back to what they were: no half state is left behind */
+  function applyReflow(r, densityAfter) {
+    const st = st_();
+    const beforeText = ctx.editor.value, beforeDensity = st.density, pagesBefore = st.pages;
+    if (densityAfter != null && ctx.setDensity) ctx.setDensity(densityAfter);
+    ctx.editor.value = r.text;
+    clearSel();
     ctx.renderNow();
-    const st = ctx.getState ? ctx.getState() : {};
+    const st2 = st_();
+    const failed = st2.pages === pagesBefore ? '畫面沒有排出來' : (r.grown != null && (st2.pages.splitSrc || []).includes(r.grown)) ? '排出來這行還是被拆成兩行（實際排版比估計的擠）' : null;
+    if (failed) {
+      ctx.editor.value = beforeText;
+      if (densityAfter != null && ctx.setDensity) ctx.setDensity(beforeDensity);
+      clearSel();
+      ctx.renderNow();
+      ctx.toast(`${failed}；已取消，文字${densityAfter != null ? '和密度' : ''}都還原。可以少放一小節${st.density === 'auto' && densityAfter == null ? '，或把「密度」改成固定的「緊湊」再試' : ''}。`, 7000);
+      return false;
+    }
+    undoStack.push({ before: beforeText, after: r.text, layout: true, density: densityAfter != null ? { before: beforeDensity, after: densityAfter } : null });
+    if (undoStack.length > 100) undoStack.shift();
     const tips = (r.notes || []).slice();
-    if (st.perLine && st.perLine !== 'source') tips.push('「每行」不是照原稿，畫面不會照這個換行');
-    ctx.toast(r.message + (tips.length ? '；' + tips.join('；') : '') + '（Ctrl+Z 復原）', tips.length ? 4200 : 2600);
+    if (densityAfter != null) tips.unshift(`密度改成「${densityName(densityAfter)}」`);
+    if (st2.perLine && st2.perLine !== 'source') tips.push('「每行」不是照原稿，畫面不會照這個換行');
+    ctx.toast(r.message + (tips.length ? '；' + tips.join('；') : '') + '（Ctrl+Z 復原）', tips.length ? 5000 : 2600);
     if (r.sel && r.sel.ln != null) {
       const l2 = lineByLn(r.sel.ln); const m2 = l2 && l2.measures && l2.measures[r.sel.mi];
-      if (m2) { select('measure', { ln: r.sel.ln, mi: r.sel.mi }, { line: l2, m: m2 }, true); if (m2.src) selectText(r.sel.ln, m2.src.a, m2.src.b); }
+      if (m2) select('measure', { ln: r.sel.ln, mi: r.sel.mi }, { line: l2, m: m2 }, true);
     }
+    return true;
+  }
+  /* one-click offer: 「改用『緊湊』並搬過去」. It holds only the request (op, line, the text it was made for); accepting
+     runs the move again at that density on the CURRENT text — a stale offer (text changed, other song) is refused */
+  let offer = null, offerBox = null, offerT = null;
+  function hideOffer() { offer = null; clearTimeout(offerT); if (offerBox) offerBox.classList.remove('show'); }
+  function showOffer(r, op, ln, mi, snapshot) {
+    if (!offerBox) { offerBox = document.createElement('div'); offerBox.className = 'offerbox'; offerBox.setAttribute('role', 'alertdialog'); document.body.appendChild(offerBox); }
+    offer = { op, ln, mi, snapshot, lv: r.offer };
+    offerBox.innerHTML = '';
+    const why = document.createElement('span'); why.className = 'why'; why.textContent = r.why; offerBox.appendChild(why);
+    const yes = document.createElement('button'); yes.className = 'btn primary small'; yes.textContent = `改用「${r.offer.name}」並搬過去`; yes.addEventListener('click', acceptOffer);
+    const no = document.createElement('button'); no.className = 'btn small ghost'; no.textContent = '不用'; no.addEventListener('click', hideOffer);
+    offerBox.appendChild(yes); offerBox.appendChild(no);
+    offerBox.classList.add('show');
+    clearTimeout(offerT); offerT = setTimeout(hideOffer, 20000);
+  }
+  function acceptOffer() {
+    const o = offer; hideOffer();
+    if (!o) return;
+    if (ctx.editor.value !== o.snapshot) { ctx.toast('文字在那之後改過了：請再按一次搬移'); return; }
+    const r = REFLOW_OPS[o.op](o.snapshot, o.ln, o.mi, reflowOpts(o.lv.k));
+    if (r.error || !r.text) { ctx.toast(r.error || '這個搬法在新的密度下也不行', 7000); return; } // nothing changed: density untouched
+    applyReflow(r, o.lv.value);
   }
   /** small ⤒ / ⤴ / ⤵ buttons in the page margins next to each melody line; they show while the pointer is on that line */
   function drawReflowControls(hits) {
@@ -348,8 +415,8 @@
     else if (kind === 'seg' && obj.seg._pos) { const p = obj.seg._pos; box = { page: p.page, x: p.x - 3, y: p.y + 1, w: Math.max(18, S.measure(String(obj.seg.chord), 14, S.FONT_CHORD, 'bold') + 6), h: 17 }; }
     else if (kind === 'measure' && obj.m._box) { const b = obj.m._box; box = { page: b.page, x: b.x0, y: b.top, w: b.x1 - b.x0, h: b.bottom - b.top }; }
     if (box && pages[box.page]) S.el('rect', { x: box.x - 1, y: box.y - 1, width: box.w + 2, height: box.h + 2, rx: 3, fill: 'none', stroke: '#1a6fd6', 'stroke-width': 1.4, class: 'selbox', 'pointer-events': 'none' }, pages[box.page]);
-    // sync text selection
-    if (!quiet) {
+    // sync text selection (not in 排版: it only moves line breaks, the text cursor stays where the user left it)
+    if (!quiet && mode !== 'layout') {
       if (kind === 'note' && obj.n.src) selectText(key.ln, obj.n.src.a, obj.n.src.bExt || obj.n.src.b);
       else if (kind === 'lyric') { const l = obj.n.lyric && obj.n.lyric[obj.vi]; if (l && l.src) selectText(l.src.ln, l.src.a, l.src.b); }
       else if (kind === 'chord' && obj.ch.src) selectText(key.ln, obj.ch.src.a, obj.ch.src.b);
@@ -375,6 +442,7 @@
     bar.innerHTML = '';
     const k = sel.kind, o = sel.obj;
     if (mode === 'verify') fillVerifyBar(o);
+    else if (mode === 'layout') { if (k === 'measure') fillLayoutBar(o); else { hideBar(); return; } }
     else if (k === 'note') fillNoteBar(o);
     else if (k === 'lyric') fillLyricBar(o);
     else if (k === 'chord' || k === 'seg') fillChordBar(o, k);
@@ -770,16 +838,33 @@
       return;
     }
     bar.appendChild(group(btn('選取文字', '在左邊選取這小節的文字（也可以雙擊小節）', () => { if (o.m.src) { selectText(o.line.src, o.m.src.a, o.m.src.b); ctx.editor.focus(); } }), btn('↹ 跨行重排歌詞', '把這一段的歌詞照音符順序重新分配到每一行', () => reflowLyrics(o.line, 0)), btn('⚑ 標記有問題', '在這一行加上 # ? 註解，驗證模式會列出', () => markLine(o.line, '第 ' + idx + ' 小節請再確認')), btn('✓ 這小節正確', '寫死這小節：鎖定不可改，其他小節照常調整', () => setLockedMeasure(o.line, o.m, true)), btn('✓ 整行正確', '這一行改好了：鎖定', () => setLocked(o.line, true)), btn('▶ 從這裡播', '練習模式從這小節開始', () => { if (global.MstApp && global.MstApp.playFromMeasure) global.MstApp.playFromMeasure(o.line.src, o.line.measures.indexOf(o.m)); })));
-    if (global.MstReflow && !o.line.standalone) {
-      const mi = o.line.measures.indexOf(o.m), can = global.MstReflow.canDo(song, o.line.src);
-      bar.appendChild(group(label('換行'),
-        mi > 0 ? btn('✂ 從這裡換行', '這一小節開始新的一行（歌詞、v2、tab 一起切）', () => doReflow('split', o.line, mi)) : null,
-        can.join ? btn('⤒', '整行併到上一行', () => doReflow('join', o.line)) : null,
-        can.pull ? btn('⤴', '把下一行的第一小節拉上來，接在這行最後', () => doReflow('pull', o.line)) : null,
-        can.push ? btn('⤵', '把這行最後一小節推到下一行', () => doReflow('push', o.line)) : null));
-    }
     if (canUndo()) bar.appendChild(group(btn('↶ 復原', '復原上一個譜上修改（Ctrl+Z）', undo)));
-    bar.appendChild(label('點音符、和弦、歌詞可直接改'));
+    bar.appendChild(label('點音符、和弦、歌詞可直接改；換行請用上方「📐 排版」'));
+  }
+  /** 排版 mode: only line-break actions (they never change notes or words; every result is re-checked) */
+  function fillLayoutBar(o) {
+    const st = st_();
+    const mi = o.line.measures.indexOf(o.m), n = o.line.measures.length;
+    bar.appendChild(label(`第 ${measureNumber(o.m)} 小節（這一行第 ${mi + 1}／${n} 小節）`));
+    if (st.perLine && st.perLine !== 'source') {
+      bar.appendChild(label('「每行」不是照原稿：畫面自己重新切行，換行工具看不出效果'));
+      bar.appendChild(group(btn('改成「照原稿」', '每行改回照 .mst 的換行', () => { if (ctx.setPerLine) ctx.setPerLine('source'); clearSel(); ctx.renderNow(); })));
+      return;
+    }
+    if (!global.MstReflow || o.line.standalone) { bar.appendChild(label('這一行不能換行')); return; }
+    if (isLocked(o.line)) {
+      bar.appendChild(label('✓ 這一行已確認鎖定：到「✏️ 編輯」解鎖後才能換行'));
+      if (canUndo()) bar.appendChild(group(btn('↶ 復原', '復原上一個修改（Ctrl+Z）', undo)));
+      return;
+    }
+    const can = global.MstReflow.canDo(song, o.line.src);
+    bar.appendChild(group(label('換行'),
+      mi > 0 ? btn('✂ 從這裡換行', '這一小節開始新的一行（歌詞、v2、tab 一起切）', () => doReflow('split', o.line, mi)) : null,
+      can.join ? btn('⤒', '整行併到上一行', () => doReflow('join', o.line)) : null,
+      can.pull ? btn('⤴', '把下一行的第一小節拉上來，接在這行最後', () => doReflow('pull', o.line)) : null,
+      can.push ? btn('⤵', '把這行最後一小節推到下一行', () => doReflow('push', o.line)) : null));
+    if (canUndo()) bar.appendChild(group(btn('↶ 復原', '復原上一個修改（Ctrl+Z）', undo)));
+    const lay = label('只搬小節、不改音符和歌詞；放不下時會建議密度'); lay.className += ' lay'; bar.appendChild(lay);
   }
   function measureNumber(m) { let k = 0; for (const sec of song.sections) for (const line of sec.lines) if (line.type === 'melody') for (const mm of line.measures) { k++; if (mm === m) return k; } return '?'; }
   function markLine(line, text) {
@@ -855,11 +940,12 @@
     select(k, { ln: line.src, mi: nx.mi, ni: nx.ni, vi: sel.key.vi || 0 }, { line, m: nx.m, n: nx.n, vi: sel.key.vi || 0 });
   }
   function onKey(e) {
-    if (mode !== 'edit') return;
+    if (mode !== 'edit' && mode !== 'layout') return;
     const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) { if (undoStack.length) { e.preventDefault(); undo(); } return; }
     if (!sel) return;
+    if (mode === 'layout') { if (e.key === 'Escape') clearSel(); return; } // no content keys in 排版
     const o = sel.obj;
     if (e.key === 'ArrowLeft') { e.preventDefault(); moveSel(-1); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); moveSel(1); return; }

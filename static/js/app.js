@@ -112,10 +112,10 @@
   }
   /* ---------- modes ---------- */
   function setMode(mode) {
-    if (!['edit', 'verify', 'practice'].includes(mode)) mode = 'edit';
+    if (!['edit', 'layout', 'verify', 'practice'].includes(mode)) mode = 'edit';
     const prev = state.mode; state.mode = mode;
     $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-    document.body.classList.remove('mode-edit', 'mode-verify', 'mode-practice'); document.body.classList.add('mode-' + mode);
+    document.body.classList.remove('mode-edit', 'mode-layout', 'mode-verify', 'mode-practice'); document.body.classList.add('mode-' + mode);
     el.editor.readOnly = mode === 'practice';
     el.editor.title = mode === 'practice' ? '練習模式：頁面已鎖定，回到「編輯」才能改' : '';
     if (mode === 'practice' && !state.practice) togglePractice(true);
@@ -1238,6 +1238,10 @@
   }
   boot();
   window.MstApp = { state, renderNow, loadTextFile, openSongText, saveSong, buildStandaloneHtml, exportPngPages, exportPdf, togglePractice, startPlayback, stopPlayback, exportAudio, currentPattern, setView, setMode, playFromMeasure, revealLine, get config() { return CFG; }, serialize: () => SER.serialize(state.song) };
-  if (window.MstEdit) window.MstEdit.init({ editor: el.editor, renderNow, toast, pane: el.panePreview, getState: () => state, onIssueChange: () => { if (state.mode === 'verify') fillVerifyList(); } });
+  if (window.MstEdit) window.MstEdit.init({ editor: el.editor, renderNow, toast, pane: el.panePreview, getState: () => state, onIssueChange: () => { if (state.mode === 'verify') fillVerifyList(); },
+    // 排版: the density / per-line choices the layout tools may change (no render here — the caller renders once)
+    setDensity: v => { state.density = v; $('#selDensity').value = v; },
+    setPerLine: v => { state.perLine = v; $('#selPerLine').value = v; lsSet('mst.perLine', v); },
+    densityLevels: () => Array.from($('#selDensity').options).map(o => ({ value: o.value, name: o.textContent.trim() })) });
   document.body.classList.add('mode-edit');
 })();

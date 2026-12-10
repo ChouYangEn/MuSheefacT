@@ -208,6 +208,14 @@ body.mode-practice .hits{display:none}
 .hits .rfc{cursor:pointer}
 .hits .rfc:hover circle{fill:#1a6fd6}
 .hits .rfc:hover text{fill:#fff}
+/* 排版 mode: the layout controls (每行 / 密度) are what this mode is about */
+body.mode-layout #optPerLineWrap,body.mode-layout #optDensityWrap{background:#e8f1fc;border:1px solid #9cc0ee;border-radius:8px;padding:2px 6px}
+body.mode-layout .hits .hit-measure:hover{fill:rgba(26,111,214,.10)}
+.edbar .el.lay{color:#1a6fd6;font-weight:600}
+/* one-click offer (e.g. 改用「緊湊」並搬過去) */
+.offerbox{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:210;display:none;align-items:center;gap:10px;flex-wrap:wrap;max-width:min(92vw,720px);padding:10px 14px;background:#fff;border:1px solid #9cc0ee;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.2);font-size:13.5px}
+.offerbox.show{display:flex}
+.offerbox .why{flex:1 1 260px;color:var(--ink)}
 .sitefoot{text-align:center;font-size:11.5px;color:var(--ink-soft);padding:6px 10px;border-top:1px solid var(--line);background:var(--panel)}
 .sitefoot b{color:var(--ink)}
 .update-pill{margin-left:6px;font:inherit;font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--accent-2);background:#eef6f2;color:var(--accent-2);cursor:pointer}
