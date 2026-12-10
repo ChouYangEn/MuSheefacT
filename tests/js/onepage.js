@@ -131,11 +131,11 @@ module.exports = function onePageTests(h) {
   section('縮成一頁: vertical spacing before density, fitLayout');
   {
     const lv = _.layoutLevels(P.parse('key: C\n| 1 |\n'), { view: 'staff', densities: [0.95, 0.85] });
-    eq(lv.map(l => l.k + '/' + l.s), ['0.95/0', '0.95/1', '0.95/2', '0.85/0', '0.85/1', '0.85/2'], 'layoutLevels: tighter spacing before the next density');
-    eq(_.layoutLevels(P.parse('key: C\n| 1 |\n'), { view: 'staff', staffScale: '0.72' }).map(l => l.k), [0.72, 0.72, 0.72], 'layoutLevels: a fixed density only squeezes spacing');
+    eq(lv.map(l => l.k + '/' + l.s), ['0.95/0', '0.95/1', '0.95/2', '0.95/3', '0.85/0', '0.85/1', '0.85/2', '0.85/3'], 'layoutLevels: tighter spacing before the next density');
+    eq(_.layoutLevels(P.parse('key: C\n| 1 |\n'), { view: 'staff', staffScale: '0.72' }).map(l => l.k), [0.72, 0.72, 0.72, 0.72], 'layoutLevels: a fixed density only squeezes spacing');
     // minimums of the tightest level
     const t = Object.assign({}, _.SPACING_DEFAULT, _.SPACING_LEVELS[_.SPACING_LEVELS.length - 1]);
-    ok(t.margin >= 30 && t.staffVerse >= 14 && t.jpVerse >= 16 && t.labelRow >= 14 && t.lyricGap >= 11 && t.sectionGap >= 2, 'spacing: the tightest level keeps the minimums', JSON.stringify(t));
+    ok(t.marginTop >= 24 && t.marginBottom >= 26 && t.lyricFloor <= 8 && t.jpLyricUp <= 2 && t.staffVerse >= 14 && t.jpVerse >= 16 && t.labelRow >= 14 && t.lyricGap >= 11 && t.sectionGap >= 2, 'spacing: the tightest level keeps the minimums', JSON.stringify(t));
     // withSpacing restores the shared constants
     const before = [R.PAGE.mt, R.PAGE.mb, _.STAFF.verseGap, _.STAFF.labelRow];
     _.withSpacing(_.SPACING_LEVELS[2], () => eq([R.PAGE.mt, _.STAFF.verseGap], [30, 14], 'withSpacing: applied inside'));

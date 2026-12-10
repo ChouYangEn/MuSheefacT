@@ -77,7 +77,7 @@
     const fmt = x => (Math.ceil(x * 10 - 1e-6) / 10).toFixed(1);
     const name = op.k ? `「${densityLabel(op.k)}」` : '';
     let msg;
-    const spName = ['', '行距稍緊', '行距最緊'][op.spacingLevel] || '';
+    const spName = ['', '行距稍緊', '行距較緊', '行距與頁邊最緊'][op.spacingLevel] || '';
     if (op.one) msg = '縮成一頁：' + [op.k ? `用${name}密度` : '', spName].filter(Boolean).join('、') + '排成 1 頁';
     else {
       const tight = op.tried[op.tried.length - 1] || { k: op.k, used: op.used };

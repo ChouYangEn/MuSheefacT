@@ -385,8 +385,9 @@
       page.y += b.h;
     });
     pages.forEach((p, i) => {
-      if (pages.length > 1) S.text(p.svg, PAGE.w / 2, PAGE.h - 18, `${i + 1} / ${pages.length}`, { size: 10, anchor: 'middle', fill: '#666' });
-      if (SIGNATURE.text) S.text(p.svg, PAGE.w - PAGE.mx, PAGE.h - 18, SIGNATURE.text, { size: 8.5, anchor: 'end', fill: '#888' });
+      const fy = PAGE.h - Math.min(18, PAGE.mb - 12); // footer baseline: 18px from the bottom, lower with a small margin
+      if (pages.length > 1) S.text(p.svg, PAGE.w / 2, fy, `${i + 1} / ${pages.length}`, { size: 10, anchor: 'middle', fill: '#666' });
+      if (SIGNATURE.text) S.text(p.svg, PAGE.w - PAGE.mx, fy, SIGNATURE.text, { size: 8.5, anchor: 'end', fill: '#888' });
     });
     const out = pages.map(p => p.svg);
     out.used = pages.length - 1 + pages[pages.length - 1].y / maxY; // pages used, the last one counted by how full it is
@@ -555,6 +556,7 @@
     const keyName = dc.toKey.mode === 'minor' ? dc.toKey.name : dc.toKey.tonic;
     const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
     const LYRIC_PX = lyricPxFor(k);
+    const vGap = Math.max(STAFF.verseGap, LYRIC_PX + 2); // lyric rows: never closer than the lyric size + 2px (縮成一頁 spacing)
 
     /** build staves + voices (VexFlow units); draws when vctx is given. staveYpx is in page px. */
     function build(staveYpx, vctx) {
@@ -695,8 +697,8 @@
     const padTop = Math.max(0, Math.ceil(STAFF.chordY + 8 - probe.minY));
     const staveY = STAFF.staveY + padTop;
     const patRow = opts.pattern ? PAT.h : 0;
-    const lyricY = Math.max(STAFF.lyricY + padTop - Math.round(40 * (1 - k)), Math.ceil(probe.maxY + padTop + SPACE.lyricGap)) + patRow;
-    const h = labelRow + lyricY + (nVerses - 1) * STAFF.verseGap + STAFF.bottom;
+    const lyricY = Math.max(STAFF.lyricY + padTop - Math.round(40 * (1 - k)) - SPACE.lyricFloor, Math.ceil(probe.maxY + padTop + SPACE.lyricGap)) + patRow;
+    const h = labelRow + lyricY + (nVerses - 1) * vGap + STAFF.bottom;
 
     return {
       h,
@@ -829,7 +831,7 @@
             n._lyricPos = [];
             if (opts.showLyrics !== false && n.kind === 'note') for (let vi = 0; vi < nVerses; vi++) {
               const l = n.lyric && n.lyric[vi];
-              const y = lyricY + vi * STAFF.verseGap;
+              const y = lyricY + vi * vGap;
               n._lyricPos[vi] = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + labelRow + y, size: LYRIC_PX };
               if (!l) continue;
               if (l.text) S.text(over, nx, y, l.text, { size: LYRIC_PX, anchor: 'middle' });
@@ -845,7 +847,7 @@
             if (opts.showLyrics !== false && n.lyric && n.lyric[0] && n.lyric[0].text) S.text(over, nx, lyricY, n.lyric[0].text, { size: 13, anchor: 'middle', fill: '#555' });
           });
         });
-        if (ovf && opts.showLyrics !== false) drawLyricOverflow(over, mw.widths.reduce((a, b) => a + b, 0), vi => lyricY + vi * STAFF.verseGap, ovf, line);
+        if (ovf && opts.showLyrics !== false) drawLyricOverflow(over, mw.widths.reduce((a, b) => a + b, 0), vi => lyricY + vi * vGap, ovf, line);
         // ottava (8va / 8vb) brackets, one run per line: the file keeps sounding pitch, the staff shows it an octave in and marks it
         {
           let run = null;
@@ -951,7 +953,7 @@
     const nVerses = Math.max(1, line.lyrics.length);
     const patRow = opts.pattern ? PAT.h : 0;
     const extraVoices = Math.max(0, voiceList(line).length - 1);
-    const lyricY0 = JP.lyricY + patRow + extraVoices * 13;
+    const lyricY0 = JP.lyricY - SPACE.jpLyricUp + patRow + extraVoices * 13;
     const h = lyricY0 + (nVerses - 1) * JP.verseGap + JP.bottom;
     const sub = { measures };
     // a section label sits in the chord row before the measure's notes; 縮成一頁 also puts later sections' labels there
@@ -1545,14 +1547,19 @@
     return best.pages;
   }
   /** vertical spacing (縮成一頁 squeezes it before going to a denser engraving). Default = the layout as always; every
-   *  level keeps sane minimums: page margins ≥ 30px (the page number / signature sit 18px from the bottom), lyric rows
-   *  ≥ 14px (staff) / 16px (jianpu) apart, the section-label row ≥ 14px (label box 18px high, chords start below it),
-   *  ≥ 11px between the lowest note and the lyrics, ≥ 2px under each system / between sections, ≥ 2px under the header. */
-  const SPACING_DEFAULT = { margin: 44, sectionGap: 8, staffBottom: 8, jpBottom: 10, staffVerse: 16, jpVerse: 18, labelRow: 16, headerPad: 12, lyricGap: 14 };
+   *  level keeps sane minimums: page margins top ≥ 24px / bottom ≥ 26px (≈ 6.4 / 6.9 mm; the page number / signature
+   *  move to 14px from the bottom), the staff lyric row's floor at most 8px higher (it stays ≥ 11px under the lowest
+   *  note), jianpu lyrics at most 2px higher (clear of low-octave dots under two underlines), lyric rows
+   *  ≥ 14px (staff, and never closer than the lyric size + 2px) / 16px (jianpu) apart, the section-label row ≥ 14px
+   *  (label box 18px high, chords start below it), ≥ 11px between the lowest note and the lyrics, ≥ 2px between
+   *  sections, ≥ 2px under the header. The space under each system (staffBottom / jpBottom) is NOT squeezed: directions
+   *  and chord superscripts of the next system reach a few px above its top and would touch the lyrics above. */
+  const SPACING_DEFAULT = { marginTop: 44, marginBottom: 44, sectionGap: 8, staffBottom: 8, jpBottom: 10, staffVerse: 16, jpVerse: 18, labelRow: 16, headerPad: 12, lyricGap: 14, lyricFloor: 0, jpLyricUp: 0 };
   const SPACING_LEVELS = [
     {},
-    { margin: 36, sectionGap: 4, staffBottom: 5, jpBottom: 6, headerPad: 6 },
-    { margin: 30, sectionGap: 2, staffBottom: 2, jpBottom: 3, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11 },
+    { marginTop: 36, marginBottom: 36, sectionGap: 4, headerPad: 6 },
+    { marginTop: 30, marginBottom: 30, sectionGap: 2, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11 },
+    { marginTop: 24, marginBottom: 26, sectionGap: 2, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11, lyricFloor: 8, jpLyricUp: 2 },
   ];
   const SPACE = Object.assign({}, SPACING_DEFAULT);
   /** run fn with spacing sp applied to the shared constants (page margins, STAFF / JP rows), restored afterwards; every
@@ -1560,7 +1567,7 @@
   function withSpacing(sp, fn) {
     const v = Object.assign({}, SPACING_DEFAULT, sp || {});
     const saved = { mt: PAGE.mt, mb: PAGE.mb, sv: STAFF.verseGap, sb: STAFF.bottom, sl: STAFF.labelRow, jv: JP.verseGap, jb: JP.bottom, space: Object.assign({}, SPACE) };
-    PAGE.mt = PAGE.mb = v.margin; STAFF.verseGap = v.staffVerse; STAFF.bottom = v.staffBottom; STAFF.labelRow = v.labelRow; JP.verseGap = v.jpVerse; JP.bottom = v.jpBottom;
+    PAGE.mt = v.marginTop; PAGE.mb = v.marginBottom; STAFF.verseGap = v.staffVerse; STAFF.bottom = v.staffBottom; STAFF.labelRow = v.labelRow; JP.verseGap = v.jpVerse; JP.bottom = v.jpBottom;
     Object.assign(SPACE, v);
     try { return fn(); } finally {
       PAGE.mt = saved.mt; PAGE.mb = saved.mb; STAFF.verseGap = saved.sv; STAFF.bottom = saved.sb; STAFF.labelRow = saved.sl; JP.verseGap = saved.jv; JP.bottom = saved.jb;
