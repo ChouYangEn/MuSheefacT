@@ -111,6 +111,23 @@ module.exports = function reflowTests(h) {
     ok(/只有一小節/.test(R.pushDown(t, 7).error), 'reflow push: one-measure last line is refused');
   }
 
+  section('reflow: lines with a different number of lyric verses');
+  {
+    const T = ['key: C', '', '[Verse]', '| 1 2 3 4 | 5 - - - :|', 'w: 一 二 三 四 五', 'w: 甲 乙 丙 丁 戊', '| 6 5 4 3 | 2 - - - |', 'w: 六 五 四 三 二', ''].join('\n');
+    const same = (a, b) => R._.sameMusic(P.parse(a), P.parse(b));
+    const r1 = R.pullUp(T, 3, {});
+    ok(!r1.error, 'reflow verses: pull from a 1-verse line into a 2-verse line works', r1.error);
+    if (!r1.error) {
+      ok(same(T, r1.text), 'reflow verses: pull keeps every note\'s words');
+      ok(!/^w:\s*(_\s*)+$/m.test(r1.text), 'reflow verses: no all-_ helper rows left behind');
+      ok((r1.notes || []).some(x => /歌詞段數不同/.test(x)), 'reflow verses: the result says why');
+    }
+    const r2 = R.pushDown(T, 3, {});
+    ok(!r2.error && same(T, r2.text), 'reflow verses: push from a 2-verse line into a 1-verse line keeps the words', r2.error);
+    const r3 = R.joinUp(T, 6, {});
+    ok(!r3.error && same(T, r3.text), 'reflow verses: join 1-verse line onto a 2-verse line keeps the words', r3.error);
+  }
+
   section('reflow: barlines, voltas, words that run out');
   {
     const t = 'key: C\n|: 1 2 3 4 | <1.> 5 6 7 1 :|\n| <2.> 5 6 7 1 || 1 - - - |]\n';
@@ -137,7 +154,7 @@ module.exports = function reflowTests(h) {
     ok(/另一|［B］/.test(R.pullUp(SONG, 11).error), 'reflow: pull across a section header is refused', R.pullUp(SONG, 11).error);
     ok(/［A］|段落/.test(R.joinUp(SONG, 19).error), 'reflow: join across a section header is refused', R.joinUp(SONG, 19).error);
     const t = 'key: C\n| 1 2 3 4 |\nw: a b c d\nw: e f g h\n| 5 6 7 1 |\nw: i j k l\n';
-    ok(/歌詞段數不同/.test(R.pullUp(t, 1).error), 'reflow: different number of verses is refused', R.pullUp(t, 1).error);
+    { const r = R.pullUp(t, 1); ok(!r.error && R._.sameMusic(P.parse(t), P.parse(r.text)), 'reflow: different number of verses is padded (not refused), words unchanged', r.error); }
     const t2 = 'key: C\n| 1 2 3 4 |\nv2: | 1 - - - |\n| 5 6 7 1 |\n';
     ok(/聲部不一樣.*v2/.test(R.pullUp(t2, 1).error), 'reflow: v2 on one line only is refused', R.pullUp(t2, 1).error);
     const t3 = 'key: C\n| 1 2 3 4 | 5 6 7 1 |\nv2: | 1 - - - |\n| 5 6 7 1 |\nv2: | 2 - - - |\n';

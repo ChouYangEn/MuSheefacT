@@ -447,6 +447,36 @@
     return pa !== pb && B.pats.length ? '兩行的伴奏型（strum:／arp:）不同，併成一行會少掉一個；先改成一樣再併' : null;
   }
 
+  /** Lines with a different number of lyric verses (e.g. 2 verses before a repeat, 1 after): give the line with fewer
+   *  verses extra verse rows of `_` (no word) for each of its sung notes, run the move, then drop the rows that are still
+   *  only `_`. Every note keeps exactly the words it had — checked again against the original below. */
+  function singableCount(line) { let c = 0; line.measures.forEach(m => m.notes.forEach(n => { if (n.kind === 'note' && !n.tiedFrom && !n.slurCont && !n.isExt) c++; })); return c; }
+  function versesRetry(p, op, text, ln, rows, A, B, opts) {
+    if (opts && opts._padded || String(p).indexOf('兩行的歌詞段數不同') !== 0) return { error: p };
+    if (Object.keys(A.vverses).length || Object.keys(B.vverses).length) return { error: p }; // second-voice lyrics: keep it strict
+    const T = A.verses.length < B.verses.length ? A : B, need = Math.abs(A.verses.length - B.verses.length);
+    const k = singableCount(T.line);
+    const pad = 'w: ' + (k ? Array(k).fill('_').join(' ') : '_');
+    const at = (T.verses.length ? T.verses[T.verses.length - 1].ln : T.line.src) + 1; // insert after its last lyric row
+    const rows2 = rows.slice(); for (let i = 0; i < need; i++) rows2.splice(at, 0, pad);
+    const ln2 = ln >= at ? ln + need : ln;
+    const r = op(rows2.join('\n'), ln2, Object.assign({}, opts || {}, { _padded: true }));
+    if (r.error || r.offer && !r.text) return r;
+    // drop the helper rows that stayed all `_` (only rows we added: count the all-`_` rows the original already had)
+    const isPad = row => /^\s*w\d*:\s*(_\s*)+$/.test(row);
+    const had = rows.filter(isPad).length;
+    const out = r.text.replace(/\r/g, '').split('\n');
+    let extra = out.filter(isPad).length - had;
+    const removed = [];
+    for (let i = out.length - 1; i >= 0 && extra > 0; i--) if (isPad(out[i])) { removed.push(i); out.splice(i, 1); extra--; }
+    const text2 = out.join('\n');
+    if (!sameMusic(P.parse(text), P.parse(text2))) return { error: '內部檢查失敗：補齊歌詞段數後音符或歌詞對不上，已取消（請回報這份譜）' };
+    const shift = l => l - removed.filter(i => i < l).length;
+    const sel = r.sel ? Object.assign({}, r.sel, { ln: shift(r.sel.ln) }) : r.sel;
+    const notes = (r.notes || []).filter(x => !/補了 \d+ 個「_」/.test(x));
+    notes.push(`兩行的歌詞段數不同（${A.verses.length} 段／${B.verses.length} 段）：沒有字的音維持不唱，每個音的字都沒變`);
+    return Object.assign({}, r, { text: text2, sel, notes });
+  }
   /** ⤴ first measure of the next line → end of this line (the next line's only measure = the whole line joins) */
   function pullUp(text, ln, opts) {
     const { song, rows, loc } = prep(text, ln);
@@ -454,7 +484,7 @@
     let p = lineProblem(loc.line); if (p) return { error: p };
     const nb = neighbour(song, loc, 1); if (nb.error) return nb;
     const A = blockOf(rows, loc.line), B = blockOf(rows, nb.line);
-    p = compat(A, B); if (p) return { error: p };
+    p = compat(A, B); if (p) return versesRetry(p, pullUp, text, ln, rows, A, B, opts);
     if (B.n === 1) { p = patsDiffer(A, B); if (p) return { error: p }; }
     const res = recut(rows, A, B, A.n + 1);
     if (res.error) return res;
@@ -474,7 +504,7 @@
     }
     const nb = neighbour(song, loc, 1); if (nb.error) return nb;
     const B = blockOf(rows, nb.line);
-    p = compat(A, B); if (p) return { error: p };
+    p = compat(A, B); if (p) return versesRetry(p, pushDown, text, ln, rows, A, B, opts);
     if (A.n === 1) {
       p = patsDiffer(A, B); if (p) return { error: p };
       const res = recut(rows, A, B, A.n + B.n);
@@ -492,7 +522,8 @@
     let p = lineProblem(loc.line); if (p) return { error: p };
     const nb = neighbour(song, loc, -1); if (nb.error) return nb;
     const A = blockOf(rows, nb.line), B = blockOf(rows, loc.line);
-    p = compat(A, B) || patsDiffer(A, B); if (p) return { error: p };
+    p = compat(A, B); if (p) return versesRetry(p, joinUp, text, ln, rows, A, B, opts);
+    p = patsDiffer(A, B); if (p) return { error: p };
     const res = recut(rows, A, B, A.n + B.n);
     if (res.error) return res;
     return finish(text, res, song, opts, res.map[A.line.src], { ln: res.map[A.line.src], mi: A.n }, '已併到上一行');

@@ -33,6 +33,7 @@
     });
     const totalBeats = info.reduce((a, i) => a + i.nBeats, 0);
     const fixed = info.reduce((a, i, k) => a + MARG_L + MARG_R + (extras[k] || 0), 0);
+    const wantedBeat = beatW; // what the content asks for before any squeezing
     if (fixed + beatW * totalBeats > H.CONTENT_W) beatW = Math.max(18, (H.CONTENT_W - fixed) / totalBeats);
     else beatW = (H.CONTENT_W - fixed) / totalBeats; // stretch to the margin like every other view
     let x = 0;
@@ -42,6 +43,9 @@
       inf.xOf = t => inf.innerL + Math.min(inf.mTicks, Math.max(0, t)) / inf.bt * beatW;
       x = inf.x1;
     });
+    // tell the system block when the row had to be squeezed below what it needs or runs past the page edge
+    info.wantedBeat = wantedBeat; info.beatW = beatW;
+    info.overflow = info.length ? info[info.length - 1].x1 - H.CONTENT_W : 0;
     return info;
   }
 
@@ -72,16 +76,20 @@
       m.chords.forEach(ch => {
         const label = dc.label(ch.parsed);
         const cw = S.measure(label, 13, S.FONT_CHORD, 'bold');
-        let cx2 = ch.atEnd ? x1 - cw - 4 : inf.xOf(ch.tick) - 4;
-        if (cx2 < lastChordRight + 5) cx2 = lastChordRight + 5;
-        if (cx2 + cw > H.CONTENT_W + 2) cx2 = Math.max(lastChordRight + 3, H.CONTENT_W + 2 - cw);
-        ch._pos = { page: pageIdx, x: cx2 + H.PAGE.mx, y: pageY + H.PAGE.mt + chordY };
-        lastChordRight = cx2 + H.chordText(g, cx2, chordY, label, { size: 13, halo: true });
+        // the ×beats tag after a chord counts as part of its width, so both stay inside the page
+        let spanTxt = '';
         if (!ch.atEnd && cts.length > 1) {
           const next = cts.filter(t => t > ch.tick).sort((a, b) => a - b)[0];
           const span = ((next != null ? next : inf.mTicks) - ch.tick) / inf.bt;
-          if (span > 0) { const txt = '×' + (Number.isInteger(span) ? span : span.toFixed(1)); S.text(g, cx2 + cw + 2, chordY - 1, txt, { size: 8.5, fill: '#8a6d3b' }); lastChordRight += S.measure(txt, 8.5, S.FONT_SANS) + 2; }
+          if (span > 0) spanTxt = '×' + (Number.isInteger(span) ? span : span.toFixed(1));
         }
+        const tagW = spanTxt ? S.measure(spanTxt, 8.5, S.FONT_SANS) + 2 : 0;
+        let cx2 = ch.atEnd ? x1 - cw - 4 : inf.xOf(ch.tick) - 4;
+        if (cx2 < lastChordRight + 5) cx2 = lastChordRight + 5;
+        if (cx2 + cw + tagW > H.CONTENT_W + 2) cx2 = Math.max(lastChordRight + 3, H.CONTENT_W + 2 - cw - tagW);
+        ch._pos = { page: pageIdx, x: cx2 + H.PAGE.mx, y: pageY + H.PAGE.mt + chordY };
+        lastChordRight = cx2 + H.chordText(g, cx2, chordY, label, { size: 13, halo: true });
+        if (spanTxt && cx2 + cw + tagW <= H.CONTENT_W + 2) { S.text(g, cx2 + cw + 2, chordY - 1, spanTxt, { size: 8.5, fill: '#8a6d3b' }); lastChordRight += tagW; } // no room at the edge: the tag is only a hint, drop it
       });
       // change markers where a chord lands
       cts.forEach(t => { const px = inf.xOf(t); S.path(g, `M${px - 3},${rowTop - 6} L${px + 3},${rowTop - 6} L${px},${rowTop - 2} Z`, { fill: '#8a2a1a' }); });
@@ -130,7 +138,9 @@
     const h = CH.lyricY + (nVerses - 1) * CH.verseGap + CH.bottom;
     const extras = measures.map((m, i) => (i === 0 && sectionName ? S.measure(sectionName, 12, S.FONT_SANS, 'bold') + 16 : 0));
     const info = beatLayout(song, measures, extras, pattern, 26);
+    const needsSplit = measures.length > 1 && info.overflow > 1; // never draw past the page edge
     return {
+      needsSplit,
       h,
       draw(g, pageIdx, pageY) {
         if (sectionName) H.sectionLabelBox(g, 0, CH.chordY, sectionName);
@@ -177,8 +187,11 @@
     const tsig0 = (measures[0] && measures[0].time) || song.time;
     const stepsPerBeat = beatTicksOf(tsig0) / (global.MstPatterns ? global.MstPatterns.stepTicksOf(pattern, tsig0) : Q / (pattern.spb || 2));
     const info = beatLayout(song, measures, extras, { spb: stepsPerBeat }, stepsPerBeat * 14);
+    // a step narrower than a fret box (≈12px) makes the numbers collide; past the page edge they are cut off → split the row
+    const needsSplit = measures.length > 1 && (info.beatW / stepsPerBeat < 12 || info.overflow > 1);
     return {
       h,
+      needsSplit,
       draw(g, pageIdx, pageY) {
         if (sectionName) H.sectionLabelBox(g, 0, AR.chordY, sectionName);
         // six strings across the whole line
