@@ -93,7 +93,9 @@ module.exports = function onePageTests(h) {
     s = _.fitSearch([0.95, 0.85, 0.72, 0.65], measureBy({ 0.95: 0.7, 0.85: 0.6, 0.72: 0.5, 0.65: 0.4 }));
     eq([s.k, s.tried.length], [0.95, 1], 'fitSearch: one page already at the roomiest');
     s = _.fitSearch([0.95, 0.85, 0.72, 0.65], measureBy({ 0.95: 2.6, 0.85: 1.9, 0.72: 1.5, 0.65: 1.4 }));
-    eq([s.k, s.one, s.r.pages, s.tried.map(t => t.used)], [0.85, false, 2, [2.6, 1.9, 1.5, 1.4]], 'fitSearch: none fits → fewest pages, the roomiest among equals');
+    eq([s.k, s.one, s.r.pages, s.tried.map(t => t.used)], [0.65, false, 2, [2.6, 1.9, 1.5, 1.4]], 'fitSearch: none fits → fewest pages, the closest to one page among equals');
+    s = _.fitSearch([0.95, 0.85, 0.72], k => ({ 0.95: { pages: 3, used: 2.2 }, 0.85: { pages: 2, used: 1.3 }, 0.72: { pages: 3, used: 2.01 } })[k]);
+    eq(s.k, 0.85, 'fitSearch: fewer pages wins over less room');
     s = _.fitSearch([0.85], measureBy({ 0.85: 3.2 }));
     eq([s.k, s.i, s.r.pages], [0.85, 0, 4], 'fitSearch: one level (簡譜 / fixed density)');
   }
@@ -124,6 +126,34 @@ module.exports = function onePageTests(h) {
     const long = 'key: C\n' + Array.from({ length: 12 }, (_, i) => `[S${i}]\n| 1 2 3 4 | 5 6 7 1' |\nw: 一 二 三 四 五 六 七 八\n| 1 - - - |\nw: 九\n`).join('');
     const ps = R.render(P.parse(long), { view: 'jianpu', perLine: 'source' }), po = R.render(P.parse(long), { view: 'jianpu', perLine: 'onepage' });
     ok(po.used < ps.used * 0.6, 'render onepage: a 12-section song takes much less room', `${ps.used.toFixed(2)} → ${po.used.toFixed(2)}`);
+  }
+
+  section('縮成一頁: vertical spacing before density, fitLayout');
+  {
+    const lv = _.layoutLevels(P.parse('key: C\n| 1 |\n'), { view: 'staff', densities: [0.95, 0.85] });
+    eq(lv.map(l => l.k + '/' + l.s), ['0.95/0', '0.95/1', '0.95/2', '0.85/0', '0.85/1', '0.85/2'], 'layoutLevels: tighter spacing before the next density');
+    eq(_.layoutLevels(P.parse('key: C\n| 1 |\n'), { view: 'staff', staffScale: '0.72' }).map(l => l.k), [0.72, 0.72, 0.72], 'layoutLevels: a fixed density only squeezes spacing');
+    // minimums of the tightest level
+    const t = Object.assign({}, _.SPACING_DEFAULT, _.SPACING_LEVELS[_.SPACING_LEVELS.length - 1]);
+    ok(t.margin >= 30 && t.staffVerse >= 14 && t.jpVerse >= 16 && t.labelRow >= 14 && t.lyricGap >= 11 && t.sectionGap >= 2, 'spacing: the tightest level keeps the minimums', JSON.stringify(t));
+    // withSpacing restores the shared constants
+    const before = [R.PAGE.mt, R.PAGE.mb, _.STAFF.verseGap, _.STAFF.labelRow];
+    _.withSpacing(_.SPACING_LEVELS[2], () => eq([R.PAGE.mt, _.STAFF.verseGap], [30, 14], 'withSpacing: applied inside'));
+    eq([R.PAGE.mt, R.PAGE.mb, _.STAFF.verseGap, _.STAFF.labelRow], before, 'withSpacing: restored afterwards');
+    // a song that spills a little at normal spacing fits by squeezing the spacing (jianpu: no density at all)
+    const make = n => 'key: C\n' + Array.from({ length: n }, (_, i) => `[S${i}]\n| 1 2 3 4 | 5 6 7 1' |\n` + (i % 2 ? 'w: 一 二 三 四 五 六 七 八\nw: a b c d e f g h\n' : 'w: 一 二 三 四 五 六 七 八\n')).join('');
+    let hit = null;
+    for (let n = 6; n < 40 && !hit; n++) { const lay = R.fitLayout(P.parse(make(n)), { view: 'jianpu' }); if (lay.tried[0].pages === 2 && lay.one) hit = { n, lay }; }
+    ok(hit && hit.lay.spacingLevel > 0 && hit.lay.density === null, 'fitLayout: a one-row spill fits on one page by squeezing vertical space', hit && JSON.stringify({ n: hit.n, s: hit.lay.spacingLevel, tried: hit.lay.tried }));
+    if (hit) {
+      const sg = P.parse(make(hit.n));
+      ok(hit.lay.rows.length > 0 && hit.lay.rows.every(r => typeof r.ln === 'number' && r.mi >= 0 && r.n > 0), 'fitLayout: rows say which .mst line / measure each system starts at', JSON.stringify(hit.lay.rows.slice(0, 3)));
+      const pg = R.render(sg, { view: 'jianpu', perLine: 'onepage' });
+      eq([pg.length, pg.onePage.spacingLevel], [1, hit.lay.spacingLevel], 'render onepage: uses fitLayout\'s result');
+      const stored = R.render(P.parse(make(hit.n)), { view: 'jianpu', perLine: 'onepage', layout: { density: hit.lay.density, spacing: hit.lay.spacing } });
+      eq([stored.length, JSON.stringify(stored.onePage.rows)], [1, JSON.stringify(hit.lay.rows)], 'render onepage with a stored layout: same pages and rows');
+      eq(R.PAGE.mt, 44, 'render: page margins back to normal afterwards');
+    }
   }
 };
 

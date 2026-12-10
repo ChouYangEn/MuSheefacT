@@ -77,12 +77,13 @@
     const fmt = x => (Math.ceil(x * 10 - 1e-6) / 10).toFixed(1);
     const name = op.k ? `「${densityLabel(op.k)}」` : '';
     let msg;
-    if (op.one) msg = op.k ? `縮成一頁：用${name}密度排成 1 頁` : '縮成一頁：排成 1 頁';
+    const spName = ['', '行距稍緊', '行距最緊'][op.spacingLevel] || '';
+    if (op.one) msg = '縮成一頁：' + [op.k ? `用${name}密度` : '', spName].filter(Boolean).join('、') + '排成 1 頁';
     else {
-      const tight = op.tried[op.tried.length - 1];
-      const head = !op.k ? `簡譜沒有密度可調，整首接起來還要 ${fmt(op.used)} 頁`
-        : op.auto ? `最緊（${densityLabel(tight.k)}）也要 ${fmt(tight.used)} 頁，所以用${name}排成 ${op.pages} 頁${+op.k !== +tight.k ? '（同樣頁數裡最寬鬆的）' : ''}`
-          : `${name}密度要 ${fmt(op.used)} 頁（密度改成「自動」會從寬鬆到很緊湊找能放進一頁的）`;
+      const tight = op.tried[op.tried.length - 1] || { k: op.k, used: op.used };
+      const head = !op.k ? `簡譜沒有密度可調，整首接起來、行距最緊還要 ${fmt(op.used)} 頁`
+        : op.auto ? `最緊（${densityLabel(tight.k)}、行距最緊）也要 ${fmt(tight.used)} 頁` + (+op.k !== +tight.k || op.used !== tight.used ? `；用${name}${spName ? '、' + spName : ''}排成 ${fmt(op.used)} 頁（最接近一頁）` : '')
+          : `${name}密度、行距最緊要 ${fmt(op.used)} 頁（密度改成「自動」會從寬鬆到很緊湊找能放進一頁的）`;
       const why = Object.keys(op.breaks || {}).filter(k => op.breaks[k] && BREAK_NAMES[k]).map(k => op.breaks[k] + ' ' + BREAK_NAMES[k]);
       msg = `縮成一頁：${head}` + (op.longest ? `；最長的一段「${op.longest.name}」要 ${fmt(op.longest.frac)} 頁` : '') + (why.length ? `；各自佔一行、不能接在一起的：${why.join('、')}` : '');
     }

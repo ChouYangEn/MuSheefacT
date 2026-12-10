@@ -406,7 +406,7 @@
     // right-aligned credits never run past the left column: lines wider than 60% of the page wrap
     const maxW = CONTENT_W * 0.6;
     const credits = [].concat(...creditLines.map(l => wrapToWidth(l, maxW, 12)));
-    const h = 30 + (hasSub ? 18 : 0) + Math.max(2, credits.length) * 15 + 12;
+    const h = 30 + (hasSub ? 18 : 0) + Math.max(2, credits.length) * 15 + SPACE.headerPad;
     return {
       h,
       draw(g) {
@@ -695,7 +695,7 @@
     const padTop = Math.max(0, Math.ceil(STAFF.chordY + 8 - probe.minY));
     const staveY = STAFF.staveY + padTop;
     const patRow = opts.pattern ? PAT.h : 0;
-    const lyricY = Math.max(STAFF.lyricY + padTop - Math.round(40 * (1 - k)), Math.ceil(probe.maxY + padTop + 14)) + patRow;
+    const lyricY = Math.max(STAFF.lyricY + padTop - Math.round(40 * (1 - k)), Math.ceil(probe.maxY + padTop + SPACE.lyricGap)) + patRow;
     const h = labelRow + lyricY + (nVerses - 1) * STAFF.verseGap + STAFF.bottom;
 
     return {
@@ -1454,30 +1454,73 @@
   const SCALES = [0.85, 0.78, 0.72, 0.65];
   /** 縮成一頁 tries the 密度 menu's levels, roomy → tight (the app passes them as opts.densities) */
   const ONEPAGE_LEVELS = [0.95, 0.85, 0.72, 0.65];
-  /** fit search: measure(k) → {pages (count), used (pages, the last by how full), …} for each level in order (roomy → tight).
-   *  The roomiest level that gives one page; none does → the fewest pages, the roomiest among equals. Every level is
-   *  overlap-free by construction (rows are cut with the renderer's fit test), so tighter only buys room.
-   *  → {k, r (measure's result for k), one, tried: [{k, pages, used}], i (index of k in tried)} */
-  function fitSearch(levels, measure) {
+  /** fit search: measure(level) → {pages (count), used (pages, the last by how full), …} for each level in order (least
+   *  change first). The first level that reaches `target` pages (default 1); none does → the fewest pages and, among
+   *  equals, the least room used (the layout closest to the target: the owner asked for 「硬縮成一張」; a roomier 2-page
+   *  layout would look like nothing happened). Every level is overlap-free by construction (rows are cut with the fit
+   *  test), so tighter only buys room. Pure: levels can be numbers or objects.
+   *  → {level, k (= level), r (measure's result), one, tried: [{…level, pages, used}], i (index in tried)} */
+  function fitSearch(levels, measure, target) {
+    target = target || 1;
     const tried = [];
     let best = null;
     for (let i = 0; i < levels.length; i++) {
-      const r = measure(levels[i]);
-      tried.push({ k: levels[i], pages: r.pages, used: Math.round(r.used * 100) / 100 });
-      if (!best || r.pages < best.r.pages) best = { k: levels[i], r, i };
-      if (r.pages <= 1) break;
+      const lv = levels[i], r = measure(lv);
+      tried.push(Object.assign({}, typeof lv === 'object' ? lv : { k: lv }, { pages: r.pages, used: Math.round(r.used * 100) / 100 }));
+      if (!best || r.pages < best.r.pages || (r.pages === best.r.pages && r.pages > target && r.used < best.r.used - 0.005)) best = { level: lv, k: lv, r, i };
+      if (r.pages <= target) break;
     }
-    return Object.assign(best, { one: best.r.pages <= 1, tried });
+    return Object.assign(best, { one: best.r.pages <= target, tried });
+  }
+  /** the levels 縮成一頁 tries, least visual change first: at each engraving density (roomy → tight; one fixed level when
+   *  the 密度 menu is not 自動, none for jianpu) first the normal vertical spacing, then the tighter spacing levels, and
+   *  only then the next density → [{k, s (index into SPACING_LEVELS)}] */
+  function layoutLevels(song, opts) {
+    const vexView = isVexView(song, opts.view || 'staff');
+    const fixed = vexView && opts.staffScale && opts.staffScale !== 'auto' ? +opts.staffScale : null;
+    const ks = !vexView ? [0.85] : fixed ? [fixed] : (opts.densities && opts.densities.length ? opts.densities.map(Number) : ONEPAGE_LEVELS);
+    const out = [];
+    ks.forEach(k => SPACING_LEVELS.forEach((sp, s) => out.push({ k, s })));
+    return out;
+  }
+  /** fitLayout(song, {pages: 1, view, densities, staffScale, …render opts}) → the 縮成一頁 layout: {density (engraving
+   *  scale; null for views without one), spacing (vertical spacing, see SPACING_DEFAULT), spacingLevel, rows: [{ln (.mst
+   *  row of the line), mi (its first measure), n (measures)}] (the systems of the melody runs), pages, used, one (reached
+   *  the target), tried, breaks, longest}. A stored layout preset can re-run it, or draw a stored result directly:
+   *  render(song, {perLine: 'onepage', layout: {density, spacing}}). The search is fitSearch (pure); measuring renders
+   *  off-screen (needs the DOM / VexFlow like render). */
+  function fitLayout(song, opts) {
+    opts = Object.assign({}, opts || {}, { perLine: 'onepage' });
+    const vexView = isVexView(song, opts.view || 'staff');
+    const cuts = new Map();   // one row-cut cache per density (the cut depends on the density only)
+    const pick = fitSearch(layoutLevels(song, opts), lv => {
+      if (!cuts.has(lv.k)) cuts.set(lv.k, new Map());
+      curStaffK = lv.k;
+      const res = renderOnce(song, Object.assign({}, opts, { staffScale: lv.k, spacing: SPACING_LEVELS[lv.s], _cuts: cuts.get(lv.k) }));
+      return { pages: res.pages.length, used: res.pages.used, res };
+    }, opts.pages || 1);
+    const res = pick.r.res;
+    return Object.assign({}, res.stats.onePage, {
+      density: vexView ? pick.level.k : null, spacing: Object.assign({}, SPACING_DEFAULT, SPACING_LEVELS[pick.level.s]), spacingLevel: pick.level.s,
+      rows: res.stats.rows, pages: res.pages.length, used: Math.round(res.pages.used * 100) / 100, one: pick.one, last: pick.i === pick.tried.length - 1,
+      tried: pick.tried.map(t => ({ k: vexView ? t.k : null, s: t.s, pages: t.pages, used: t.used })), _res: res });
   }
   function renderOnePage(song, opts, vexView) {
     const fixed = vexView && opts.staffScale && opts.staffScale !== 'auto' ? +opts.staffScale : null;
-    const levels = !vexView ? [0.85] : fixed ? [fixed] : (opts.densities && opts.densities.length ? opts.densities.map(Number) : ONEPAGE_LEVELS);
-    const run = k => { curStaffK = k; return renderOnce(song, Object.assign({}, opts, { staffScale: k })); };
-    const pick = fitSearch(levels, k => { const r = run(k); return { pages: r.pages.length, used: r.pages.used, res: r }; });
-    // the notes keep the positions of the last render (playback / selection / edit clicks): draw the chosen one last
-    const res = pick.i === pick.tried.length - 1 ? pick.r.res : run(pick.k);
+    let lay = null, res;
+    if (opts.layout && opts.layout.spacing) { // a stored layout: draw it as it is
+      curStaffK = vexView ? +opts.layout.density || 0.85 : 0.85;
+      res = renderOnce(song, Object.assign({}, opts, { staffScale: curStaffK, spacing: opts.layout.spacing }));
+    } else {
+      lay = fitLayout(song, opts);
+      // the notes keep the positions of the last render (playback / selection / edit clicks): draw the chosen one last
+      if (lay.last) res = lay._res;
+      else { curStaffK = vexView ? lay.density : 0.85; res = renderOnce(song, Object.assign({}, opts, { staffScale: curStaffK, spacing: lay.spacing })); }
+    }
     const pages = res.pages;
-    pages.onePage = Object.assign({ k: vexView ? pick.k : null, auto: vexView && !fixed, one: pick.one, pages: pages.length, used: Math.round(pages.used * 100) / 100, tried: pick.tried }, res.stats.onePage);
+    const info = lay || { density: vexView ? curStaffK : null, spacing: opts.layout.spacing, spacingLevel: null, tried: [] };
+    pages.onePage = Object.assign({}, res.stats.onePage, { k: info.density, density: info.density, spacing: info.spacing, spacingLevel: info.spacingLevel, rows: res.stats.rows,
+      auto: vexView && !fixed && !opts.layout, one: pages.length <= (opts.pages || 1), pages: pages.length, used: Math.round(pages.used * 100) / 100, tried: info.tried });
     return pages;
   }
   /** auto density: the largest engraving scale at which at most a quarter of the file's lines had to be split */
@@ -1501,13 +1544,40 @@
     }
     return best.pages;
   }
+  /** vertical spacing (縮成一頁 squeezes it before going to a denser engraving). Default = the layout as always; every
+   *  level keeps sane minimums: page margins ≥ 30px (the page number / signature sit 18px from the bottom), lyric rows
+   *  ≥ 14px (staff) / 16px (jianpu) apart, the section-label row ≥ 14px (label box 18px high, chords start below it),
+   *  ≥ 11px between the lowest note and the lyrics, ≥ 2px under each system / between sections, ≥ 2px under the header. */
+  const SPACING_DEFAULT = { margin: 44, sectionGap: 8, staffBottom: 8, jpBottom: 10, staffVerse: 16, jpVerse: 18, labelRow: 16, headerPad: 12, lyricGap: 14 };
+  const SPACING_LEVELS = [
+    {},
+    { margin: 36, sectionGap: 4, staffBottom: 5, jpBottom: 6, headerPad: 6 },
+    { margin: 30, sectionGap: 2, staffBottom: 2, jpBottom: 3, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11 },
+  ];
+  const SPACE = Object.assign({}, SPACING_DEFAULT);
+  /** run fn with spacing sp applied to the shared constants (page margins, STAFF / JP rows), restored afterwards; every
+   *  block is built and drawn inside renderOnce, so positions (_pos, _box) are consistent with what is drawn */
+  function withSpacing(sp, fn) {
+    const v = Object.assign({}, SPACING_DEFAULT, sp || {});
+    const saved = { mt: PAGE.mt, mb: PAGE.mb, sv: STAFF.verseGap, sb: STAFF.bottom, sl: STAFF.labelRow, jv: JP.verseGap, jb: JP.bottom, space: Object.assign({}, SPACE) };
+    PAGE.mt = PAGE.mb = v.margin; STAFF.verseGap = v.staffVerse; STAFF.bottom = v.staffBottom; STAFF.labelRow = v.labelRow; JP.verseGap = v.jpVerse; JP.bottom = v.jpBottom;
+    Object.assign(SPACE, v);
+    try { return fn(); } finally {
+      PAGE.mt = saved.mt; PAGE.mb = saved.mb; STAFF.verseGap = saved.sv; STAFF.bottom = saved.sb; STAFF.labelRow = saved.sl; JP.verseGap = saved.jv; JP.bottom = saved.jb;
+      Object.assign(SPACE, saved.space);
+    }
+  }
   function renderOnce(song, opts) {
+    return opts.spacing ? withSpacing(opts.spacing, () => renderOnce0(song, opts)) : renderOnce0(song, opts);
+  }
+  function renderOnce0(song, opts) {
     const view = opts.view || 'staff';
     // splitSrc: .mst rows of the melody lines drawn on more than one system; plan: per melody line (照原稿) whether the width
     // model (splitLine) split it — what lineFits predicts — and whether the engraver had to split it afterwards (needsSplit)
-    const stats = { lines: 0, splits: 0, splitSrc: [], plan: [] };
+    const stats = { lines: 0, splits: 0, splitSrc: [], plan: [], rows: [] };
     const dc = displayCtx(song, opts);
     prepass(song);
+    for (const sec of song.sections) for (const line of sec.lines) if (line.type === 'melody') line.measures.forEach(m => { m._srcLine = line; });
     // precompute chord labels for width estimation
     for (const sec of song.sections) for (const line of sec.lines) if (line.type === 'melody') line.measures.forEach(m => m.chords.forEach(c => { c._label = dc.label(c.parsed); }));
     const blocks = [headerBlock(song, dc, view)];
@@ -1530,7 +1600,7 @@
     groupList.forEach((grp, gIdx) => {
       const sec = grp.sec;
       if (onePage && !grp.lines.length) return; // every line of it continued the run above (label drawn mid-system)
-      if (gIdx > 0 && (!onePage || grp.first)) blocks.push({ h: 8, draw() {} }); // gap between sections
+      if (gIdx > 0 && (!onePage || grp.first)) blocks.push({ h: SPACE.sectionGap, draw() {} }); // gap between sections
       const blocks0 = blocks.length;
       let first = grp.first;
       const dcGlobal = dc;
@@ -1605,7 +1675,10 @@
             memo.set(key, ok);
             return ok;
           };
-          groups = cutRows(line.measures.length, fits).map(([a, b]) => line.measures.slice(a, b));
+          // the cut depends on the density, not on the vertical spacing: fitLayout passes one cache per density
+          const cut = opts._cuts && opts._cuts.has(line.src) ? opts._cuts.get(line.src) : cutRows(line.measures.length, fits);
+          if (opts._cuts) opts._cuts.set(line.src, cut);
+          groups = cut.map(([a, b]) => line.measures.slice(a, b));
         } else groups = nPer ? chunkEven(line.measures, nPer)
           : splitLine(line, CONTENT_W, STAFF_VIEWS[view] ? 'staff' : (view === 'jianpu' ? 'jianpu' : 'jianpu'), firstExtra);
         if (line.measures.length > 1) { stats.lines++; if (groups.length > 1) { stats.splits++; if (!perLine) stats.splitSrc.push(line.src); } }
@@ -1624,6 +1697,7 @@
             return;
           }
           blocks.push(blk);
+          if (onePage) { const m0 = measures[0], src = m0._srcLine || line; stats.rows.push({ ln: src.src, mi: src.measures.indexOf(m0), n: measures.length }); }
           isSongStart = false;
           gi++;
         };
@@ -1633,7 +1707,7 @@
       });
       for (let i = blocks0; i < blocks.length; i++) if (!blocks[i]._sec) blocks[i]._sec = sec;
     });
-    blocks.push({ h: 8, draw() {} });
+    blocks.push({ h: SPACE.sectionGap, draw() {} });
     const f = footerBlock(song);
     if (f) blocks.push(f);
     const pages = placeBlocks(blocks);
@@ -1700,5 +1774,5 @@
   const VIEWS = {};
   function registerView(name, impl) { VIEWS[name] = impl; }
   const measureTicks = (t) => t.num * (Q * 4 / t.den);
-  global.MstRender = { render, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, joinFlow, cutRows, fitSearch, ONEPAGE_LEVELS, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
+  global.MstRender = { render, fitLayout, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, joinFlow, cutRows, fitSearch, layoutLevels, ONEPAGE_LEVELS, SPACING_DEFAULT, SPACING_LEVELS, withSpacing, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
 })(typeof window !== 'undefined' ? window : globalThis);
