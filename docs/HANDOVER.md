@@ -169,6 +169,18 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 
 **規則：之後每一次改會留在使用者那邊的資料格式（曲庫、config.local.json、localStorage、.mst、匯出 HTML），都要同時寫 migration 與用舊資料 fixture 的測試。**
 
+### 6.11 Windows 安裝包（2026-12-10）
+
+照 KaraStrum（Auto-Strum）的做法做了 `MuSheefacT-Setup-<版本>.exe`，細節在 [packaging.md](packaging.md)，發版在 [release.md](release.md)。重點：
+
+- **不用 PyInstaller**：內附 python-build-standalone 的 CPython 3.11（固定網址＋SHA-256），執行期套件（`packaging/requirements-installer.txt`，雜湊鎖定，14 個）**建置時就裝進去**，所以裝完即可離線使用、沒有首次設定。VexFlow／jsPDF 也在建置時下載（固定雜湊）放進 `static/vendor/`。Inno Setup 找不到就下載 portable 版到工作目錄，不在建置機安裝任何東西。安裝檔約 20 多 MB（上限 60 MB）。
+- **安裝版模式**（`mst/config.py`）：啟動器設 `MUSHEEFACT_MODE=installed` → `config.local.json` 在 `%LOCALAPPDATA%\MuSheefacT`（`MUSHEEFACT_LOCAL` 可改），疊上 `config.default.json` 的 `installed` 區塊（cache／exports 到 `{local}`、vendor 用本機檔）。曲庫仍是「文件\MuSheefacT\library」。原始碼版行為不變。
+- **啟動器** `packaging/launcher.pyw`（安裝後在 `app\`）：小視窗＋瀏覽器；埠從 5002 起找，**永遠不用 8765–8799**（KaraStrum）；具名 mutex 單一實例；`--stop` 用 run 檔的 token 呼叫新的 `POST /api/quit`（只有帶 `MUSHEEFACT_CONTROL_TOKEN` 啟動的伺服器才有），超時才結束「執行檔在內附 python\ 裡」的 PID。可測的部分在 `mst/desktop.py`（`tests/test_installed.py`）。新端點 `GET /api/ping`。
+- **更新**：安裝版的 `/api/update` 多 `installed`、`download_url`（releases/latest）與 release 附件裡的 `installer`；網頁更新對話框與啟動器都改成「下載新 Setup 執行」（同一個 AppId 就地升級，資料調整器下次啟動照常跑）。原始碼版仍是 `update.bat`。
+- **讀圖（AI）不在安裝包裡**：需要 Claude Code 登入＋ClaudeLogin；安裝版把 `%LOCALAPPDATA%\MuSheefacT\ai-packages` 加進 `sys.path`，README「下載安裝」寫了一行 pip 指令把 ClaudeLogin 裝進去（升級保留）。provider 的安裝提示在安裝版指向那裡。
+- **解除安裝**：先 `--stop`，只刪我們在 `%LOCALAPPDATA%\MuSheefacT` 建的東西（資料夾名必須是 MuSheefacT），曲庫會問（預設保留；靜默一律保留）。
+- 驗證：建置成功、從 stage 資料夾跑啟動器的冒煙測試（`packaging/smoke_test.ps1 -Stage`）；真正安裝到使用者設定檔、開始功能表捷徑、升級路徑與 SmartScreen 畫面由擁有者第一次安裝時確認。**尚未建任何 GitHub release／tag**，所以目前安裝版的「下載安裝檔」按鈕還不會出現（只會有下載頁連結）。
+
 ## 7. 下一步建議
 
 1. 用真實的掃描／照片樂譜跑 mst-ocr skill，以 `scripts/compare_mst.py` 計分；修渲染器的長音中和弦位置與密集圓滑線（§6.7）。
@@ -181,5 +193,5 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 ## 8. 版本控制慣例
 
 - 每個邏輯單位一個 commit，訊息格式 `feat(parser): ...` / `docs: ...` / `chore: ...`，結尾 `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`。
-- `config.local.json`、`.venv/`、`.cache/`、`data/library/`、`static/vendor/*.js` 不進版控（曲庫預設已不在 repo 裡，見 §6.10）。
+- `config.local.json`、`.venv/`、`.cache/`、`data/library/`、`static/vendor/*.js`、`packaging/_build/`、`packaging/dist/` 不進版控（曲庫預設已不在 repo 裡，見 §6.10；安裝包見 §6.11）。
 - 跨邊界變更（資料格式、API、CLI、設定鍵）先改 `docs/PLAN.md` 再改程式。

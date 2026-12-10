@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import hmac
+import os
 import re
 import threading
 import webbrowser
@@ -18,6 +20,9 @@ from .parser import parse
 from .serializer import fmt as fmt_text
 
 DATA_EXT = (".json", ".mst")
+# the Windows launcher (packaging/launcher.pyw) passes a random token; POST /api/quit needs it in CONTROL_HEADER
+CONTROL_TOKEN_ENV = "MUSHEEFACT_CONTROL_TOKEN"
+CONTROL_HEADER = "X-MuSheefacT-Control"
 
 
 def _body() -> dict[str, Any]:
@@ -87,7 +92,10 @@ def create_app() -> Flask:
     app.config["MAX_CONTENT_LENGTH"] = int(cfg.get("server", {}).get("max_upload_mb", 40)) * 1024 * 1024
     app.json.ensure_ascii = False  # type: ignore[attr-defined]
     app.config["MIGRATION"] = _auto_migrate(cfg)
+    # read once and drop it from the environment, so child processes (AI provider CLIs) never see it
+    app.config["CONTROL_TOKEN"] = os.environ.pop(CONTROL_TOKEN_ENV, "") or ""
     _register_errors(app)
+    _register_control(app)
     _register_static(app, static_dir)
     _register_core(app)
     _register_chords(app)
@@ -109,6 +117,25 @@ def _auto_migrate(cfg: dict[str, Any]) -> dict[str, Any] | None:
     if rep.get("ran") or rep.get("errors") or (rep.get("relocation") or {}).get("action") in ("moved", "conflict"):
         print(migrate.format_report(rep), flush=True)
     return rep
+
+
+def _register_control(app: Flask) -> None:
+    """GET /api/ping (the launcher's "is it us?" probe) and POST /api/quit (clean stop, launcher token only)."""
+    @app.get("/api/ping")
+    def api_ping():  # type: ignore[no-untyped-def]
+        return jsonify({"app": "MuSheefacT", "version": __version__, "installed": config.is_installed()})
+
+    @app.post("/api/quit")
+    def api_quit():  # type: ignore[no-untyped-def]
+        want = app.config.get("CONTROL_TOKEN") or ""
+        if not want:
+            abort(404)
+        got = request.headers.get(CONTROL_HEADER, "")
+        if not hmac.compare_digest(got.encode("utf-8"), want.encode("utf-8")):
+            abort(403, description="需要啟動器的控制碼")
+        if not app.testing:  # answer first, then leave (werkzeug's dev server has no clean shutdown hook)
+            threading.Timer(0.3, lambda: os._exit(0)).start()
+        return jsonify({"ok": True})
 
 
 def _register_errors(app: Flask) -> None:

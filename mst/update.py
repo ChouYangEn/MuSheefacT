@@ -67,8 +67,10 @@ def _from_release(repo: str, fetch: Fetch, timeout: float) -> dict[str, Any] | N
     if not parse_version(tag):
         return None
     notes = (d.get("body") or "").strip()
+    assets = [{"name": a["name"], "url": a["browser_download_url"]} for a in d.get("assets") or []
+              if isinstance(a, dict) and isinstance(a.get("name"), str) and isinstance(a.get("browser_download_url"), str)]
     return {"latest": clean_version(tag), "url": d.get("html_url") or f"https://github.com/{repo}/releases",
-            "notes": notes[:2000], "source": "release"}
+            "notes": notes[:2000], "source": "release", "assets": assets[:30]}
 
 
 def _from_tags(repo: str, fetch: Fetch, timeout: float) -> dict[str, Any] | None:
@@ -115,8 +117,34 @@ def _write_cache(d: dict[str, Any]) -> None:
         pass
 
 
-def how_to_update() -> str:
+def how_to_update(installed: bool | None = None) -> str:
+    if config.is_installed() if installed is None else installed:
+        return ("到下載頁下載新版的 MuSheefacT-Setup-<版本>.exe 直接執行（會先結束執行中的 MuSheefacT），"
+                "就地升級；曲庫與設定都會保留，下次啟動時自動調整成新版格式。")
     return "在程式資料夾執行 update.bat（或手動：git pull，再 .venv\\Scripts\\pip install -r requirements.txt）後重新啟動。"
+
+
+def download_page(repo: str) -> str:
+    """Where the installed version sends users for a new Setup exe."""
+    return f"https://github.com/{repo}/releases/latest"
+
+
+def installer_asset(assets: Any, repo: str, latest: str | None, pattern: str = "MuSheefacT-Setup-{version}.exe") -> dict[str, str] | None:
+    """The release's Setup exe (+ its .sha256) -> {name, url, sha256_url?}; None when the release has none.
+
+    Only links into the project's own release downloads are accepted (the URL is shown as a button)."""
+    if not isinstance(assets, list) or not latest:
+        return None
+    prefix = f"https://github.com/{repo}/releases/download/"
+    ok = {a["name"]: a["url"] for a in assets if isinstance(a, dict) and isinstance(a.get("name"), str)
+          and isinstance(a.get("url"), str) and a["url"].startswith(prefix) and len(a["url"]) < 400}
+    name = pattern.replace("{version}", latest)
+    if name not in ok:
+        return None
+    out = {"name": name, "url": ok[name]}
+    if name + ".sha256" in ok:
+        out["sha256_url"] = ok[name + ".sha256"]
+    return out
 
 
 def check_latest(timeout: float | None = None, *, force: bool = False, fetch: Fetch | None = None,
@@ -126,8 +154,21 @@ def check_latest(timeout: float | None = None, *, force: bool = False, fetch: Fe
     try:
         cfg = config.get().get("update", {})
         repo = str(cfg.get("repo") or "ChouYangEn/MuSheefacT")
+        installed = config.is_installed()
         base = {"current": cur, "latest": None, "newer": False, "url": f"https://github.com/{repo}",
-                "how": how_to_update()}
+                "how": how_to_update(installed), "installed": installed}
+        if installed:
+            base["download_url"] = download_page(repo)
+
+        def finish(res: dict[str, Any]) -> dict[str, Any]:
+            assets = res.pop("assets", None)
+            if installed and res.get("newer"):
+                inst = installer_asset(assets, repo, res.get("latest"),
+                                       str(cfg.get("installer_asset") or "MuSheefacT-Setup-{version}.exe"))
+                if inst:
+                    res["installer"] = inst
+            return res
+
         if not cfg.get("check", True) and not force:
             return {**base, "disabled": True, "cached": False}
         now = time.time() if now is None else now
@@ -138,8 +179,8 @@ def check_latest(timeout: float | None = None, *, force: bool = False, fetch: Fe
         if (not force and cached and cached.get("repo") == repo and isinstance(cached.get("checked_at"), (int, float))
                 and 0 <= now - cached["checked_at"] < interval):
             latest = cached.get("latest")
-            return {**base, **{k: v for k, v in cached.items() if k not in ("repo",)},
-                    "current": cur, "newer": is_newer(latest, cur), "cached": True}
+            return finish({**base, **{k: v for k, v in cached.items() if k not in ("repo",)},
+                           "current": cur, "newer": is_newer(latest, cur), "cached": True})
         fetch = fetch or _http_get
         t = float(timeout if timeout is not None else cfg.get("timeout_s", 5))
         found, errors = None, []
@@ -158,7 +199,7 @@ def check_latest(timeout: float | None = None, *, force: bool = False, fetch: Fe
             rec["error"] = "; ".join(errors) or "找不到版本資訊（沒有 release／tag，也讀不到原始碼版本）"
         _write_cache(rec)
         latest = rec.get("latest")
-        return {**base, **{k: v for k, v in rec.items() if k != "repo"}, "current": cur,
-                "newer": is_newer(latest, cur), "cached": False}
+        return finish({**base, **{k: v for k, v in rec.items() if k != "repo"}, "current": cur,
+                       "newer": is_newer(latest, cur), "cached": False})
     except Exception as exc:  # noqa: BLE001 - the update check must never break the app
         return {"current": cur, "latest": None, "newer": False, "error": f"{type(exc).__name__}: {exc}"}

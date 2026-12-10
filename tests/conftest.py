@@ -31,8 +31,8 @@ def fixture_text(name: str) -> str:
 def _isolated_config(tmp_path, monkeypatch):
     """Every test gets the echo provider and temp library/exports/cache dirs."""
     for k in list(__import__("os").environ):
-        if k.startswith("MST_") and k not in ("MST_ROOT",):
-            monkeypatch.delenv(k, raising=False)
+        if (k.startswith("MST_") and k not in ("MST_ROOT",)) or k.startswith("MUSHEEFACT_"):
+            monkeypatch.delenv(k, raising=False)  # MUSHEEFACT_MODE / _LOCAL: tests start in dev mode
     # never touch the real Documents folder (the default library lives there)
     monkeypatch.setenv("MST_DOCUMENTS_DIR", str(tmp_path / "Documents"))
     # nor the owner's config.local.json / in-program data/library (the adjuster would migrate them)

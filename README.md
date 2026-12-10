@@ -42,7 +42,24 @@
 - **給 AI 用的工具**：`mst ...` CLI 與 HTTP API；Claude Code 在本專案裡可以直接「把樂譜圖片轉成 .mst」（`.claude/skills/mst-ocr`），再用 `mst validate` / `mst inspect` 逐小節核對。
 - **不寫死**：和弦、刷法、替代規則、prompt 都在 `data/`；設定在 `config.default.json` → `config.local.json` → 環境變數 `MST_*`。
 
-## 安裝與啟動（Windows）
+## 下載安裝（Windows，不用裝 Python）
+
+1. 到 [**Releases**](https://github.com/ChouYangEn/MuSheefacT/releases/latest) 下載 `MuSheefacT-Setup-<版本>.exe`（約 20–30 MB）。想確認檔案沒被改過：同頁的 `.sha256` 是它的 SHA-256。
+2. 執行它。安裝檔沒有程式碼簽章，Windows 可能顯示「Windows 已保護您的電腦」：按「其他資訊」→「仍要執行」。不需要系統管理員，裝在 `%LOCALAPPDATA%\Programs\MuSheefacT`。
+3. 從開始功能表（或桌面）的 **MuSheefacT** 啟動：會出現一個小視窗並打開瀏覽器。使用期間讓小視窗開著，關掉它就結束 MuSheefacT。
+
+裝好就能離線使用：編輯、驗證、五線譜／簡譜／吉他譜、播放練習、匯出都不需要網路。曲庫在 `文件\MuSheefacT\library`，設定與記錄在 `%LOCALAPPDATA%\MuSheefacT`。
+**更新**：小視窗或網頁出現「有新版本」時，下載新的 Setup 直接執行就是就地升級（曲庫與設定保留）。**解除安裝**：Windows「設定 → 應用程式」；曲庫預設保留（會問你）。
+
+**讀圖（AI 把照片轉成 `.mst`）不在安裝檔裡**：它要用你自己的 Claude 帳號，需要先安裝 [Claude Code](https://claude.com/claude-code) 並登入，再把 ClaudeLogin 套件裝到 `%LOCALAPPDATA%\MuSheefacT\ai-packages`（升級時保留）：
+
+```bat
+"%LOCALAPPDATA%\Programs\MuSheefacT\python\python.exe" -m pip install --target "%LOCALAPPDATA%\MuSheefacT\ai-packages" https://github.com/ChouYangEn/ClaudeLogin/archive/HEAD.zip
+```
+
+裝完重新啟動 MuSheefacT。不做這一步也可以：在 Claude Code 裡用本 repo 的 `mst-ocr` skill 讀圖，再把 `.mst` 匯入。細節見 [docs/packaging.md](docs/packaging.md)。
+
+## 安裝與啟動（Windows，原始碼版）
 
 ```bat
 run.bat

@@ -55,4 +55,8 @@ def module_installed(name: str) -> bool:
 
 
 def install_hint(repo: str) -> str:
+    from .. import config
+    if config.is_installed():  # Windows installer: no pip / venv for the user; see docs/packaging.md「讀圖（AI）」
+        return (f"安裝版沒有內建 AI 讀圖元件：需要先安裝 Claude Code 並登入，再把 {repo} 裝進 "
+                f"{config.local_dir() / 'ai-packages'}（步驟見 README「下載安裝」→ 讀圖）")
     return f"pip install git+https://github.com/ChouYangEn/{repo}（見 requirements-ai.txt）"

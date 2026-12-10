@@ -6,9 +6,20 @@ when possible, otherwise kept as strings. ``MST_ROOT`` overrides the project roo
 ``MST_CONFIG_LOCAL`` the local config file path, ``MST_DOCUMENTS_DIR`` the user's Documents folder
 (tests; normally found via the Windows shell-folder API / registry, else ``~/Documents``).
 
-Path values may start with ``{documents}`` (the user's Documents folder) or ``~`` (home); other relative paths
-are relative to the project root. The default library lives in ``{documents}/MuSheefacT/library`` so that
-updating the program (git pull / a new build) never touches user data.
+Path values may start with ``{documents}`` (the user's Documents folder), ``{local}`` (the per-user program data
+folder, see :func:`local_dir`) or ``~`` (home); other relative paths are relative to the project root. The default
+library lives in ``{documents}/MuSheefacT/library`` so that updating the program (git pull / a new build) never
+touches user data.
+
+Two modes:
+
+- **dev** (default: a repo checkout, ``run.bat`` / ``python app.py``): ``config.local.json`` and ``.cache/`` stay in
+  the repo, exactly as before.
+- **installed** (``MUSHEEFACT_MODE=installed``, set by the Windows installer's ``launcher.pyw``): the program folder
+  (``%LOCALAPPDATA%\\Programs\\MuSheefacT\\app``) is replaced on every upgrade, so ``config.local.json`` lives in
+  :func:`local_dir` (``%LOCALAPPDATA%\\MuSheefacT``, or ``MUSHEEFACT_LOCAL``) and the ``installed`` section of
+  config.default.json is layered over the defaults (cache / exports under ``{local}``, vendor libraries from the
+  local copies the installer ships). The library stays in Documents.
 """
 from __future__ import annotations
 
@@ -20,12 +31,46 @@ from typing import Any
 
 ROOT = Path(os.environ.get("MST_ROOT") or Path(__file__).resolve().parent.parent)
 DEFAULT_FILE = ROOT / "config.default.json"
-LOCAL_FILE = Path(os.environ.get("MST_CONFIG_LOCAL") or ROOT / "config.local.json")
 ENV_PREFIX = "MST_"
 _RESERVED_ENV = {"MST_ROOT", "MST_CONFIG_LOCAL", "MST_DOCUMENTS_DIR"}
 DOCUMENTS_TOKEN = "{documents}"
-APP_FOLDER = "MuSheefacT"  # folder name under Documents (exact spelling)
+LOCAL_TOKEN = "{local}"
+APP_FOLDER = "MuSheefacT"  # folder name under Documents and %LOCALAPPDATA% (exact spelling)
 LEGACY_LIBRARY = "data/library"  # library location before 0.3.0 (inside the program folder)
+ENV_MODE = "MUSHEEFACT_MODE"    # "installed" -> installed mode (the installer's launcher sets it)
+ENV_LOCAL = "MUSHEEFACT_LOCAL"  # replaces %LOCALAPPDATA%\MuSheefacT (tests, smoke test)
+INSTALLED_SECTION = "installed"  # key of config.default.json layered over the defaults in installed mode
+
+
+def is_installed(environ: Any = None) -> bool:
+    """True when running from the Windows installer (``MUSHEEFACT_MODE=installed``)."""
+    environ = os.environ if environ is None else environ
+    return (environ.get(ENV_MODE) or "").strip().lower() == "installed"
+
+
+def local_dir(environ: Any = None) -> Path:
+    """Per-user program data of the installed version: ``MUSHEEFACT_LOCAL``, else ``%LOCALAPPDATA%\\MuSheefacT``
+    (``$XDG_DATA_HOME`` or ``~/.local/share`` + ``/MuSheefacT`` elsewhere). Holds config.local.json, cache, exports,
+    logs and run (the launcher's state). Never inside the program folder, which an upgrade replaces."""
+    environ = os.environ if environ is None else environ
+    v = (environ.get(ENV_LOCAL) or "").strip()
+    if v:
+        return Path(os.path.expandvars(os.path.expanduser(v)))
+    if os.name == "nt":
+        base = environ.get("LOCALAPPDATA")
+        return (Path(base) if base else Path.home() / "AppData" / "Local") / APP_FOLDER
+    return Path(environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / APP_FOLDER
+
+
+def local_config_file(environ: Any = None) -> Path:
+    """``MST_CONFIG_LOCAL``, else ``<local_dir>/config.local.json`` (installed) or ``<repo>/config.local.json`` (dev)."""
+    environ = os.environ if environ is None else environ
+    if environ.get("MST_CONFIG_LOCAL"):
+        return Path(environ["MST_CONFIG_LOCAL"])
+    return local_dir(environ) / "config.local.json" if is_installed(environ) else ROOT / "config.local.json"
+
+
+LOCAL_FILE = local_config_file()
 
 _cache: dict[str, Any] | None = None
 _overrides: dict[str, Any] = {}
@@ -99,9 +144,21 @@ def get_dotted(cfg: dict[str, Any], dotted: str, default: Any = None) -> Any:
     return node
 
 
-def load(overrides: dict[str, Any] | None = None, *, environ: dict[str, str] | None = None) -> dict[str, Any]:
-    """Load the full layered config (fresh, uncached)."""
+def defaults(environ: Any = None) -> dict[str, Any]:
+    """config.default.json without its ``installed`` section, which is merged over it in installed mode."""
     cfg = _read_json(DEFAULT_FILE)
+    layer = cfg.pop(INSTALLED_SECTION, None)
+    if is_installed(environ) and isinstance(layer, dict):
+        cfg = deep_merge(cfg, layer)
+    return cfg
+
+
+def load(overrides: dict[str, Any] | None = None, *, environ: dict[str, str] | None = None) -> dict[str, Any]:
+    """Load the full layered config (fresh, uncached).
+
+    config.default.json <- its ``installed`` section (installed mode only) <- config.local.json <- MST_* <- overrides.
+    """
+    cfg = defaults(environ)
     cfg = deep_merge(cfg, _read_json(LOCAL_FILE))
     cfg = deep_merge(cfg, env_overrides(environ))
     cfg = deep_merge(cfg, overrides or {})
@@ -175,10 +232,13 @@ def documents_dir() -> Path:
 
 
 def resolve_path(value: str) -> Path:
-    """``{documents}/x`` → Documents/x; ``~/x`` → home/x; absolute kept; other relative → project root."""
+    """``{documents}/x`` → Documents/x; ``{local}/x`` → local_dir()/x; ``~/x`` → home/x; absolute kept;
+    other relative → project root."""
     v = str(value)
     if v.startswith(DOCUMENTS_TOKEN):
         return documents_dir() / v[len(DOCUMENTS_TOKEN):].lstrip("/\\")
+    if v.startswith(LOCAL_TOKEN):
+        return local_dir() / v[len(LOCAL_TOKEN):].lstrip("/\\")
     p = Path(v).expanduser()
     return p if p.is_absolute() else ROOT / p
 
@@ -192,7 +252,7 @@ def path(name: str, cfg: dict[str, Any] | None = None) -> Path:
 def library_is_default(cfg: dict[str, Any] | None = None) -> bool:
     """True when ``paths.library`` is the shipped default (nobody configured a custom location)."""
     cfg = cfg or get()
-    default = _read_json(DEFAULT_FILE).get("paths", {}).get("library")
+    default = defaults().get("paths", {}).get("library")
     return cfg.get("paths", {}).get("library") == default
 
 
