@@ -13,7 +13,7 @@ from typing import Any
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
-from . import __version__, config, datafiles, jobs
+from . import __version__, config, datafiles, jobs, ocr_results
 from . import library as L
 from . import subst as S
 from .parser import parse
@@ -412,6 +412,15 @@ def _register_library(app: Flask) -> None:
         return jsonify({"deleted": True, "id": sid})
 
 
+def _ocr_out(m: dict[str, Any]) -> dict[str, Any]:
+    from urllib.parse import quote
+    out = {**m, "createdAt": int(float(m.get("created") or 0) * 1000)}
+    out["image_urls"] = [f"/api/ocr/results/{quote(m['id'])}/images/{quote(n)}" for n in m.get("images") or []]
+    if "text" in m:
+        out["mst"] = m["text"]
+    return out
+
+
 def _register_ai(app: Flask) -> None:
     @app.get("/api/ai/providers")
     def ai_providers():  # type: ignore[no-untyped-def]
@@ -432,6 +441,7 @@ def _register_ai(app: Flask) -> None:
         if not files:
             abort(400, description="請上傳 images[]")
         images = [f.read() for f in files]
+        names = [f.filename or f"image{i + 1}.png" for i, f in enumerate(files)]
         try:
             validate_images(images, [f.filename or "" for f in files])
         except ValueError as exc:
@@ -441,10 +451,58 @@ def _register_ai(app: Flask) -> None:
         require_images(registry.get(provider))  # fail fast (503) when unavailable / text-only
         kwargs = {"mode": form.get("mode") or None, "hint": form.get("hint") or "", "model": form.get("model") or None,
                   "provider": provider}
+
+        def keep(job_id: str, res: dict[str, Any]) -> None:
+            """safety net: the result (+ page images) also goes to <paths.cache>/ocr-results/ (mst/ocr_results.py)"""
+            if str(res.get("text") or "").strip():
+                res["result_id"] = ocr_results.save(job_id, res, list(zip(names, images)), mode=kwargs["mode"],
+                                                    hint=kwargs["hint"])
+
         if form.get("sync") in ("1", "true"):
-            return jsonify(ocr_images(images, **kwargs))
-        jid = jobs.submit(lambda progress: ocr_images(images, progress=progress, **kwargs), kind="ocr")
+            res = ocr_images(images, **kwargs)
+            try:
+                keep("sync", res)
+            except Exception:  # never lose the answer itself because the copy failed
+                app.logger.exception("could not keep the OCR result")
+            return jsonify(res)
+        jid = jobs.submit(lambda progress: ocr_images(images, progress=progress, **kwargs), kind="ocr", on_done=keep)
         return jsonify({"job_id": jid, "status": "running"}), 202
+
+    @app.get("/api/ocr/results")
+    def ocr_results_list():  # type: ignore[no-untyped-def]
+        """Recently finished OCR results kept on disk (newest first); ?limit=N, ?job_id=<id>."""
+        try:
+            limit = int(request.args.get("limit") or 0) or None
+        except ValueError:
+            abort(400, description="limit 必須是整數")
+        items = ocr_results.list_results(limit, request.args.get("job_id") or None)
+        return jsonify({"items": [_ocr_out(m) for m in items], "keep": ocr_results.keep_count()})
+
+    @app.get("/api/ocr/results/<rid>")
+    def ocr_result_get(rid: str):  # type: ignore[no-untyped-def]
+        m = ocr_results.get(rid)
+        if not m:
+            abort(404, description=f"沒有讀圖結果 {rid}")
+        return jsonify(_ocr_out(m))
+
+    @app.get("/api/ocr/results/<rid>/images/<name>")
+    def ocr_result_image(rid: str, name: str):  # type: ignore[no-untyped-def]
+        p = ocr_results.image_path(rid, name)
+        if not p:
+            abort(404, description=f"讀圖結果 {rid} 沒有圖片 {name}")
+        return send_from_directory(p.parent, p.name)
+
+    @app.post("/api/ocr/results/<rid>/save")
+    def ocr_result_save(rid: str):  # type: ignore[no-untyped-def]
+        """Save a kept result to the library (with its page images, unverified); saving twice returns the same song."""
+        try:
+            r = ocr_results.save_to_library(rid)
+        except ValueError as exc:
+            abort(400, description=str(exc))
+        if not r:
+            abort(404, description=f"沒有讀圖結果 {rid}")
+        e, created = r
+        return jsonify({**_lib_out(e), "created": created}), 201 if created else 200
 
     @app.get("/api/jobs/<jid>")
     def job_status(jid: str):  # type: ignore[no-untyped-def]

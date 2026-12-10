@@ -51,7 +51,8 @@
       "max_side": 1800,
       "strip_min_gap_ratio": 0.012,
       "retry_on_invalid": 1,
-      "concurrency": 2
+      "concurrency": 2,
+      "keep_results": 50
     },
     "providers": {
       "claude_login": {
@@ -102,7 +103,8 @@
       "annotate_changes": true
     },
     "jobs": {
-      "max_jobs": 50
+      "max_jobs": 50,
+      "keep_done_s": 3600
     }
   },
   "practice": {

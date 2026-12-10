@@ -39,6 +39,7 @@ MuSheefacT/
 │  ├─ library.py              # 本機曲庫：<paths.library>/<id>.mst + index.json（"schema"）；list/get/save/delete/search
 │  ├─ update.py               # 新版本檢查：GitHub release → tags → 原始碼 __version__；快取在 paths.cache
 │  ├─ migrate.py              # 資料調整器：各 store 的 migration 登記表、備份／還原、曲庫搬到「文件」資料夾（§11）
+│  ├─ ocr_results.py          # 讀圖結果留底：<paths.cache>/ocr-results/<時間>-<job>/（result.mst、meta.json、原圖），留 ai.ocr.keep_results 份；存進曲庫一次
 │  ├─ ai/
 │  │  ├─ provider.py          # 抽象 Provider：complete(text, images=[], model=, json_schema=) → {text, model, cost?}
 │  │  ├─ registry.py          # 依 config.ai.provider 選實作；列出可用 provider 與是否支援圖片
@@ -93,6 +94,8 @@ MuSheefacT/
 **路徑解析**（`config.path()`／`resolve_path()`）：`{documents}/…` = 使用者的「文件」資料夾（Windows 用 Known Folder API／登錄檔 `User Shell Folders\Personal`，其他系統 `~/Documents`；測試用 `MST_DOCUMENTS_DIR` 覆蓋）；`~/…` = 家目錄；其他相對路徑相對於專案根目錄；絕對路徑照用。`paths.library` 預設 **`{documents}/MuSheefacT/library`**（0.3.0 起；之前是 `data/library`）——使用者資料不放在程式資料夾，更新程式（git pull／之後的 exe）永遠碰不到它。`config.library_is_default()` 判斷使用者有沒有自訂。
 
 更新與調整器的鍵：`update.check`（預設 true，啟動時前端呼叫 `/api/update`）、`update.interval_hours`（24，最多多久連一次網）、`update.repo`（`"ChouYangEn/MuSheefacT"`）、`update.timeout_s`（5）；`migrate.auto`（true，伺服器啟動時自動跑 `mst migrate`）、`migrate.keep_backups`（10，保留幾份 `<paths.cache>/backups/*`）。`config.public_subset` 多給瀏覽器 `update{check, repo}`。
+
+讀圖結果保存的鍵：`ai.ocr.keep_results`（50）＝伺服器在 `<paths.cache>/ocr-results/` 保留最近幾份 OCR 結果（每份一個資料夾 `<UTC yyyymmdd-hhmmss>-<job id>/`：`result.mst`、`meta.json`、原始頁面圖片 `01-<檔名>`…），超過就刪最舊的；`ai.jobs.keep_done_s`（3600）＝完成的 job 至少在記憶體留這麼久（就算超過 `ai.jobs.max_jobs`），讓重新整理後的頁面還能用 `/api/jobs/<id>` 取回結果。見 `mst/ocr_results.py`、API.md「讀圖結果」。
 
 後端實作另加的鍵（完整值見 `config.default.json`，說明見 `docs/notes/backend.md`）：`paths.static/schemas/docs/fixtures`、`ai.timeout_s`、`ai.prompt_spec_sections`、`ai.compose.annotate_changes`、`ai.jobs.max_jobs`、各 provider 的 `path/system/backend/env_key/base_url/default_model/probe_timeout_s/api_version/max_tokens`、`ai.providers.echo`（測試用）、`export.midi.*`、`library.index_file`、`vendor.jspdf`、`render.playwright_timeout_ms`。
 
@@ -225,6 +228,7 @@ class Completion: text: str; model: str; raw: Any = None; cost_usd: float | None
 | `library` | `<paths.library>/index.json` | `"schema"`（1） | 2：每首有 `sha`、`verified` 統一為 `{at 秒, sha\|null, note?}` |
 | `config` | `config.local.json` | `"config_version"`（1）——直接寫在使用者檔案裡（JSON、本來就是使用者的；不另開 sidecar） | 2 |
 | browser | localStorage | `mst.schema`（0）；`static/js/migrate.js` 的 `STEPS` | 2 |
+| 讀圖佇列 | IndexedDB `musheefact-readqueue`（`kv['queue']` = 佇列狀態，`blobs[<page key>]` = 頁面圖片）；沒有 IndexedDB 時 localStorage `mst.readqueue`（不含圖片）；另有 `mst.rqAutoSave`（`'0'`／`'1'`，缺 = 開） | 狀態物件的 `v`（`static/js/readqueue.js` 的 `QUEUE_V`；不認得的版本 = 空佇列） | 1 |
 | `.mst` | 使用者的檔案 | 檔頭 `mst: 2`（沒有 = v1） | 兩版解析器都讀 v1／v2；`mst upgrade` 改寫 |
 | 匯出 HTML | `.musheefact.html` | `<meta name="musheefact-standalone">`（舊名 `musheetfact-`／`musheefect-`／`mustisheet-standalone` 永遠認得） | — |
 

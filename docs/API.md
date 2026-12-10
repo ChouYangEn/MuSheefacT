@@ -123,7 +123,19 @@ GET  /api/tools-manifest?format=openai|anthropic|mcp （其他值 400，回 `for
 ```
 - `text` 有值＝修譜：`# ✓` 鎖定行被模型改掉會自動放回（`restored_locked` 計數），改過的行加 `# @ai model=...`（`config ai.compose.annotate_changes`）。
 - OCR 流程：縮圖（`ai.ocr.max_side`）→ whole 或 strips（墨水投影切行，`ai.ocr.strip_min_gap_ratio`）→ 多張圖去重 header → `sanitize` → 驗證，有 error/warning 時自動請模型修一次（`ai.ocr.retry_on_invalid`）。
-- 前端讀圖佇列（`static/js/readqueue.js`）：一首歌＝一個 `/api/ocr` job（頁面依序上傳），同時跑 `ai.ocr.concurrency` 首（預設 2，公開給前端），其餘排隊；對話框可縮小，job 在背景繼續。
+- 前端讀圖佇列（`static/js/readqueue.js`）：一首歌＝一個 `/api/ocr` job（頁面依序上傳），同時跑 `ai.ocr.concurrency` 首（預設 2，公開給前端），其餘排隊；對話框可縮小，job 在背景繼續。佇列（歌、頁序、狀態、結果文字、錯誤／hint、曲庫 id、job id）存在瀏覽器 IndexedDB（頁面圖片存成 Blob），重新整理後還原；還在跑的 job 會繼續輪詢 `/api/jobs/<id>`，伺服器忘了這個 job（重啟、清掉）就改查 `/api/ocr/results?job_id=`。「完成後自動存進曲庫」預設開（記在 localStorage `mst.rqAutoSave`），走 `POST /api/ocr/results/<id>/save`。
+- 完成的 job 在 `ai.jobs.keep_done_s`（3600 秒）內一定查得到（不受 `ai.jobs.max_jobs` 清除）；`status: done` 時多帶 `result_id`（見下）。
+
+### 讀圖結果（伺服器保存，關掉瀏覽器也找得回來）
+
+每個成功的 OCR（async job 與 `sync=1`）都另存到 `<paths.cache>/ocr-results/<UTC yyyymmdd-hhmmss>-<job id>/`：`result.mst`、`meta.json`、原始頁面圖片。只留最新 `ai.ocr.keep_results`（50）份。存檔失敗只記 log，不影響回傳的結果。失敗的 job 不存（錯誤與圖片留在瀏覽器佇列裡可重試）。
+
+| 方法 路徑 | 回傳 |
+|---|---|
+| `GET /api/ocr/results[?limit=N][&job_id=<id>]` | `{items:[meta…], keep}`，新的在前；meta = `{id, job_id, created, createdAt(ms), title, key, notes, warnings, model, provider, mode, hint, images[], image_names[], image_urls[], retried, fix_error, library_id}`（不含文字）；`limit` 不是整數 400 |
+| `GET /api/ocr/results/<id>` | meta ＋ `text`／`mst`；不存在 404 |
+| `GET /api/ocr/results/<id>/images/<name>` | 頁面圖片（只認 meta 列出的檔名）；否則 404 |
+| `POST /api/ocr/results/<id>/save` | 存成曲庫的一首（文字＋原始圖片，未人工確認）→ 曲庫條目 ＋ `created`；第一次 201，之後（曲庫那首還在）200 回同一首、不會重複；不存在 404 |
 
 ## 匯出
 
@@ -138,6 +150,7 @@ GET  /api/tools-manifest?format=openai|anthropic|mcp （其他值 400，回 `for
 curl -s localhost:5002/api/config
 curl -s -X POST localhost:5002/api/validate -H "content-type: application/json" --data-binary @<(python -c "import json;print(json.dumps({'text':open('tests/fixtures/songs/little-river-jianpu.mst',encoding='utf-8').read()}))")
 curl -s -F "images[]=@page1.jpg" -F "images[]=@page2.jpg" -F mode=whole localhost:5002/api/ocr
+curl -s "localhost:5002/api/ocr/results?limit=5"
 curl -s -X POST localhost:5002/api/export/midi -H "content-type: application/json" -d "{\"text\":\"key: C\n| [C] 1 2 3 4 |\"}" -o song.mid
 ```
 | `POST /api/inspect` | body `{text}` → 逐行校對報表（每小節拍數、音↔字配對、和弦落點；同 `mst inspect --json`） |
