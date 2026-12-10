@@ -433,11 +433,14 @@
     const loc = locate(song, ln);
     return { song, rows, loc };
   }
+  /** a section header must start its own line (.mst), so the layout tools never move a measure across one; the display
+   *  option 每行 → 縮成一頁 draws sections on the same system without changing the text */
+  const CROSS_SECTION = '段落開頭要另起一行，不能和上一段接在同一行；要整首擠在一起，請用「每行 → 縮成一頁」（不改文字）';
   function neighbour(song, loc, dir) {
     const j = loc.i + dir, l = loc.sec.lines[j];
     if (!l) {
       const s2 = dir > 0 ? nextSection(song, loc.sec) : prevSection(song, loc.sec);
-      return { error: dir > 0 ? (s2 ? `這是本段最後一行；下一行在${secLabel(s2)}，不能跨段落搬` : '這是最後一行，下面沒有小節了') : (s2 ? `這是本段第一行；上一行在${secLabel(s2)}，不能跨段落併` : '這是第一行，上面沒有行可以併') };
+      return { error: dir > 0 ? (s2 ? `下一行在${secLabel(s2)}。${CROSS_SECTION}` : '這是最後一行，下面沒有小節了') : (s2 ? `上一行在${secLabel(s2)}。${CROSS_SECTION}` : '這是第一行，上面沒有行可以併'), section: !!s2 };
     }
     const p = lineProblem(l, dir > 0 ? '下一行' : '上一行'); if (p) return { error: p };
     return { line: l };
@@ -517,8 +520,11 @@
     const loc = locate(song, ln); if (!loc || lineProblem(loc.line)) return { pull: false, push: false, join: false };
     const nx = loc.sec.lines[loc.i + 1], pv = loc.sec.lines[loc.i - 1];
     const mel = l => l && l.type === 'melody' && !l.standalone;
-    return { pull: mel(nx), push: loc.line.measures.length > 1 || mel(nx), join: mel(pv) };
+    // crossPull / crossJoin: the neighbour is a melody line in the next / previous section → the button explains (CROSS_SECTION)
+    const si = song.sections.indexOf(loc.sec), ns = song.sections[si + 1], ps = song.sections[si - 1];
+    const crossPull = !nx && !!ns && mel(ns.lines[0]), crossJoin = !pv && !!ps && mel(ps.lines[ps.lines.length - 1]);
+    return { pull: mel(nx), push: loc.line.measures.length > 1 || mel(nx), join: mel(pv), crossPull, crossJoin };
   }
 
-  global.MstReflow = { pullUp, pushDown, joinUp, splitAt, canDo, _: { splitBar, joinBars, cat, tailWithLocks, mergeTails, sameMusic, overflowSig } };
+  global.MstReflow = { pullUp, pushDown, joinUp, splitAt, canDo, CROSS_SECTION, _: { splitBar, joinBars, cat, tailWithLocks, mergeTails, sameMusic, overflowSig } };
 })(typeof window !== 'undefined' ? window : globalThis);

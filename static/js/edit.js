@@ -305,6 +305,10 @@
     if (row == null) row = mi != null ? rowIndexOf(line, mi) : (op === 'join' ? 0 : rowsOf(line).length - 1);
     const reflowAll = st.perLine && st.perLine !== 'source';
     const r = runOp(text, op, line, mi, reflowAll ? 0 : row, reflowOpts());
+    if (r.error && r.section && ctx.setPerLine && st.perLine !== 'onepage') { // across a section header: say why + one click to 縮成一頁
+      showChoice(r.error, '改用「每行 → 縮成一頁」', () => { ctx.setPerLine('onepage'); clearSel(); ctx.renderNow(); });
+      return;
+    }
     if (r.error) { ctx.toast(r.error, 7000); return; }
     if (reflowAll) { applyReflow(r, null); return; } // the view re-cuts lines: nothing to verify
     const curName = '「' + reflowOpts().level.name + '」';
@@ -375,6 +379,13 @@
     offerBox.classList.add('show');
     clearTimeout(offerT); offerT = setTimeout(hideOffer, 20000);
   }
+  /** the same box with one action (no density, no text change), e.g. 「改用「每行 → 縮成一頁」」 after a section refusal */
+  function showChoice(why, yesText, fn) {
+    showOffer({ why, offer: { name: '' } }, { snapshot: ctx.editor.value, choice: true });
+    const yes = offerBox.querySelector('.btn.primary');
+    const y2 = yes.cloneNode(false); y2.textContent = yesText; y2.addEventListener('click', () => { hideOffer(); fn(); });
+    yes.replaceWith(y2);
+  }
   function acceptOffer() {
     const o = offer; hideOffer();
     if (!o) return;
@@ -400,10 +411,11 @@
         const b0 = ms[0]._box, b1 = ms[ms.length - 1]._box;
         if (!b0 || !b1 || !hits[b0.page] || !hits[b1.page]) return;
         const items = [];
-        const mk = (page, x, y, glyph, title, fn) => {
-          const g = S.group(hits[page], { class: 'rfc', visibility: 'hidden' });
-          S.el('circle', { cx: x, cy: y, r: 9, fill: '#fff', stroke: '#1a6fd6', 'stroke-width': 1 }, g);
-          const t = S.el('text', { x, y: y + 4.5, 'font-size': 12, 'text-anchor': 'middle', fill: '#1a6fd6', 'pointer-events': 'none' }, g); t.textContent = glyph;
+        const mk = (page, x, y, glyph, title, fn, dim) => { // dim: at a section header — the click explains why not (and offers 縮成一頁)
+          const g = S.group(hits[page], { class: 'rfc' + (dim ? ' rfc-dim' : ''), visibility: 'hidden' });
+          const col = dim ? '#9aa3ad' : '#1a6fd6';
+          S.el('circle', { cx: x, cy: y, r: 9, fill: '#fff', stroke: col, 'stroke-width': 1, 'stroke-dasharray': dim ? '2,2' : 'none' }, g);
+          const t = S.el('text', { x, y: y + 4.5, 'font-size': 12, 'text-anchor': 'middle', fill: col, 'pointer-events': 'none' }, g); t.textContent = glyph;
           S.el('title', {}, g).textContent = title;
           g.addEventListener('click', ev => { ev.stopPropagation(); fn(); });
           items.push(g);
@@ -412,7 +424,9 @@
         const xL = Math.max(10, b0.x0 - 16), xR = Math.min(R.PAGE.w - 10, b1.x1 + 16);
         const lastRow = ri === rows.length - 1;
         if (ri > 0 || can.join) mk(b0.page, xL, yL, '⤒', '⤒ 這一行併到上一行', () => doReflow('join', line, null, ri));
+        else if (ri === 0 && can.crossJoin) mk(b0.page, xL, yL, '⤒', '上一行在別的段落：段落開頭要另起一行（按一下看說明）', () => doReflow('join', line, null, ri), true);
         if (!lastRow || can.pull) mk(b1.page, xR, yR - 11, '⤴', '⤴ 把下一行的第一小節拉上來', () => doReflow('pull', line, null, ri));
+        else if (can.crossPull) mk(b1.page, xR, yR - 11, '⤴', '下一行在別的段落：段落開頭要另起一行（按一下看說明）', () => doReflow('pull', line, null, ri), true);
         if (!lastRow || row.end > row.start || can.push) mk(b1.page, xR, yR + 11, '⤵', '⤵ 把最後一小節推到下一行', () => doReflow('push', line, null, ri));
         if (!items.length) return;
         const byPage = {};
@@ -978,8 +992,8 @@
     if (rows.length > 1) bar.appendChild(label(`這一行畫成 ${rows.length} 行，這是第 ${ri + 1} 行`));
     bar.appendChild(group(label('換行'),
       mi > 0 ? btn('✂ 從這裡換行', '這一小節開始新的一行（歌詞、v2、tab 一起切）', () => doReflow('split', o.line, mi)) : null,
-      ri > 0 || can.join ? btn('⤒', '這一行（畫面上的這一行）併到上一行', () => doReflow('join', o.line, mi, ri)) : null,
-      !lastRow || can.pull ? btn('⤴', '把下一行的第一小節拉上來，接在這行最後', () => doReflow('pull', o.line, mi, ri)) : null,
+      ri > 0 || can.join || can.crossJoin ? btn('⤒', ri > 0 || can.join ? '這一行（畫面上的這一行）併到上一行' : '上一行在別的段落：段落開頭要另起一行（按一下看說明）', () => doReflow('join', o.line, mi, ri)) : null,
+      !lastRow || can.pull || can.crossPull ? btn('⤴', !lastRow || can.pull ? '把下一行的第一小節拉上來，接在這行最後' : '下一行在別的段落：段落開頭要另起一行（按一下看說明）', () => doReflow('pull', o.line, mi, ri)) : null,
       !lastRow || row.end > row.start || can.push ? btn('⤵', '把這行最後一小節推到下一行', () => doReflow('push', o.line, mi, ri)) : null));
     if (canUndo()) bar.appendChild(group(btn('↶ 復原', '復原上一個修改（Ctrl+Z）', undo)));
     const lay = label('只搬小節、不改音符和歌詞；放不下時會建議密度'); lay.className += ' lay'; bar.appendChild(lay);
