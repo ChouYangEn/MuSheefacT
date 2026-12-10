@@ -1436,7 +1436,7 @@
           const ctx = { dc, opts: lopts, isSongStart, sectionName: first && gi === 0 ? secName : '', state };
           const blk = VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx));
           if (blk.needsSplit && measures.length > 1 && depth < 3) {
-            if (planRow) planRow.engraver = true;
+            if (planRow && !planRow.engraver) { planRow.engraver = true; planRow.over = measures.map(m => ({ mi: line.measures.indexOf(m), px: Math.round(m._overflow || 0) })).filter(o => o.px > 0); }
             if (depth === 0 && groups.length === 1) { stats.splits++; if (!perLine) stats.splitSrc.push(line.src); }
             const half = Math.ceil(measures.length / 2);
             emit(measures.slice(0, half), depth + 1); emit(measures.slice(half), depth + 1);

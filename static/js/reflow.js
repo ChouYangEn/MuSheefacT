@@ -520,5 +520,5 @@
     return { pull: mel(nx), push: loc.line.measures.length > 1 || mel(nx), join: mel(pv) };
   }
 
-  global.MstReflow = { pullUp, pushDown, joinUp, splitAt, canDo, _: { splitBar, joinBars, cat, tailWithLocks, mergeTails } };
+  global.MstReflow = { pullUp, pushDown, joinUp, splitAt, canDo, _: { splitBar, joinBars, cat, tailWithLocks, mergeTails, sameMusic, overflowSig } };
 })(typeof window !== 'undefined' ? window : globalThis);
