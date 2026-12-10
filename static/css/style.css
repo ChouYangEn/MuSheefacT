@@ -238,6 +238,43 @@ body.mode-practice .hits{display:none}
 
 /* ---- MuSheefacT additions ---- */
 .fab{display:none}
+
+/* ---- 純享 (focus) mode: score + a slim auto-hiding control strip ---- */
+body.focus-mode header.top,body.focus-mode .opts,body.focus-mode .practice,body.focus-mode .pane-editor,body.focus-mode .resizer,body.focus-mode .sitefoot,body.focus-mode .mobile-tabs,body.focus-mode .fab,body.focus-mode .rq-dock,body.focus-mode .edbar{display:none !important}
+body.focus-mode{background:#34302c}
+body.focus-mode .pane-preview{display:block !important;padding:12px 12px 55vh;background:#34302c;overflow-x:hidden}
+body.focus-mode .pages{gap:14px}
+body.focus-mode .pages svg{box-shadow:0 2px 18px rgba(0,0,0,.45)}
+body.focus-mode .mst-cursor-bar{fill:rgba(236,120,30,.13)}
+body.focus-mode.fc-idle .pane-preview{cursor:none}
+.focusbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:6px;padding:6px 8px;background:rgba(30,26,23,.8);color:#fff;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:opacity .3s;font-size:14px;max-width:calc(100vw - 16px);box-sizing:border-box;user-select:none}
+.focusbar[hidden]{display:none}
+body.fc-top .focusbar{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
+body.fc-idle .focusbar{opacity:0;pointer-events:none}
+.focusbar button{border:none;background:transparent;color:#fff;font:inherit;padding:6px 10px;border-radius:999px;cursor:pointer;min-height:36px;white-space:nowrap;flex:none}
+.focusbar button:hover{background:rgba(255,255,255,.16)}
+.focusbar .fc-play{background:#1f7a3a;min-width:46px;font-size:16px}
+.focusbar .fc-play.on{background:#b4321f}
+.focusbar .fc-play:hover{filter:brightness(1.12)}
+.focusbar .fc-grp{display:inline-flex;align-items:center;background:rgba(255,255,255,.08);border-radius:999px;flex:none}
+.focusbar .fc-bpm{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+.focusbar .fc-tog{opacity:.5}
+.focusbar .fc-tog.on{opacity:1;background:rgba(255,255,255,.14)}
+.focusbar .fc-range{display:inline-block;max-width:9em;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;margin-left:4px}
+.focusbar .fc-note{color:#f3d9a8;font-size:13px;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.focusbar .fc-note:empty{display:none}
+.focusbar .fc-narrow{display:none}
+.focusbar .fc-exit{background:rgba(255,255,255,.1)}
+@media (max-width:600px){
+  .focusbar{gap:2px;padding:4px}
+  .focusbar button{padding:6px 7px}
+  .focusbar .fc-wide{display:none}
+  .focusbar .fc-note{max-width:4.5em;font-size:12px}
+  .focusbar .fc-narrow{display:inline}
+  .focusbar .fc-range{max-width:4.5em}
+  body.focus-mode .pane-preview{padding:6px 4px 55vh}
+}
+@media print{ .focusbar{display:none !important} }
 .cfg-table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}
 .cfg-table th,.cfg-table td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
 .cfg-table th{background:var(--panel-2);width:34%;font-weight:500;color:var(--ink-soft)}
