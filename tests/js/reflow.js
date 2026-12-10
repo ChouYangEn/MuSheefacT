@@ -148,7 +148,21 @@ module.exports = function reflowTests(h) {
     const t5 = 'key: C\n| 1 2 3 4 |   # ✓\n| 5 6 7 1 |\n';
     ok(/鎖定/.test(R.pullUp(t5, 1).error) && /鎖定/.test(R.joinUp(t5, 2).error), 'reflow: a locked line is refused');
     const t6 = 'key: C\n| 1 2 3 4 |\nw: a b c d e\n| 5 6 7 1 |\nw: f g h i\n';
-    ok(/比音符多/.test(R.pullUp(t6, 1).error), 'reflow: extra syllables must be fixed first', R.pullUp(t6, 1).error);
+    eq(R.pullUp(t6, 1).error, '上一行（文字第 3 行）第 1 段歌詞多了 1 個字：『e』——這行的音符唱不到這些字。先把歌詞修好（刪掉、移到下一行，或用「↹ 跨行重排」）再搬', 'reflow: extra syllables must be fixed first (which row, which verse, which words)');
+    const t6b = 'key: C\n| 1 2 3 4 |\nw: a b c d\nw: 一 二 三 四 天 上\n| 5 6 7 1 |\nw: f g h i\nw: 五 六 七 八\n';
+    ok(/文字第 4 行）第 2 段歌詞多了 2 個字：『天 上』/.test(R.joinUp(t6b, 4).error || ''), 'reflow: the second verse\'s extra words are named', R.joinUp(t6b, 4).error);
+    const t6c = 'key: C\n| 1 2 | 3 4 |\nw: a b c d e\n';
+    ok(/這一行（文字第 3 行）第 1 段歌詞多了 1 個字：『e』/.test(R.splitAt(t6c, 1, 1).error || ''), 'reflow: split also refuses a line with extra words', R.splitAt(t6c, 1, 1).error);
+    // the warnings of the song must not change (numbers / positions aside): half measures the parser already flags stay flagged the same
+    const tp = 'key: C\ntime: 4/4\n| 1 2 3 4 | 5 6 |\n| 7 1 | 2 3 4 5 |\n';
+    ok(!R.joinUp(tp, 3).error && P.parse(R.joinUp(tp, 3).text).warnings.length === P.parse(tp).warnings.length, 'reflow: same warnings before and after', R.joinUp(tp, 3).error);
+    // padding: verse 1 ran out of words in the first line; pulling a worded measure up pads exactly the wordless notes
+    const tq = 'key: C\n| 1 2 3 4 | 5 6 7 1 |\nw: a b c d\n| 2 2 2 2 | 3 3 |\nw: e f g h i j\n';
+    const rq = R.pullUp(tq, 1);
+    eq(rowsOf(rq.text || '')[2], 'w: a b c d _ _ _ _ e f g h', 'reflow: padding only where needed');
+    ok((rq.notes || []).some(n => /第 1 段歌詞在接縫補了 4 個「_」/.test(n)), 'reflow: the padding is reported', JSON.stringify(rq.notes));
+    const rr = R.pushDown(tq, 1);
+    eq(rowsOf(rr.text || '')[4], 'w: _ _ _ _ e f g h i j', 'reflow: pushing a wordless measure in front of words pads it');
     const t7 = 'key: C\n| 1 2 3 4 |\nstrum: D-DU-UDU\n| 5 6 7 1 |\nstrum: B-DU-UDU\n';
     ok(/伴奏型/.test(R.joinUp(t7, 3).error), 'reflow: joining lines with different strum: is refused');
     ok(/伴奏型/.test(R.pushDown(t7, 1).error), 'reflow: pushing a one-measure line (= joining) with a different strum: is refused');
@@ -159,13 +173,21 @@ module.exports = function reflowTests(h) {
   }
   {
     // density: a fake fits() that allows at most 3 measures
-    const fits = (song, line) => ({ ok: line.measures.length <= 3, scale: 3 / line.measures.length * 0.85, squeeze: 1, min: 0.72, view: 'staff' });
-    const t = 'key: C\n| 1 2 3 4 | 5 6 7 1 | 1 1 1 1 |\n| 2 2 2 2 | 3 3 3 3 |\n';
-    const r = R.pullUp(t, 1, { fits });
-    eq(r.error, '這行放 4 小節後音符和歌詞會重疊（五線譜需要縮到 64%，下限 72%）。可以把「密度」調成緊湊再試，或少放一小節。', 'reflow: too dense → refused with the numbers');
-    ok(!R.pushDown(t, 1, { fits }).error, 'reflow: density only checks the line that grows');
-    const fj = (song, line) => ({ ok: line.measures.length <= 3, scale: 0.6, squeeze: 1, min: 0.72, view: 'jianpu' });
-    ok(/簡譜.*少放一小節/.test(R.joinUp(t, 2, { fits: fj }).error), 'reflow: density message names the view');
+    // a fake fits(): room for 3 measures at 0.85, 4 at 0.72, 5 at 0.65 (100px a measure × k / 0.85, 340px a line)
+    const fits = (song, line, k) => { k = k || 0.85; const need = Math.round(line.measures.length * 100 * k / 0.85); return { ok: need <= 340, need, avail: 340, view: 'staff', widest: { mi: 0, w: 100 }, word: null }; };
+    const levels = { level: { name: '標準' }, denser: [{ value: '0.72', name: '緊湊', k: 0.72 }, { value: '0.65', name: '很緊湊', k: 0.65 }] };
+    const t = 'key: C\n| 1 2 3 4 | 5 6 7 1 | 1 1 1 1 |\n| 2 2 2 2 | 3 3 3 3 | 4 4 4 4 |\n';
+    const r = R.pullUp(t, 1, Object.assign({ fits }, levels));
+    ok(r.offer && r.offer.value === '0.72' && !r.text && !r.error, 'reflow: fits only when denser → an offer, nothing applied', JSON.stringify(r));
+    eq(r.why, '「標準」放不下 4 小節（最少要 400px，一行只有 340px）；「緊湊」可以', 'reflow: the offer says why');
+    const r2 = R.pullUp(t, 1, { fits: (s, l) => fits(s, l, 0.72), level: { name: '緊湊' }, denser: [] });
+    ok(!r2.error && !r2.offer && r2.text && r2.grown === 1, 'reflow: run again at the offered density → applied', JSON.stringify(r2).slice(0, 200));
+    const big = R.joinUp(R.pullUp(t, 1, { fits: (s, l) => fits(s, l, 0.65) }).text, 2, Object.assign({ fits }, levels));
+    eq(big.error, '這 6 小節的音符和歌詞最少需要 459px，一行只有 340px，即使「很緊湊」也排不下（最寬的是第 1 小節，至少 100px）。少放一小節。', 'reflow: no level fits → refused with the numbers', JSON.stringify(big));
+    ok(!R.pushDown(t, 1, Object.assign({ fits }, levels)).error, 'reflow: density only checks the line that grows');
+    const fj = (song, line) => ({ ok: line.measures.length <= 3, need: 800, avail: 702, view: 'jianpu' });
+    const ej = R.joinUp(t, 2, { fits: fj, level: { name: '標準' }, denser: levels.denser }).error || '';
+    ok(/簡譜的寬度不受「密度」影響.*換成五線譜/.test(ej) && !/很緊湊/.test(ej), 'reflow: jianpu → no density offer, says why', ej);
   }
   {
     // join merges the comments of the line that goes away
@@ -184,7 +206,19 @@ module.exports = function reflowTests(h) {
   {
     // render.js in node: a stub canvas that measures text as 0.6 em per character (wide characters 1 em)
     const ctx2 = { measureText: s => ({ width: Array.from(String(s)).reduce((a, c) => a + (/[　-鿿＀-￯]/.test(c) ? 1 : 0.6), 0) * (parseFloat(/(\d+(?:\.\d+)?)px/.exec(ctx2.font || '13px') [1]) || 13) }), font: '' };
-    const H = { console, Math, JSON, Date, Map, Set, Array, Object, String, Number, RegExp, Error, parseInt, parseFloat, isNaN, document: { createElement: () => ({ getContext: () => ctx2 }) } };
+    // … and a minimal SVG DOM so render() can run the non-VexFlow views (jianpu) end to end
+    class FakeEl {
+      constructor(tag) { this.tagName = tag; this.attrs = {}; this.childNodes = []; this.style = {}; this.textContent = ''; }
+      setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return this.attrs[k] != null ? this.attrs[k] : null; }
+      appendChild(c) { this.childNodes.push(c); c.parentNode = this; return c; }
+      insertBefore(c, ref) { const i = this.childNodes.indexOf(ref); if (i < 0) this.childNodes.push(c); else this.childNodes.splice(i, 0, c); c.parentNode = this; return c; }
+      get children() { return this.childNodes; } get firstChild() { return this.childNodes[0] || null; }
+      remove() { if (this.parentNode) this.parentNode.childNodes = this.parentNode.childNodes.filter(x => x !== this); }
+      querySelector() { return null; } querySelectorAll() { return []; } addEventListener() { }
+      getContext() { return ctx2; }
+    }
+    const all = (el, pred, out = []) => { if (pred(el)) out.push(el); (el.childNodes || []).forEach(c => all(c, pred, out)); return out; };
+    const H = { console, Math, JSON, Date, Map, Set, Array, Object, String, Number, RegExp, Error, parseInt, parseFloat, isNaN, document: { createElement: t => new FakeEl(t), createElementNS: (ns, t) => new FakeEl(t) } };
     H.globalThis = H; vm.createContext(H);
     for (const f of ['theory.js', 'parser.js', 'svgutil.js', 'chords.js', 'render.js']) vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), H, { filename: f });
     H.MstTheory.load(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'theory.json'), 'utf8')));
@@ -197,7 +231,33 @@ module.exports = function reflowTests(h) {
     ok(fitsOf(twelve, 'staff', 0.65).scale > f12.scale, 'lineFits: a tighter density makes more room');
     ok(fitsOf(twelve, 'jianpu').view === 'jianpu', 'lineFits: checks the given view');
     const r = R.pullUp('key: C\n' + bar.repeat(11) + '|\n' + bar + '|\n', 1, { fits: (sg, l) => H.MstRender._.lineFits(sg, l, { view: 'staff', staffScale: 0.85 }) });
-    ok(/這行放 12 小節後音符和歌詞會重疊（五線譜需要縮到 \d+%，下限 72%）/.test(r.error || ''), 'lineFits + pullUp: refused with the renderer\'s numbers', r.error);
+    ok(/這 12 小節的音符和歌詞最少需要 \d+px，一行只有 702px/.test(r.error || ''), 'lineFits + pullUp: refused with the renderer\'s numbers', r.error);
+
+    // regression: lineFits(original line) agrees with the renderer's own split decision (pages.plan, from splitLine) for every
+    // melody line of every fixture and example (jianpu here; the staff views need VexFlow and are checked in the browser QA)
+    const songFiles = fs.readdirSync(path.join(ROOT, 'tests', 'fixtures', 'songs')).filter(f => f.endsWith('.mst')).map(f => 'tests/fixtures/songs/' + f)
+      .concat(fs.readdirSync(path.join(ROOT, 'data', 'examples')).filter(f => f.endsWith('.mst')).map(f => 'data/examples/' + f));
+    let checked = 0; const disagree = [];
+    for (const f of songFiles) {
+      const sg = H.MstParser.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+      const pages = H.MstRender.render(sg, { view: 'jianpu', perLine: 'source' });
+      const byLn = {}; sg.sections.forEach(s => s.lines.forEach(l => { if (l.type === 'melody') byLn[l.src] = l; }));
+      (pages.plan || []).forEach(p => { const fit = H.MstRender._.lineFits(sg, byLn[p.src], { view: 'jianpu' }); checked++; if (fit.ok === p.split) disagree.push(`${f}@${p.src + 1}`); });
+    }
+    ok(checked > 40 && !disagree.length, `lineFits agrees with the renderer's split on ${checked} melody lines (jianpu)`, disagree.join(' '));
+    // a line squeezed past the limit: both say "split"
+    { const sg = H.MstParser.parse(twelve); const pages = H.MstRender.render(sg, { view: 'jianpu', perLine: 'source' }); eq([pages.plan[0].split, H.MstRender._.lineFits(sg, sg.sections[0].lines[0], { view: 'jianpu' }).ok], [true, false], 'lineFits and render agree on a line that must split'); }
+
+    // lyrics beyond the last note are drawn (red, class lyric-overflow, after the barline), not dropped
+    {
+      const sg = H.MstParser.parse('key: C\n| 1 2 3 4 | 5 6 7 1 |\nw: a b c d e f g h 天 上\n');
+      const pages = H.MstRender.render(sg, { view: 'jianpu', perLine: 'source' });
+      const ov = all(pages[0], e => e.tagName === 'text' && e.getAttribute('class') === 'lyric-overflow');
+      ok(ov.length === 1 && /⚠多：天 上/.test(ov[0].childNodes.filter(c => typeof c === 'string').join('') + ov[0].textContent), 'render: overflow syllables drawn in red', JSON.stringify(ov.map(o => o.textContent)));
+      const lastNoteLyric = all(pages[0], e => e.tagName === 'text' && e.textContent === 'h')[0];
+      ok(ov.length && lastNoteLyric && +ov[0].getAttribute('x') > +lastNoteLyric.getAttribute('x') + 10 && ov[0].getAttribute('fill') === '#c62828', 'render: … after the last note, in red');
+      ok(sg.warnings.some(w => /歌詞比音符多 2 個字：「天上」/.test(w.msg)), 'parser: the 驗證 list gets 「歌詞比音符多」');
+    }
   }
 
   section('reflow: fixtures (every pull / push keeps the music; Python agrees)');

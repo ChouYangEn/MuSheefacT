@@ -1367,7 +1367,9 @@
   }
   function renderOnce(song, opts) {
     const view = opts.view || 'staff';
-    const stats = { lines: 0, splits: 0, splitSrc: [] }; // splitSrc: .mst rows of the melody lines drawn on more than one system
+    // splitSrc: .mst rows of the melody lines drawn on more than one system; plan: per melody line (照原稿) whether the width
+    // model (splitLine) split it — what lineFits predicts — and whether the engraver had to split it afterwards (needsSplit)
+    const stats = { lines: 0, splits: 0, splitSrc: [], plan: [] };
     const dc = displayCtx(song, opts);
     prepass(song);
     // precompute chord labels for width estimation
@@ -1424,6 +1426,8 @@
         const groups = nPer ? chunkEven(line.measures, nPer)
           : splitLine(line, CONTENT_W, STAFF_VIEWS[view] ? 'staff' : (view === 'jianpu' ? 'jianpu' : 'jianpu'), firstExtra);
         if (line.measures.length > 1) { stats.lines++; if (groups.length > 1) { stats.splits++; if (!perLine) stats.splitSrc.push(line.src); } }
+        const planRow = perLine ? null : { src: line.src, n: line.measures.length, split: groups.length > 1, engraver: false };
+        if (planRow) stats.plan.push(planRow);
         let gi = 0;
         // line / section strum: / arp: overrides (v2 §7.4) when the app asks for the file's own pattern
         const lp = (view === 'chords' || view === 'arp') && opts.linePattern ? opts.linePattern(line, sec) : null;
@@ -1432,6 +1436,7 @@
           const ctx = { dc, opts: lopts, isSongStart, sectionName: first && gi === 0 ? secName : '', state };
           const blk = VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx));
           if (blk.needsSplit && measures.length > 1 && depth < 3) {
+            if (planRow) planRow.engraver = true;
             if (depth === 0 && groups.length === 1) { stats.splits++; if (!perLine) stats.splitSrc.push(line.src); }
             const half = Math.ceil(measures.length / 2);
             emit(measures.slice(0, half), depth + 1); emit(measures.slice(half), depth + 1);
@@ -1452,6 +1457,7 @@
     const pages = placeBlocks(blocks);
     pages.k = opts.staffScale;
     pages.splitSrc = stats.splitSrc;
+    pages.plan = stats.plan;
     return { pages, stats };
   }
 

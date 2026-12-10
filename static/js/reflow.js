@@ -119,14 +119,20 @@
       tights: ms.map(() => tightRow(raw.slice(verse.base, end))),
     };
   }
+  /** r.padded = how many `_` were written: only where a measure's notes have no syllable in this verse AND a later
+   *  measure of the same composed row has words (without them those words would slide onto the wordless notes) */
   function composeLyric(r) {
+    r.padded = 0;
+    const padAt = new Set();
     const pieces = r.parts.map((p, k) => {
       if (!r.missing[k] || !r.parts.slice(k + 1).some(q => q.trim())) return p;
+      r.padded += r.missing[k]; padAt.add(k);
       return cat([p.replace(/\s+$/, ''), Array(r.missing[k]).fill('_').join(' ')]) + ' '; // the row ran out of words here: keep later words on their notes
     });
-    // pieces of one original row are raw slices (its spacing is kept); where two rows meet, cat() puts one space
+    // pieces of one original row are raw slices (its spacing is kept); where two rows meet — or a `_` was added — cat()
+    // puts one space (a raw `d` + `_ _` would otherwise read as the single word `d_`)
     let out = '', seam = false, lastTight = { han: true, punct: true };
-    pieces.forEach((p, k) => { if (k && r.seams[k]) seam = true; if (!p) return; out = seam ? cat([out, p], true, { han: lastTight.han && r.tights[k].han, punct: lastTight.punct && r.tights[k].punct }) : out + p; seam = false; lastTight = r.tights[k]; });
+    pieces.forEach((p, k) => { if (k && (r.seams[k] || padAt.has(k))) seam = true; if (!p) return; out = seam ? cat([out, p], true, { han: lastTight.han && r.tights[k].han, punct: lastTight.punct && r.tights[k].punct }) : out + p; seam = false; lastTight = r.tights[k]; });
     return (r.label + out).replace(/\s+$/, '') + r.tail;
   }
   function cutLyric(r, i) {
@@ -205,9 +211,14 @@
     if (line.locked) return (what || '這一行') + '已確認鎖定（# ✓），先解鎖再換行';
     return null;
   }
+  /** syllables of a verse beyond its last note, as the parser found them (verse.extra) → 『天 上』 */
+  const extraWords = v => '『' + v.extra.map(s => s.text || (s.ext ? '-' : '_')).join(' ') + '』';
   function extraProblem(b, what) {
-    for (let vi = 0; vi < b.line.lyrics.length; vi++) if (b.line.lyrics[vi].extra && b.line.lyrics[vi].extra.length) return `${what}第 ${vi + 1} 段歌詞比音符多 ${b.line.lyrics[vi].extra.length} 個字，先把歌詞修好再搬`;
-    for (const vk of Object.keys(b.line.voices || {})) for (const v of b.line.voices[vk].lyrics || []) if (v.extra && v.extra.length) return `${what}${vk}w: 的歌詞比音符多，先修好再搬`;
+    for (let vi = 0; vi < b.line.lyrics.length; vi++) {
+      const v = b.line.lyrics[vi];
+      if (v.extra && v.extra.length) return `${what}（文字第 ${v.src + 1} 行）第 ${vi + 1} 段歌詞多了 ${v.extra.length} 個字：${extraWords(v)}——這行的音符唱不到這些字。先把歌詞修好（刪掉、移到下一行，或用「↹ 跨行重排」）再搬`;
+    }
+    for (const vk of Object.keys(b.line.voices || {})) for (const v of b.line.voices[vk].lyrics || []) if (v.extra && v.extra.length) return `${what}（文字第 ${v.src + 1} 行）${vk}w: 的歌詞多了 ${v.extra.length} 個字：${extraWords(v)}，先修好再搬`;
     return null;
   }
   /** can lines A (above) and B (below) be joined / trade measures? */
@@ -284,20 +295,22 @@
       } else if (!B && R.cs.length) newRowText[k] = composeAligned(R);
     });
     // lyrics (melody verses, then voice verses)
-    const doVerses = (la, lb, newKey) => {
+    const doVerses = (la, lb, newKey, what) => {
       la.forEach((ra, vi) => {
         const rb = lb ? lb[vi] : null;
         const all = rb ? joinLyric(ra, rb) : ra;
         const [L, R] = cutLyric(all, idx);
-        if (rep[ra.ln] === undefined && !del.has(ra.ln)) rep[ra.ln] = composeLyric(L);
+        let pads = 0;
+        if (rep[ra.ln] === undefined && !del.has(ra.ln)) { rep[ra.ln] = composeLyric(L); pads += L.padded; }
         if (rb) {
           if (emptyRight) { if (rep[ra.ln] !== undefined) setTail(ra.ln, rb.tail); }
-          else if (!del.has(rb.ln)) rep[rb.ln] = composeLyric(Object.assign(R, { label: rb.label, tail: rb.tail }));
-        } else if (!B) newRowText[newKey(vi)] = composeLyric(R);
+          else if (!del.has(rb.ln)) { rep[rb.ln] = composeLyric(Object.assign(R, { label: rb.label, tail: rb.tail })); pads += R.padded; }
+        } else if (!B) { newRowText[newKey(vi)] = composeLyric(R); pads += R.padded; }
+        if (pads) notes.push(`${what(vi)}在接縫補了 ${pads} 個「_」（這段的字在那幾個音之前就唱完了，補空位讓後面的字留在原來的音上）`);
       });
     };
-    doVerses(A.verses, B ? B.verses : null, vi => 'verse' + vi);
-    Object.keys(A.vverses).forEach(vk => doVerses(A.vverses[vk], B ? B.vverses[vk] : null, vi => 'vverse:' + vk + ':' + vi));
+    doVerses(A.verses, B ? B.verses : null, vi => 'verse' + vi, vi => `第 ${vi + 1} 段歌詞`);
+    Object.keys(A.vverses).forEach(vk => doVerses(A.vverses[vk], B ? B.vverses[vk] : null, vi => 'vverse:' + vk + ':' + vi, () => vk + 'w: 歌詞'));
     if (B && emptyRight) {
       // wt: translations are joined line by line; strum:/arp: of the line that goes away must be the same (checked by the caller)
       B.wt.forEach((t, i) => {
@@ -349,27 +362,70 @@
     if (sa.main !== sb.main) return false;
     const keys = new Set(Object.keys(sa.parts).concat(Object.keys(sb.parts)));
     for (const k of keys) if ((sa.parts[k] || []).join('\n') !== (sb.parts[k] || []).join('\n')) return false;
-    return true;
+    return overflowSig(a) === overflowSig(b);
+  }
+  /** lyric overflow state: every syllable that no note sings (verse.extra), in song order — a move must not create,
+   *  drop or change any (lines with overflow are refused before, so this stays equal unless something went wrong) */
+  function overflowSig(song) {
+    const out = [];
+    song.sections.forEach(sec => sec.lines.forEach(l => {
+      if (l.type !== 'melody') return;
+      const vs = (l.lyrics || []).concat(...Object.keys(l.voices || {}).map(k => l.voices[k].lyrics || []));
+      vs.forEach(v => { if (v.extra && v.extra.length) out.push(v.extra.map(s => s.text).join(' ')); });
+    }));
+    return out.join('|');
+  }
+  /** parser warnings that appear after the move and were not there before (numbers and line positions ignored):
+   *  e.g. two incomplete measures that were allowed at a line's edges (pickups) and are now in the middle of a line */
+  function newWarning(a, b) {
+    const norm = w => String(w.msg || '').replace(/\d+(\.\d+)?/g, '#');
+    const cnt = new Map();
+    (a.warnings || []).forEach(w => cnt.set(norm(w), (cnt.get(norm(w)) || 0) + 1));
+    for (const w of b.warnings || []) { const k = norm(w); const c = cnt.get(k) || 0; if (!c) return w; cnt.set(k, c - 1); }
+    return null;
   }
 
   /* ---------------- public operations ---------------- */
+  /** opts (all optional): fits(song, line, k?) → render's lineFits at engraving scale k (default: the current one);
+   *  level {name} = the current 密度 (for messages); denser [{value, name, k}] = the denser 密度 choices, least dense first.
+   *  → {text, sel, message, notes, grown}                  fits now
+   *  → {offer: {value, name, k}, why, grown}               does not fit now, fits at that denser level (nothing applied:
+   *                                                        the caller sets the density, then runs the op again with it)
+   *  → {error}                                            refused (the reason has the numbers) */
+  const STAFFISH = { staff: 1, piano: 1, pianofull: 1, bass: 1 };
   function finish(text, res, song, opts, grownLn, sel, msg) {
     if (res.error) return res;
     const song2 = P.parse(res.text);
     if (!sameMusic(song, song2)) return { error: '內部檢查失敗：搬完後音符或歌詞對不上，已取消（請回報這份譜）' };
-    if (grownLn != null && opts && opts.fits) {
-      const loc = locate(song2, grownLn);
+    const nw = newWarning(song, song2);
+    if (nw) return { error: `搬完後會多一個提醒：「${nw.msg}」（不完整的小節只能放在行頭或行尾）；已取消` };
+    const grown = grownLn != null ? grownLn : null;
+    if (grown != null && opts && opts.fits) {
+      const loc = locate(song2, grown);
       if (loc) {
         const f = opts.fits(song2, loc.line);
-        if (f && !f.ok) {
-          const n = loc.line.measures.length, view = VIEW_NAME[f.view] || f.view || '目前的譜';
-          const how = !(f.scale < (f.min || 0.72)) ? '最窄也排不下' : `需要縮到 ${Math.round(f.scale * 100)}%，下限 ${Math.round((f.min || 0.72) * 100)}%`;
-          const tip = f.view === 'staff' || f.view === 'piano' || f.view === 'pianofull' || f.view === 'bass' ? '可以把「密度」調成緊湊再試，或少放一小節。' : '可以少放一小節，或換成五線譜並把「密度」調成緊湊。';
-          return { error: `這行放 ${n} 小節後音符和歌詞會重疊（${view}${how}）。${tip}` };
-        }
+        if (f && !f.ok) return densityAnswer(song2, loc.line, f, opts, grown);
       }
     }
-    return { text: res.text, sel, message: msg, notes: res.notes || [] };
+    return { text: res.text, sel, message: msg, notes: res.notes || [], grown };
+  }
+  function densityAnswer(song2, line, f, opts, grown) {
+    const n = line.measures.length, view = VIEW_NAME[f.view] || f.view || '目前的譜';
+    const staffish = !!STAFFISH[f.view];
+    const denser = staffish ? (opts.denser || []) : [];
+    const cur = opts.level && opts.level.name ? '「' + opts.level.name + '」' : '目前的密度';
+    const latin = f.word && /[A-Za-z]{2,}/.test(f.word.text) ? '英文歌詞較寬，' : '';
+    for (const lv of denser) {
+      const g = opts.fits(song2, line, lv.k);
+      if (g && g.ok) return { offer: { value: lv.value, name: lv.name, k: lv.k }, grown, why: `${latin}${cur}放不下 ${n} 小節（最少要 ${f.need}px，一行只有 ${f.avail}px）；「${lv.name}」可以` };
+    }
+    const last = denser.length ? denser[denser.length - 1] : null;
+    const fd = last ? opts.fits(song2, line, last.k) : f;
+    const where = !staffish ? `${view}的寬度不受「密度」影響` : last ? `即使「${last.name}」也排不下` : opts.denser ? `${cur}已經是最緊的密度，還是排不下` : `${cur}排不下`;
+    let detail = '';
+    if (fd.widest) detail = `最寬的是第 ${fd.widest.mi + 1} 小節，至少 ${fd.widest.w}px`;
+    if (fd.word && fd.word.w >= 40) detail += `${detail ? '；' : ''}最寬的字「${fd.word.text}」要 ${fd.word.w}px`;
+    return { error: `這 ${n} 小節的音符和歌詞最少需要 ${fd.need}px，一行只有 ${fd.avail}px，${where}${detail ? '（' + detail + '）' : ''}。少放一小節${staffish ? '' : '，或換成五線譜再調密度'}。` };
   }
   function prep(text, ln) {
     const song = P.parse(text);
