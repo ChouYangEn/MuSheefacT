@@ -8,6 +8,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mst import config  # noqa: E402
+
+if config.is_installed():
+    # installed version: optional AI provider packages the user added (docs/packaging.md「讀圖（AI）」);
+    # outside the program folder, so an upgrade keeps them
+    _ai = config.local_dir() / "ai-packages"
+    if _ai.is_dir():
+        sys.path.append(str(_ai))
+
 from mst.server import create_app, run  # noqa: E402,F401  (create_app re-exported for WSGI / tests)
 
 

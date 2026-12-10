@@ -137,5 +137,22 @@
   "migrate": {
     "auto": true,
     "keep_backups": 10
+  },
+  "installed": {
+    "paths": {
+      "exports": "{local}/exports",
+      "cache": "{local}/cache"
+    },
+    "vendor": {
+      "vexflow": {
+        "mode": "local"
+      },
+      "jspdf": {
+        "mode": "local"
+      }
+    },
+    "update": {
+      "installer_asset": "MuSheefacT-Setup-{version}.exe"
+    }
   }
 }
