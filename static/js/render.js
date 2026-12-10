@@ -962,8 +962,11 @@
     applyPatternNeeds(measures, opts.pattern, song, 14);
     const ovf = lyricOverflow(line, measures);
     const mw = measureWidths(sub, CONTENT_W - (ovf ? ovf.w : 0), 'jianpu', extras);
+    // every measure's inner width (minus the 8 + 6 px drawn around the notes) holds its notes' minimum widths → no overlap
+    const fitsInner = measures.every((m, mi) => mw.widths[mi] - 14 - (extras[mi] || 0) >= m.notes.reduce((a, n) => a + n._slot.min, 0) - 0.5);
     return {
       h,
+      fitsInner,
       draw(g, pageIdx, pageY) {
         const base = JP.baseY;
         let x = 0;
@@ -983,10 +986,11 @@
           m._jL = innerL; m._jR = innerR;
           const slotsTotal = m.notes.reduce((a, n) => a + n._slot.total, 0) || 1;
           const scale = (innerR - innerL) / slotsTotal;
+          const alloc = jianpuAlloc(m.notes, innerR - innerL);  // null = proportional (as always); else no note below its minimum
           let cx = innerL;
-          m.notes.forEach(n => {
-            const total = n._slot.total * scale;
-            const headW = Math.min(total, n._slot.head * scale);
+          m.notes.forEach((n, ni) => {
+            const total = alloc ? alloc[ni] : n._slot.total * scale;
+            const headW = alloc ? Math.min(total, Math.max(n._slot.head * total / n._slot.total, n._slot.min - (n.ext || 0) * 8)) : Math.min(total, n._slot.head * scale);
             const center = cx + headW / 2;
             n._jx = center;
             n._jExt = [];
@@ -1073,6 +1077,19 @@
     };
   }
 
+  /** jianpu note widths in a measure: proportional to the natural slots (as always) unless that leaves a note below its
+   *  minimum (lyric width) — then each note gets its minimum plus a share of the rest (→ widths, or null = proportional) */
+  function jianpuAlloc(notes, inner) {
+    const tot = notes.reduce((a, n) => a + n._slot.total, 0);
+    if (!tot) return null;
+    const sc = inner / tot;
+    if (notes.every(n => n._slot.total * sc >= n._slot.min - 0.01)) return null;
+    const minSum = notes.reduce((a, n) => a + n._slot.min, 0);
+    const flexSum = notes.reduce((a, n) => a + Math.max(0, n._slot.total - n._slot.min), 0) || 1;
+    const room = inner - minSum;
+    if (room <= 0) return notes.map(n => n._slot.min * inner / minSum);
+    return notes.map(n => n._slot.min + Math.max(0, n._slot.total - n._slot.min) * room / flexSum);
+  }
   function jxOfTick(m, tick) {
     const notes = m.notes;
     if (!notes.length) return m._jL || 0;
@@ -1554,6 +1571,11 @@
         // 縮成一頁: labels by measure (this line's own at its first measure, later sections where they begin) and rows cut by
         // width with the renderer's fit test (fitLine: same widths, same 72% threshold → no overlap), clef + key on every row
         const labelAt = new Map(), secAt = [];
+        // line / section strum: / arp: overrides (v2 §7.4) when the app asks for the file's own pattern
+        const lp = (view === 'chords' || view === 'arp') && opts.linePattern ? opts.linePattern(line, sec) : null;
+        const lopts = lp ? Object.assign({}, opts, { pattern: lp }) : opts;
+        const makeBlock = (measures, ctx) => (VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx)));
+        const labelCtx = (measures, ctx) => { if (onePage) { ctx.sectionName = labelAt.get(measures[0]) || ''; ctx.sectionLabels = measures.slice(1).filter(m => labelAt.has(m)).map(m => ({ m, name: labelAt.get(m) })); } return ctx; };
         let groups;
         if (onePage) {
           if (first && secName) labelAt.set(line.measures[0], secName);
@@ -1565,11 +1587,23 @@
           const labelW = nm => S.measure(nm, 12, S.FONT_SANS, 'bold') + 20;
           const lastM = line.measures[line.measures.length - 1];
           const noExtra = (line.lyrics || []).map(v => Object.assign({}, v, { extra: [] }));
+          // … and then the block itself: a row the width model accepts but the engraver would split (VexFlow views,
+          // needsSplit: notes / lyrics really overflow) or whose jianpu measures cannot hold their notes' minimum widths
+          // (fitsInner) is not a row — otherwise rows packed to the model's limit get halved or overlap
+          const memo = new Map();
           const fits = (a, b) => {
+            const key = a + ':' + b;
+            if (memo.has(key)) return memo.get(key);
             const ms = line.measures.slice(a, b);
             const ex = ms.map((m, i) => kind === 'staff' ? (i ? 0 : a === 0 ? firstExtra : later) : (labelAt.has(m) ? labelW(labelAt.get(m)) : 0));
             const sub = Object.assign({}, line, { measures: ms, lyrics: ms[ms.length - 1] === lastM ? line.lyrics : noExtra });
-            return fitLine(sub, CONTENT_W, kind, ex).ok;
+            let ok = fitLine(sub, CONTENT_W, kind, ex).ok;
+            if (ok && ms.length > 1) {
+              const probe = makeBlock(ms, labelCtx(ms, { dc, opts: lopts, isSongStart: isSongStart && a === 0, state: { pendingTie: false, pendingSlur: null } }));
+              ok = !probe.needsSplit && probe.fitsInner !== false;
+            }
+            memo.set(key, ok);
+            return ok;
           };
           groups = cutRows(line.measures.length, fits).map(([a, b]) => line.measures.slice(a, b));
         } else groups = nPer ? chunkEven(line.measures, nPer)
@@ -1578,13 +1612,9 @@
         const planRow = perLine ? null : { src: line.src, n: line.measures.length, split: groups.length > 1, engraver: false };
         if (planRow) stats.plan.push(planRow);
         let gi = 0;
-        // line / section strum: / arp: overrides (v2 §7.4) when the app asks for the file's own pattern
-        const lp = (view === 'chords' || view === 'arp') && opts.linePattern ? opts.linePattern(line, sec) : null;
-        const lopts = lp ? Object.assign({}, opts, { pattern: lp }) : opts;
         const emit = (measures, depth) => {
-          const ctx = { dc, opts: lopts, isSongStart, sectionName: onePage ? (labelAt.get(measures[0]) || '') : first && gi === 0 ? secName : '', state };
-          if (onePage) ctx.sectionLabels = measures.slice(1).filter(m => labelAt.has(m)).map(m => ({ m, name: labelAt.get(m) }));
-          const blk = VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx));
+          const ctx = labelCtx(measures, { dc, opts: lopts, isSongStart, sectionName: first && gi === 0 ? secName : '', state });
+          const blk = makeBlock(measures, ctx);
           if (onePage) blk._sec = secAt[line.measures.indexOf(measures[0])] || sec;
           if (blk.needsSplit && measures.length > 1 && depth < 3) {
             if (planRow && !planRow.engraver) { planRow.engraver = true; planRow.over = measures.map(m => ({ mi: line.measures.indexOf(m), px: Math.round(m._overflow || 0) })).filter(o => o.px > 0); }
