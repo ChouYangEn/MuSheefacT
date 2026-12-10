@@ -966,10 +966,15 @@
     const mw = measureWidths(sub, CONTENT_W - (ovf ? ovf.w : 0), 'jianpu', extras);
     // every measure's inner width (minus the 8 + 6 px drawn around the notes) holds its notes' minimum widths → no overlap
     const fitsInner = measures.every((m, mi) => mw.widths[mi] - 14 - (extras[mi] || 0) >= m.notes.reduce((a, n) => a + n._slot.min, 0) - 0.5);
+    // a direction drawn above the chord row (at the measure end, or where a chord is) reaches ~8px above the system: keep
+    // that room so it never runs into the lyrics of the system above
+    const raised = measures.some(m => m.directions.some(d => d.kind !== 'breath' && (d.atEnd ? m.chords.length : m.chords.some(c => Math.abs(c.tick - d.tick) < 3))));
+    const head = raised ? 8 : 0;
     return {
-      h,
+      h: h + head,
       fitsInner,
-      draw(g, pageIdx, pageY) {
+      draw(g0, pageIdx, pageY0) {
+        const g = head ? S.group(g0, { transform: `translate(0,${head})` }) : g0, pageY = pageY0 + head;
         const base = JP.baseY;
         let x = 0;
         if (sectionName) { const w = sectionLabelBox(g, 0, JP.chordY, sectionName); }
