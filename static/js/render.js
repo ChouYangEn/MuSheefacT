@@ -172,7 +172,9 @@
     const kindOf = l => (l.type === 'chordlyric' || l.type === 'text' || l.type === 'ref' ? l.type : 'staves'); // staves: v2…/tab/rh/lh
     const groups = [], breaks = {};
     const why = r => { breaks[r] = (breaks[r] || 0) + 1; };
+    const lineWhy = new Map(); // .mst row of a line that starts its own system → why it could not continue the one before
     let flow = null;      // the open run: {g, idx, sec} (a plain melody line at groups[…].lines[idx])
+    let stop = null;      // why the previous line ended the flow (its kind, wt, overflow)
     for (const sec of song.sections) {
       const g = { sec, first: true, lines: [] };
       groups.push(g);
@@ -193,17 +195,19 @@
             j.lyrics = line.lyrics;               // the run's last line: its overflow (if any) is drawn at the run's end
             j.translations = line.translations || [];
             flow.sec = sec;
-            if (endsRun) { flow = null; why(endsRun); }
+            if (endsRun) { flow = null; why(endsRun); stop = endsRun; }
             continue;
           }
           why(reason);
-        }
+          lineWhy.set(line.src, reason);
+        } else lineWhy.set(line.src, !plain ? kindOf(line) : stop);
         if (!plain) why(kindOf(line)); else if (endsRun) why(endsRun); // each line that stops the flow, once
         g.lines.push(line);
         flow = plain && !endsRun ? { g, idx: g.lines.length - 1, sec } : null;
+        stop = !plain ? kindOf(line) : endsRun;
       }
     }
-    return { groups, breaks };
+    return { groups, breaks, why: lineWhy };
   }
   /** cut measures [0, n) into rows: fits(a, b) → measures a … b-1 fit one system. Longest rows first (greedy, fewest rows),
    *  then the same number of rows made as even as possible (no lonely stretched last measure) when every row still fits.
@@ -1803,6 +1807,7 @@
           blocks.push(blk);
           const m0 = measures[0], src = m0._srcLine || line;
           const row = { ln: src.src, mi: src.measures.indexOf(m0), n: measures.length, g: MI.of(m0), r: meta.r, sub: !!pieceSub, fixed: !!meta.fixed && !pieceSub };
+          if (row.fixed && flow && flow.why.get(line.src)) row.why = flow.why.get(line.src); // chordlyric / text / ref / staves / rows / key / section / wt / overflow
           Object.defineProperty(row, 'ms', { value: measures, enumerable: false }); // the measures (their _box: margin buttons, clicks)
           stats.rows.push(row);
           isSongStart = false;

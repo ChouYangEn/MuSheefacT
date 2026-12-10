@@ -32,6 +32,11 @@
         ls.setItem('mst.lib', JSON.stringify(out));
       },
     },
+    {
+      to: 3,
+      desc: '「每行」選單改成「排版方案」（存在每首歌裡）：移除舊的 mst.perLine 顯示設定',
+      run(ls) { ls.removeItem('mst.perLine'); },
+    },
   ];
   const SCHEMA = STEPS[STEPS.length - 1].to;
 

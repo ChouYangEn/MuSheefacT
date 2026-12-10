@@ -171,6 +171,10 @@ module.exports = function layoutTests(h) {
     // a fixed break cannot be removed by leaving it out of breaks: the chord-lyric line still ends the flow
     const fx = R.render(P.parse(SONG), { view: 'jianpu', layout: { breaks: [1] } });
     eq(fx.layout.rows.filter(r => r.fixed).map(r => r.g), [1, 6], 'fixed breaks: a chord-lyric line still starts a new row after it');
+    eq(fx.layout.rows.filter(r => r.fixed).map(r => r.why || null), [null, 'chordlyric'], 'fixed breaks: rows say why (joinFlow reason)');
+    const adf = LY.adoptRows(same.layout.rows, []); adf.count = 9;
+    eq(LY.ops.join(adf, 3).error, LY.FIXED_TEXT.chordlyric, 'ops: a fixed row refuses with the specific reason');
+    eq(LY.ops.join(adf, 1).starts, [1, 4, 6, 7, 9], 'ops: a row that can join does');
     // page breaks (planned row indices)
     const pb = R.render(P.parse(SONG), { view: 'jianpu', layout: { breaks: [1, 3, 4, 6, 7, 9], page_breaks: [2, 4] } });
     eq(pb.length, 3, 'page_breaks: two page breaks → three pages');

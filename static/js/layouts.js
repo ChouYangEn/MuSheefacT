@@ -121,19 +121,32 @@
      a planned row the engraver had to split), fixed (the start of a line that cannot join the one before it)}]. Editing
      works on the rows as drawn: adoptRows turns them into starts (sorted measure numbers) + page breaks (row indices). */
   function adoptRows(rows, pageBreaks) {
-    const starts = [], pb = [], fixed = new Set();
+    const starts = [], pb = [], fixed = new Set(), why = new Map();
     const want = new Set(pageBreaks || []);
     (rows || []).forEach(row => {
       if (!(row.g > 0) || starts.includes(row.g)) return;
       starts.push(row.g);
-      if (row.fixed) fixed.add(row.g);
+      if (row.fixed) { fixed.add(row.g); if (row.why) why.set(row.g, row.why); }
       if (!row.sub && want.has(row.r) && starts.length > 1) pb.push(starts.length - 1);
     });
     const order = starts.map((g, i) => ({ g, i })).sort((a, b) => a.g - b.g);
     const back = new Map(order.map((o, k) => [o.i, k]));
-    return { starts: order.map(o => o.g), pb: pb.map(i => back.get(i)).filter(i => i > 0).sort((a, b) => a - b), fixed };
+    return { starts: order.map(o => o.g), pb: pb.map(i => back.get(i)).filter(i => i > 0).sort((a, b) => a - b), fixed, why };
   }
   const FIXED_WHY = '這兩行不能接在同一行（和弦歌詞、說明文字、>>、第二聲部／TAB／鋼琴譜、歌詞段數不同、換調或翻譯行會自己佔一行）';
+  /** why a row cannot join the one above (render.js joinFlow reasons, row.why) */
+  const FIXED_TEXT = {
+    chordlyric: '和弦歌詞行自己佔一行，前後的行不能和它接在一起',
+    text: '說明文字自己佔一行，前後的行不能和它接在一起',
+    ref: '段落引用（>>）自己佔一行，前後的行不能和它接在一起',
+    staves: '有第二聲部／TAB／鋼琴譜的行自己佔一行，不能和別的行接在一起',
+    rows: '上下兩行的歌詞段數不同（例如一行兩段詞、一行一段），不能接在同一行',
+    key: '這一段換調（@key），要另起一行（調號畫在行首）',
+    section: '這個視圖不跨段落接行（五線譜、簡譜才會把段落接在一起）',
+    wt: '上一行有翻譯（wt:），翻譯畫在它正下方，所以下一行要另起',
+    overflow: '上一行的歌詞比音符多（紅字畫在行尾），所以下一行要另起；先修好歌詞',
+  };
+  function fixedWhy(s, g) { const k = s.why && s.why.get(g); return (k && FIXED_TEXT[k]) || FIXED_WHY; }
   function rowEnd(starts, r, count) { return r + 1 < starts.length ? starts[r + 1] - 1 : count; }
   /** the operations of 排版 on {starts, pb, fixed, count}; each → {starts, pb, grown (row index that got longer) | null,
    *  message} or {error}. They never touch the text. pb = rows (indices) that start a new page. */
@@ -143,7 +156,7 @@
       const { starts, count, fixed } = s;
       if (r < 0 || r + 1 >= starts.length) return { error: '這是最後一行，沒有下一行可以拉上來' };
       const nx = starts[r + 1];
-      if (fixed.has(nx)) return { error: FIXED_WHY };
+      if (fixed.has(nx)) return { error: fixedWhy(s, nx) };
       const e = rowEnd(starts, r + 1, count);
       if (e === nx) { // the next row had one measure: the rows merge
         const st = starts.filter((_, i) => i !== r + 1);
@@ -167,7 +180,7 @@
     join(s, r) {
       const { starts, fixed } = s;
       if (r <= 0 || r >= starts.length) return { error: '這是第一行，上面沒有可以併的行' };
-      if (fixed.has(starts[r])) return { error: FIXED_WHY };
+      if (fixed.has(starts[r])) return { error: fixedWhy(s, starts[r]) };
       return { starts: starts.filter((_, i) => i !== r), pb: shift(s.pb.filter(i => i !== r), r, -1), grown: r - 1, message: '這一行併到上一行' };
     },
     /** ✂ a new row starts at measure g */
@@ -215,5 +228,5 @@
   function emptyState() { return { version: VERSION, layouts: [] }; }
   function find(state, name) { return name == null ? null : ((state && state.layouts) || []).find(l => l.name === name) || null; }
 
-  global.MstLayouts = { VERSION, NAME_MAX, sha256, measureIndex, normalize, clampToSong, isStale, uniqueName, copyName, checkName, adoptRows, ops, withRows, emptyState, find, history, snapshot, FIXED_WHY, _: { utf8Bytes, shift, rowEnd } };
+  global.MstLayouts = { VERSION, NAME_MAX, sha256, measureIndex, normalize, clampToSong, isStale, uniqueName, copyName, checkName, adoptRows, ops, withRows, emptyState, find, history, snapshot, FIXED_WHY, FIXED_TEXT, fixedWhy, _: { utf8Bytes, shift, rowEnd } };
 })(typeof window !== 'undefined' ? window : globalThis);

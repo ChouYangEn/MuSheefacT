@@ -180,13 +180,13 @@ module.exports = async function frontendTests(h) {
     eq(M.STEPS.map(s => s.to), M.STEPS.map((s, i) => i + 1), 'migrate: steps are consecutive versions 1..N');
     // old browser data: no mst.schema, obsolete keys, old library rows
     const ls = fakeLs({
-      'mst.draft': 'title: x\n', 'mst.jianpuDo': 'fixed', 'mst.hintJianpuDo': '1',
+      'mst.draft': 'title: x\n', 'mst.jianpuDo': 'fixed', 'mst.hintJianpuDo': '1', 'mst.perLine': 'onepage',
       'mst.lib': JSON.stringify([{ id: 'a', title: 'A', text: 'title: A\n', updatedAt: 5, verified: true }, { id: 'b', mst: 'title: B\n', verified: { at: 9, mst: 'title: B\n' } }, null]),
     });
     const r = M.run(ls);
     eq([r.from, r.to, r.ran.length, !!r.error], [0, M.SCHEMA, M.STEPS.length, false], 'migrate: old data runs every step');
     eq(ls.getItem('mst.schema'), String(M.SCHEMA), 'migrate: mst.schema stamped');
-    eq([ls.getItem('mst.jianpuDo'), ls.getItem('mst.hintJianpuDo'), ls.getItem('mst.draft')], [null, null, 'title: x\n'], 'migrate: obsolete keys dropped, draft kept');
+    eq([ls.getItem('mst.jianpuDo'), ls.getItem('mst.hintJianpuDo'), ls.getItem('mst.perLine'), ls.getItem('mst.draft')], [null, null, null, 'title: x\n'], 'migrate: obsolete keys dropped (jianpuDo, perLine), draft kept');
     const lib = JSON.parse(ls.getItem('mst.lib'));
     eq(lib, [{ id: 'a', title: 'A', updatedAt: 5, verified: { at: 5, mst: null }, mst: 'title: A\n' }, { id: 'b', mst: 'title: B\n', verified: { at: 9, mst: 'title: B\n' } }], 'migrate: library rows text→mst, verified normalised');
     const snapshot = JSON.stringify([...ls._m]);
