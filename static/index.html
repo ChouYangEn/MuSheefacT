@@ -27,7 +27,7 @@
     <button class="btn">匯入 ▾</button>
     <div class="dd">
       <button data-act="read-image">📷 讀圖（PNG/JPG → 樂譜）</button>
-      <button data-act="open-file">📂 開啟 .mst / .musheefact.html</button>
+      <button data-act="open-file" title=".mstz 歌曲包會匯入曲庫（含原稿圖片與排版）再開啟；需要連上 MuSheefacT 伺服器">📂 開啟 .mst / .mstz / .musheefact.html</button>
       <hr>
       <div class="dd-title">內建譜例</div>
       <div id="exampleMenu"><button disabled>載入中…</button></div>
@@ -44,6 +44,7 @@
       <hr>
       <button data-act="html">📄 MuSheefacT HTML（單檔，可離線開啟）</button>
       <button data-act="mst">📝 .mst 純文字</button>
+      <button data-act="mstz" title="內容、排版與原稿圖片打包成一個檔（像 .docx 一樣是壓縮檔）；會先存進曲庫；需要連上 MuSheefacT 伺服器">🎁 歌曲包（.mstz，含原稿圖片）</button>
       <button data-act="copy-mst">📋 複製 .mst 到剪貼簿</button>
     </div>
   </div>
@@ -251,7 +252,7 @@
   <button type="button" class="fc-exit" id="fcExit" title="離開純享（Esc）">✕<span class="fc-wide"> 離開</span></button>
 </div>
 <div class="toast" id="toast"></div>
-<input type="file" id="fileOpen" accept=".mst,.txt,.html,.htm" style="display:none">
+<input type="file" id="fileOpen" accept=".mst,.mstz,.txt,.html,.htm" style="display:none">
 
 <script src="js/theory.js"></script>
 <script src="js/parser.js"></script>

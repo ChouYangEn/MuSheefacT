@@ -512,6 +512,7 @@
   }
   $('#fileOpen').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
+    if (isPackageFile(f)) { e.target.value = ''; importPackageFile(f); return; }
     const txt = await f.text();
     loadTextFile(txt, f.name);
     e.target.value = '';
@@ -533,6 +534,7 @@
     const files = Array.from(e.dataTransfer.files || []);
     if (!files.length) return;
     if (files.every(f => /^image\//.test(f.type))) { openImport(files); return; }
+    if (isPackageFile(files[0])) { importPackageFile(files[0]); return; }
     files[0].text().then(t => loadTextFile(t, files[0].name));
   }));
 
@@ -705,8 +707,37 @@
     else if (act === 'pdf') exportPdf();
     else if (act === 'html') exportHtml();
     else if (act === 'mst') saveBlob(new Blob([el.editor.value], { type: 'text/plain' }), safeName(state.song.meta.title) + '.mst');
+    else if (act === 'mstz') exportPackage();
     else if (act === 'copy-mst') { try { await navigator.clipboard.writeText(el.editor.value); toast('已複製'); } catch (err) { el.editor.select(); toast('請按 Ctrl/Cmd+C 複製'); } }
   });
+
+  /** 歌曲包 .mstz (content + layouts + source images, docs/MST-SPEC.md §14): saved to the library first if needed */
+  async function exportPackage() {
+    if (!(await API.hasBackend())) { toast(API.library.NEED_SERVER, 4500); return; }
+    try {
+      if (!state.libId || el.editor.value !== state.savedText) await saveSong(true);
+      if (!state.libId) return;
+      const blob = await API.library.exportPackage(state.libId);
+      await saveBlob(blob, safeName(state.song.meta.title) + '.mstz');
+    } catch (e) { toast('匯出失敗：' + (e.message || e), 4000); }
+  }
+  /** a .mstz file → imported into the library (new id if taken) → opened like a library song */
+  async function importPackageFile(f) {
+    try {
+      const rec = await API.library.importFile(f);
+      openLibraryRecord(rec, rec.id, rec);
+      const renamed = rec.requested_id && rec.requested_id !== rec.id ? `（id「${rec.requested_id}」已被占用，存成「${rec.id}」）` : '';
+      toast(`已匯入曲庫並開啟：${rec.title || rec.id}${renamed}`, renamed ? 4500 : 2600);
+    } catch (e) { toast('無法匯入 ' + f.name + '：' + (e.message || e), 5000); }
+  }
+  function isPackageFile(f) { return /\.mstz$/i.test(f.name || ''); }
+  /** open a library record in the editor (text, source images, verified state); verifiedFrom = record carrying verified* */
+  function openLibraryRecord(full, id, verifiedFrom) {
+    openSongText(full.mst || full.text || '');
+    state.libId = id; state.sourceImages = API.library.imageUrls(full, id);
+    state.savedText = el.editor.value; setVerifiedFrom(verifiedFrom || full, el.editor.value);
+    renderNow();
+  }
 
   /* ---------- library (db) ---------- */
   async function saveSong(quiet) {
@@ -764,10 +795,7 @@
         bo.addEventListener('click', async () => {
           try {
             const full = it.mst || it.text ? it : await API.library.get(it.id);
-            openSongText(full.mst || full.text || '');
-            state.libId = it.id; state.sourceImages = API.library.imageUrls(full, it.id);
-            state.savedText = el.editor.value; setVerifiedFrom(full.verified != null ? full : it, el.editor.value);
-            renderNow();
+            openLibraryRecord(full, it.id, full.verified != null ? full : it);
             closeModal('#mLib');
           } catch (e) { toast('無法開啟：' + (e.message || e)); }
         });
@@ -1515,7 +1543,7 @@
     // start clean: only an embedded song (standalone .html export) opens by itself; the last draft waits behind 「還原上次草稿」
     if (EMBED) { el.editor.value = EMBED.textContent.trim() + '\n'; renderNow(); }
     else showStart();
-    if (STANDALONE) { $('#btnLibrary').style.display = 'none'; $$('#menuImport [data-act="read-image"]').forEach(b => b.style.display = 'none'); $('#exampleMenu').innerHTML = ''; }
+    if (STANDALONE) { $('#btnLibrary').style.display = 'none'; $$('#menuImport [data-act="read-image"], #menuExport [data-act="mstz"]').forEach(b => b.style.display = 'none'); $('#exampleMenu').innerHTML = ''; }
     else fillExampleMenu();
     if (!STANDALONE) { showServerNotices(); autoCheckUpdate(); }
     if (window.innerWidth <= 860) showMobile('preview');

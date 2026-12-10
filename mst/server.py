@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hmac
+import io
 import os
 import re
 import threading
@@ -10,7 +11,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, Response, abort, jsonify, request, send_from_directory
+from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory
 from werkzeug.exceptions import HTTPException
 
 from . import __version__, config, datafiles, jobs, ocr_results
@@ -308,7 +309,14 @@ def _lib_out(e: dict[str, Any]) -> dict[str, Any]:
         out["source_image_urls"] = [f"/api/library/{quote(meta['id'])}/images/{quote(n)}" for n in meta["source_images"]]
     if "text" in e:
         out.update(text=e["text"], mst=e["text"])
+    if "layouts" in e and isinstance(e["layouts"], dict):
+        out["layout_presets"] = e["layouts"]  # the full layouts.json (MST-SPEC §14.3); out["layouts"] = names
     return out
+
+
+def _download_name(title: str, fallback: str) -> str:
+    stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", title or "").strip(" ._") or fallback
+    return stem[:80] + ".mstz"
 
 
 def _decode_images(items: Any) -> tuple[list[tuple[str, bytes]], list[str]]:
@@ -404,6 +412,54 @@ def _register_library(app: Flask) -> None:
         if not p:
             abort(404, description=f"曲庫 {sid} 沒有圖片 {name}")
         return send_from_directory(p.parent, p.name)
+
+    @app.get("/api/library/<sid>/export.mstz")
+    def lib_export(sid: str):  # type: ignore[no-untyped-def]
+        """The song as a .mstz package (MST-SPEC §14)."""
+        r = L.export_package(_lib_id(sid))
+        if not r:
+            abort(404, description=f"曲庫沒有 {sid}")
+        data, m = r
+        resp = send_file(io.BytesIO(data), mimetype="application/zip", max_age=0)
+        from urllib.parse import quote
+        name = _download_name(str(m.get("title") or ""), m["id"])
+        # ASCII fallback = the id (werkzeug would strip a Chinese title down to ".mstz")
+        resp.headers["Content-Disposition"] = f"attachment; filename=\"{m['id'] if m['id'].isascii() else 'song'}.mstz\"; filename*=UTF-8''{quote(name)}"
+        return resp
+
+    @app.post("/api/library/import")
+    def lib_import():  # type: ignore[no-untyped-def]
+        """multipart ``file`` (.mstz or .mst; or the raw body + ?filename=) -> a new library song (never overwrites)."""
+        f = request.files.get("file")
+        data, name = (f.read(), f.filename or "") if f else (request.get_data(), request.args.get("filename", ""))
+        if not data:
+            abort(400, description="缺少檔案（multipart 欄位 file：.mstz 或 .mst）")
+        try:
+            e, info = L.import_file(data, name)
+        except ValueError as exc:  # PackageError: a bad / hostile package, or not text
+            abort(400, description=str(exc))
+        out = _lib_out(L.get(e["id"]) or e)
+        out.update(imported=info["kind"], requested_id=info["requested_id"], ignored=info["ignored"])
+        return jsonify(out)
+
+    @app.get("/api/library/<sid>/layouts")
+    def lib_layouts_get(sid: str):  # type: ignore[no-untyped-def]
+        r = L.get_layouts(_lib_id(sid))
+        if r is None:
+            abort(404, description=f"曲庫沒有 {sid}")
+        return jsonify(r)
+
+    @app.put("/api/library/<sid>/layouts")
+    def lib_layouts_put(sid: str):  # type: ignore[no-untyped-def]
+        """{version, layouts: [...], active_layout?} — layout presets (MST-SPEC §14.3); never changes the content."""
+        b = _body()
+        try:
+            r = L.set_layouts(_lib_id(sid), b, b["active_layout"] if "active_layout" in b else L._KEEP)
+        except ValueError as exc:
+            abort(400, description=str(exc))
+        if r is None:
+            abort(404, description=f"曲庫沒有 {sid}")
+        return jsonify(r)
 
     @app.delete("/api/library/<sid>")
     def lib_delete(sid: str):  # type: ignore[no-untyped-def]

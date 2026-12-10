@@ -128,7 +128,18 @@
     }
   },
   "library": {
-    "index_file": "index.json"
+    "index_file": "index.json",
+    "package": {
+      "max_mb": 60,
+      "max_unpacked_mb": 200,
+      "max_files": 300
+    },
+    "layouts": {
+      "max_layouts": 20,
+      "density_min": 0.3,
+      "density_max": 2.0,
+      "name_max": 40
+    }
   },
   "update": {
     "check": true,

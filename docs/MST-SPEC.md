@@ -322,3 +322,115 @@ tab: | 6:3_ 4:0_ 3:0_ 2:0_ 1:3_ 2:0_ 3:0_ 4:0_ | 6:2_ 4:0_ 3:2_ 2:3_ 1:2_ 2:3_ 3
 
 >> Chorus x2
 ```
+
+## 14. 歌曲包 `.mstz`（MuSheefacT song package）
+
+`.mst` 永遠是純文字（讀圖輸出、CLI、編輯器、內建譜例都一樣）。**歌曲包**是把「一首歌的全部」裝在一起的容器，用在曲庫存檔與分享。一首歌分三層：
+
+1. **原稿圖片**（`images/`）：讀圖時的頁面，存進來後不再改。
+2. **校正後的內容**（`content.mst`）：就是一份 `.mst`；它自己的換行＝「**原稿排版**」（對應原稿圖片的一行一行）。
+3. **排版預設**（`layouts.json`）：具名的排版（例「一頁版」「大字版」）：密度、哪些小節開新的一行、哪裡換頁、縮到幾頁。
+
+**內容與排版完全分開**：套用或修改排版**永遠不改** `content.mst`；改內容也不會動排版——排版記下做它時的內容指紋 `based_on_sha`，內容改過就看得出它可能對不上。
+
+### 14.1 容器
+
+- 標準 ZIP（只用 STORED／DEFLATE 兩種壓縮法；不加密、不分割、不設密碼）。副檔名 `.mstz`，下載時 `Content-Type: application/zip`。
+- **文字條目（`manifest.json`、`content.mst`、`layouts.json`）一律 DEFLATE**，所以用記事本打開看不到文字（像 `.docx`）；圖片本來就是壓縮格式，用 STORED。
+- 條目路徑：`/` 分隔、相對、UTF-8。寫出時時間戳記固定取 `manifest.updated`，同一份資料打包兩次位元組相同。
+
+| 條目 | 必要 | 內容 |
+|---|---|---|
+| `manifest.json` | 是（寫在第一個） | 見 §14.2 |
+| `content.mst` | 是 | UTF-8 的 MST 文字，**位元組原樣**（不正規化換行、不加 BOM） |
+| `layouts.json` | 是（讀取時缺 = 空清單） | 見 §14.3 |
+| `images/<NN>-<名稱>.<png\|jpg\|jpeg\|webp\|gif>` | 否 | 原稿頁面，`NN` 兩位數頁序；名稱只含字母、數字、文字、`-`、`_`、`.` |
+
+**讀取時一律拒絕整包**（錯誤訊息說明原因）：不是 ZIP；有加密條目；用了 STORED／DEFLATE 以外的壓縮法；危險路徑（絕對路徑、`..`、`\`、磁碟代號 `C:`、控制字元）；重複條目；`manifest.json` 不是 JSON 物件、`format` 不對、`version` 不是正整數或大於目前支援（→「這是較新版本的歌曲包，請更新 MuSheefacT」）；缺 `content.mst`；`images/` 底下有 `files` 沒列到的圖，或任何 sha256 不符；`content.mst` 不是 UTF-8；圖片不是 PNG／JPEG／GIF／WebP；`layouts.json` 不合 §14.3；超過大小上限。**不認得但路徑安全的條目**會被忽略、不會解開（回報在 `ignored`）。
+
+大小上限（`config.default.json` 的 `library.package`）：`max_mb`（整包檔案大小，60）、`max_unpacked_mb`（解開後總大小，200；**解壓時實際計數，不信任 ZIP 標頭**，防 zip bomb）、`max_files`（條目數，300）。
+
+### 14.2 `manifest.json`
+
+```json
+{
+  "format": "musheefact-song",
+  "version": 1,
+  "id": "my-song",
+  "title": "我的歌",
+  "key": "E",
+  "created": 1796880000,
+  "updated": 1796901348,
+  "app_version": "0.2.0",
+  "active_layout": null,
+  "verified": {"at": 1796901346, "sha": "141a585b6794"},
+  "images": ["01-page1.png"],
+  "files": {
+    "content.mst": "<sha256 hex>",
+    "layouts.json": "<sha256 hex>",
+    "images/01-page1.png": "<sha256 hex>"
+  }
+}
+```
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `format` | `"musheefact-song"` | 固定字串 |
+| `version` | 整數 | 歌曲包格式版本，目前 **1**；讀到更大的版本 → 拒絕 |
+| `id` | 字串 | 曲庫 id（slug：小寫字母數字、文字、`-`）。匯入時已被占用 → 改用新 id（`<id>-2`…），不覆蓋既有的歌 |
+| `title`、`key` | 字串 | 顯示用快取（取自 `content.mst`；**權威來源永遠是 `content.mst`**） |
+| `created`、`updated` | 整數 | UTC Unix 秒 |
+| `app_version` | 字串 | 寫出這份資料的 MuSheefacT 版本（`mst.__version__`） |
+| `active_layout` | `null` 或字串 | 目前選用的排版名稱；`null` ＝ 照原稿排版（`content.mst` 的換行）。指向不存在的名稱 → 當成 `null` |
+| `verified` | `null` 或物件 | 人工檢查通過：`{at: 秒, sha: 12 碼內容指紋 \| null, note?: 字串}`；`sha` 是 `sha1(content.mst 的 UTF-8)` 的前 12 個十六進位字元（＝曲庫 `index.json` 的 `sha`）；與目前內容不同 ＝「確認後有修改」 |
+| `images` | 字串陣列 | 原稿圖片的頁序（檔名，不含 `images/`） |
+| `files` | 物件 | 每個條目（`manifest.json` 自己除外）的 **sha256（小寫十六進位）**；讀取時逐一核對 |
+
+不認得的欄位：讀取時保留、寫回時原樣帶著。
+
+### 14.3 `layouts.json`（排版預設）
+
+```json
+{
+  "version": 1,
+  "layouts": [
+    {"name": "一頁版", "density": 0.72, "fit": {"pages": 1}, "breaks": [1, 5, 9, 13], "page_breaks": [],
+     "spacing": {"system_gap": 6}, "based_on_sha": "<content.mst 的 sha256>"}
+  ]
+}
+```
+
+| 欄位 | 必要 | 型別與規則 | 意思 |
+|---|---|---|---|
+| `version` | 是 | 整數，目前 **1** | `layouts.json` 自己的格式版本；較新 → 拒絕 |
+| `layouts` | 是 | 陣列，可為空（最多 `library.layouts.max_layouts` = 20 個） | 空 ＝ 只有原稿排版 |
+| `name` | 是 | 字串，去掉前後空白後 1–40 字，清單內不重複 | 顯示名稱，也是 `active_layout` 指的鍵 |
+| `density` | 否（預設 `"auto"`） | `"auto"` 或數字 `0.3`–`2.0`（`library.layouts.density_min/max`） | 譜面縮放（同預覽的「密度」：0.95 寬鬆、0.85 標準、0.72 緊湊…；`auto` 照原稿一行幾小節） |
+| `fit` | 否（預設 `null`） | `null` 或 `{"pages": 正整數}` | 縮放到 N 頁內 |
+| `breaks` | 否（預設 `[]`） | 由小到大、不重複的正整數 | **每一行開頭的小節號**：全曲從 1 起算，依解析結果（Song 模型）`sections[].lines[]` 裡旋律行的 `measures[]` 出現順序連續編號（跨段落、不展開反覆、`>>` 引用不另算）。第 1 小節永遠是行首，寫不寫都可以；`[]` ＝ 不指定、依 `density` 自動換行 |
+| `page_breaks` | 否（預設 `[]`） | 由小到大、不重複的正整數 | **換頁**：從第幾行（0 起算，照 `breaks` 排出來的行）開始新的一頁；不能是 0 |
+| `spacing` | 否（預設 `{}`） | 物件，值是數字 | 可選的垂直間距旋鈕（例 `system_gap`、`lyric_gap`，單位 mm）；鍵名由渲染器定義，不認得的鍵保留 |
+| `based_on_sha` | 否（預設 `null`） | sha256 小寫十六進位或 `null` | 做這個排版時 `content.mst` 的 sha256（＝ `manifest.files["content.mst"]`）；與目前內容不同 → 小節號可能對不上，介面應提示「內容改過，排版可能要重做」 |
+
+寫回時缺的欄位補上預設值；其他（不認得的）欄位保留。只有和弦歌詞行、沒有小節的歌，`breaks` 不適用（排版只用 `density`／`fit`）。**依排版預設渲染是下一階段（phase B）**；本格式只負責保存。
+
+### 14.4 曲庫裡的樣子（不壓縮）
+
+曲庫（`paths.library`）每首歌是**一個資料夾**，內容與歌曲包完全相同、只是沒壓縮（讀寫快、壞一首不影響別首）：
+
+```
+<paths.library>/
+  index.json                 # 快速索引（"schema": 3），可由各資料夾的 manifest 重建
+  my-song/
+    manifest.json
+    content.mst
+    layouts.json
+    images/01-page1.png
+```
+
+`mst pack` / 匯出把資料夾壓成 `.mstz`；`mst unpack` / 匯入反過來。舊版曲庫（`<id>.mst` + `<id>.images/`）由資料調整器自動轉成資料夾（PLAN §11）。
+
+### 14.5 匯入
+
+- `.mst`（純文字）→ 曲庫新的一首：排版清單是空的、沒有圖片、未人工確認。
+- `.mstz` → 依 §14.1–14.3 驗證 → id 被占用就換新 id；`verified`、`active_layout`、排版、圖片照包裡的內容。

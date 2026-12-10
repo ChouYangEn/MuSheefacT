@@ -37,7 +37,7 @@ def test_image_suffix_whitelisted(name):
     e = L.save("title: A\n", "a-song", images=[(name, PNG)])
     (stored,) = e["source_images"]
     assert stored.endswith(".png") and ":" not in stored and "?" not in stored
-    files = list((L.root() / "a-song.images").iterdir())
+    files = list((L.root() / "a-song" / "images").iterdir())
     assert [f.name for f in files] == [stored]
 
 
@@ -49,7 +49,7 @@ def test_image_jpeg_suffix_kept():
 def test_non_image_rejected_before_writing():
     with pytest.raises(ValueError):
         L.save("title: A\n", "a-song", images=[("x.png", b"not an image")])
-    assert not (L.root() / "a-song.mst").exists()
+    assert not (L.root() / "a-song" / "content.mst").exists()
     assert "a-song" not in L.load_index()["songs"]
 
 
@@ -57,7 +57,7 @@ def test_put_library_bad_image_400(client):
     bad = "data:image/png;base64," + base64.b64encode(b"hello").decode()
     r = client.put("/api/library/b-song", json={"mst": "title: B\n", "images": [{"name": "x.p?g", "data": bad}]})
     assert r.status_code == 400 and r.get_json()["error"]
-    assert not (L.root() / "b-song.mst").exists()
+    assert not (L.root() / "b-song" / "content.mst").exists()
     good = "data:image/png;base64," + base64.b64encode(PNG).decode()
     r = client.put("/api/library/b-song", json={"mst": "title: B\n", "images": [{"name": "x.p?g", "data": good}]})
     assert r.status_code == 200 and r.get_json()["source_images"] == ["01-x.png"]
@@ -423,7 +423,7 @@ def test_put_resent_names_keep_images(client):
     r = client.put("/api/library/k-song", json={"mst": "title: K3\n",
                                                "images": [{"name": names[1]}, {"name": "new.png", "data": _durl(png)}]}).get_json()
     assert r["source_images"] == ["02-image2.png", "03-new.png"]
-    assert sorted(p.name for p in (L.root() / "k-song.images").iterdir()) == ["02-image2.png", "03-new.png"]
+    assert sorted(p.name for p in (L.root() / "k-song" / "images").iterdir()) == ["02-image2.png", "03-new.png"]
     # no images field: unchanged
     r = client.put("/api/library/k-song", json={"mst": "title: K4\n"}).get_json()
     assert r["source_images"] == ["02-image2.png", "03-new.png"]

@@ -90,7 +90,7 @@ POST /api/chords/analyze {"text": "..."}
 ```
 預設組 id（`known` 傳字串時）：`c_6p2`、`g_6p2`、`open8`、`g_family`、`learn_c`（`data/subst_rules.json` 的 `known_set`）。
 
-## 曲庫（檔案式：`paths.library/<id>.mst` + `index.json`）
+## 曲庫（每首一個資料夾：`paths.library/<id>/{manifest.json, content.mst, layouts.json, images/}` + `index.json`；格式見 MST-SPEC §14）
 
 | 方法 路徑 | 說明 |
 |---|---|
@@ -98,8 +98,14 @@ POST /api/chords/analyze {"text": "..."}
 | `GET /api/library/<id>` | 上面欄位＋`text`／`mst` |
 | `GET /api/library/<id>/images/<name>` | 原圖檔案（依副檔名給 `image/*`）；`<name>` 必須在該曲的 `source_images` 裡，否則 404 |
 | `POST /api/library` | body 同 PUT → 新增一首；id 由伺服器依 `id:`／`title:` 產生並自動加 `-2`、`-3` 避開重複，永不覆蓋同名歌曲 |
-| `PUT /api/library/<id>` | body `{mst \| text, images?: ["data:image/png;base64,..." \| "01-image1.png" \| {name, data?}]}` → 存檔（新圖存在 `<id>.images/`；只收 png/jpg/webp/gif，副檔名不在白名單就依內容改成正確副檔名；data URL 不是圖片 400，且不會寫入 .mst）。`images` 裡的純檔名或只有 `name` 的物件代表「保留已存的這張」（不在清單上的名字忽略）；結果＝保留的＋新上傳的（新圖編號接在後面，不會覆蓋），沒列到的舊圖會刪除。沒給 `images`（或全部無效）時已存的圖不變 |
-| `DELETE /api/library/<id>` | `{deleted:true,id}`；不存在 404 |
+| `PUT /api/library/<id>` | body `{mst \| text, images?: ["data:image/png;base64,..." \| "01-image1.png" \| {name, data?}]}` → 存檔（新圖存在 `<id>/images/`；只收 png/jpg/webp/gif，副檔名不在白名單就依內容改成正確副檔名；data URL 不是圖片 400，且不會寫入 .mst）。`images` 裡的純檔名或只有 `name` 的物件代表「保留已存的這張」（不在清單上的名字忽略）；結果＝保留的＋新上傳的（新圖編號接在後面，不會覆蓋），沒列到的舊圖會刪除。沒給 `images`（或全部無效）時已存的圖不變 |
+| `DELETE /api/library/<id>` | `{deleted:true,id}`（整個資料夾刪掉）；不存在 404 |
+| `GET /api/library/<id>/export.mstz` | 歌曲包下載（`application/zip`；`Content-Disposition` 的 `filename` = `<id>.mstz`、`filename*` = 歌名.mstz）；不存在 404 |
+| `POST /api/library/import` | multipart `file`（`.mstz` 或 `.mst`；也可直接把檔案當 body 並加 `?filename=`）→ 新的一首（id 被占用換新 id，永不覆蓋），回傳同 `GET /api/library/<id>` 加 `imported: "mstz"\|"mst"`、`requested_id`（包裡的 id）、`ignored`（包裡不認得、沒解開的條目）。壞包／不安全路徑／sha 不符／太大 → 400 `{error, detail}`（`detail` 是給人看的原因），曲庫不會留下任何東西 |
+| `GET /api/library/<id>/layouts` | `{version, layouts:[…], active_layout}`（排版預設，MST-SPEC §14.3） |
+| `PUT /api/library/<id>/layouts` | body `{version: 1, layouts:[…], active_layout?: 名稱\|null}` → 驗證後整份取代；沒給 `based_on_sha` 的排版蓋上目前內容的 sha256；不給 `active_layout` = 保留（排版被刪掉就變 null）；**永遠不改 content.mst**；格式錯 400 |
+
+列表與單首的欄位另有 `created`、`active_layout`、`layouts`（排版名稱清單）；`GET /api/library/<id>` 還有 `layout_presets`（整份 layouts.json）。
 
 id 會被正規化（小寫、非 `\w-` 換成 `-`），不會跳出曲庫資料夾；正規化後是空的（例 `..`、`!!!`）一律 400（GET／PUT／DELETE）。
 

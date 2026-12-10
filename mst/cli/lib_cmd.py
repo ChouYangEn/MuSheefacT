@@ -1,15 +1,18 @@
-"""lib list|get|add|rm|search, data show|add-chord."""
+"""lib list|get|add|rm|search|import|export, pack/unpack (.mstz song packages), data show|add-chord."""
 from __future__ import annotations
 
 import json
 import re
+import shutil
+from pathlib import Path
 from typing import Any
 
 import click
 
 from .. import datafiles
 from .. import library as L
-from . import emit, fail, json_opt, main, output, read_text
+from .. import songpkg as P
+from . import emit, fail, json_opt, main, output, read_bytes, read_text
 
 
 def _list_human(rows: list[dict[str, Any]]) -> str:
@@ -84,6 +87,96 @@ def lib_rm(song_id: str, as_json: bool) -> None:
 @json_opt
 def lib_search(query: str, as_json: bool) -> None:
     emit(L.search(query), as_json, _list_human)
+
+
+@lib_grp.command("import")
+@click.argument("file")
+@json_opt
+def lib_import(file: str, as_json: bool) -> None:
+    """匯入 .mstz 歌曲包或 .mst 純文字成曲庫新的一首（id 被占用就換新 id，不覆蓋）。"""
+    try:
+        e, info = L.import_file(read_bytes(file), file)
+    except ValueError as exc:
+        fail(str(exc), as_json, 1, file=file)
+    emit({**e, "imported": info["kind"], "requested_id": info["requested_id"], "ignored": info["ignored"]}, as_json,
+         lambda r: f"已匯入 {r['id']}（{r.get('title', '')}）"
+         + (f"；原本的 id {r['requested_id']} 已被占用" if r["requested_id"] and r["requested_id"] != r["id"] else ""))
+
+
+def _write_package(data: bytes, out: str) -> None:
+    try:
+        Path(out).write_bytes(data)
+    except OSError as exc:
+        fail(f"寫不進 {out}：{exc.strerror or exc}", False, 1)
+
+
+@lib_grp.command("export")
+@click.argument("song_id")
+@click.option("-o", "out", help="輸出檔（預設 <id>.mstz）")
+@json_opt
+def lib_export(song_id: str, out: str | None, as_json: bool) -> None:
+    """把曲庫的一首匯出成 .mstz 歌曲包（內容、排版、原稿圖片）。"""
+    r = L.export_package(_sid(song_id, as_json))
+    if not r:
+        fail(f"找不到 {song_id}", as_json, 1)
+        return
+    data, m = r
+    out = out or f"{m['id']}{P.EXT}"
+    _write_package(data, out)
+    emit({"id": m["id"], "file": out, "bytes": len(data), "images": len(m.get("images") or [])}, as_json,
+         lambda d: f"已匯出 {d['file']}（{d['bytes']} bytes，{d['images']} 張原稿圖片）")
+
+
+@main.command("pack")
+@click.argument("source")
+@click.option("-o", "out", help="輸出檔（預設 <id>.mstz）")
+@json_opt
+def pack_cmd(source: str, out: str | None, as_json: bool) -> None:
+    """SOURCE = 曲庫 id 或歌曲資料夾（含 content.mst）→ .mstz 歌曲包。"""
+    try:
+        if Path(source).is_dir():
+            parts = P.read_folder(Path(source))
+            data, m = P.pack(parts), parts["manifest"]
+        else:
+            r = L.export_package(_sid(source, as_json))
+            if not r:
+                fail(f"找不到曲庫的 {source}，也不是資料夾", as_json, 1)
+                return
+            data, m = r
+    except ValueError as exc:
+        fail(str(exc), as_json, 1)
+        return
+    out = out or f"{m['id']}{P.EXT}"
+    _write_package(data, out)
+    emit({"id": m["id"], "file": out, "bytes": len(data), "images": len(m.get("images") or [])}, as_json,
+         lambda d: f"已打包 {d['file']}（{d['bytes']} bytes，{d['images']} 張原稿圖片）")
+
+
+@main.command("unpack")
+@click.argument("file")
+@click.option("--to", "dest", help="解到哪個資料夾（預設：檔案旁邊、同名資料夾）")
+@click.option("--force", is_flag=True, help="資料夾已存在且不是空的也寫入（覆蓋同名檔案）")
+@json_opt
+def unpack_cmd(file: str, dest: str | None, force: bool, as_json: bool) -> None:
+    """驗證 .mstz 歌曲包（路徑、sha256、格式、大小）並解成歌曲資料夾。"""
+    try:
+        parts = P.read_package(read_bytes(file))
+    except ValueError as exc:
+        fail(str(exc), as_json, 1, file=file)
+        return
+    folder = Path(dest) if dest else Path(file).with_suffix("")
+    if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not force)):
+        fail(f"{folder} 已存在且不是空的（加 --force 覆蓋）", as_json, 1)
+    m = parts["manifest"]
+    lay = parts["layouts_bytes"] or P.dump_json(parts["layouts"])
+    manifest = P.build_manifest(m, sid=L.slugify(str(m.get("id") or "")) or "song", content=parts["content"],
+                                layouts_bytes=lay, images=parts["images"], touch=False)
+    if force and (folder / P.IMAGES).is_dir():
+        shutil.rmtree(folder / P.IMAGES)
+    P.write_folder(folder, {**parts, "layouts_bytes": lay, "manifest": manifest})
+    emit({"folder": str(folder), "id": manifest["id"], "images": len(parts["images"]), "ignored": parts["ignored"]},
+         as_json, lambda d: f"已解開到 {d['folder']}（{d['images']} 張原稿圖片）"
+         + (f"；忽略不認得的條目 {', '.join(d['ignored'])}" if d["ignored"] else ""))
 
 
 @main.group("data")

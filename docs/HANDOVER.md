@@ -249,6 +249,20 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 - 不能編輯（練習模式本來就不掛點選層）；程式全在 `static/js/app.js` 的「純享」一段（`enterFocus`／`exitFocus`、`MstApp.focus` 供測試讀狀態），樣式在 `style.css` 最後。`startPlayback(fromTick, { countIn })` 多了一個選用參數。
 - 驗過（無頭 Chromium，Amazing Grace／晨光小路／葡萄園）：進出全螢幕、自動隱藏、點小節的起點 tick、播放中跳、跟隨捲動與手動暫停、所有按鍵、離開後設定不變、390px 手機（觸控點小節、點空白切換控制列）、編輯模式點譜照舊開工具列。
 
+### 6.15 歌曲包 .mstz 與「一首一個資料夾」的曲庫（2026-12-10，phase A：儲存層）
+
+擁有者定的設計：一首歌三層——①原稿圖片（不再改）②校正後內容 `content.mst`（它自己的換行＝「原稿排版」）③具名的排版預設（一頁版／大字版…：密度、哪些小節開新行、換頁、縮到幾頁）。**內容與排版完全分開**。這一輪只做儲存與格式；**依排版預設渲染是 phase B**（render.js 由另一條線在改，這一輪沒碰 render.js／reflow.js／edit.js）。
+
+- **格式**：MST-SPEC §14（先寫規格再寫程式）。`.mstz` = ZIP（文字條目 DEFLATE，記事本打開看不到文字；不加密）：`manifest.json`（format `musheefact-song`、version 1、id、title、key、created、updated、app_version、active_layout、verified、images 頁序、files 每個條目的 sha256）、`content.mst`（位元組原樣）、`layouts.json`（version 1；排版欄位 name／density／fit／breaks〔每行開頭的全域小節號〕／page_breaks〔從第幾行換頁〕／spacing／based_on_sha）、`images/`。打包是確定性的（時間戳＝manifest.updated），同一份資料兩次打包位元組相同。程式在 `mst/songpkg.py`。
+- **曲庫**：`<library>/<id>/{manifest.json, content.mst, layouts.json, images/}`，`index.json` schema 3 是快速索引（缺了或壞了就從資料夾重建）。manifest 是 `verified`／`active_layout`／`created` 的權威來源，索引照抄。`mst/library.py` 新增 `get_layouts`／`set_layouts`／`set_active_layout`（驗證、不改內容、沒給 `based_on_sha` 就蓋目前內容的 sha256）、`export_package`、`import_file`（.mstz 驗證後先寫到 `.importing-<id>` 再改名；id 被占用換新 id）。`.mst` 其他地方（讀圖輸出、CLI、編輯器、內建譜例 `data/examples/`）照舊是純文字。
+- **調整器 library v2→v3**（`mst/migrate.py`）：備份改成**整個曲庫資料夾**；每首複製到 `.<id>.migrating` → 核對 sha256 與圖片數 → 改名 → 刪舊檔；舊索引的 `verified`、`source_images`（順序；資料夾裡有但沒列的圖接在後面，非圖片檔只留在備份）、`updated`（也當 `created`）搬進 manifest；排版清單空（用排版工具改過換行的歌分辨不出來，內容照原樣）。中斷後重跑：已轉好的只清舊檔；同名資料夾內容不同 → 失敗、整個曲庫還原。`--dry-run` 不動檔案。CLI／程式第一次用到舊曲庫時也會自動跑（`library._ready`），不必先開伺服器。
+- **匯入／匯出**：API `GET /api/library/<id>/export.mstz`、`POST /api/library/import`（multipart；.mstz 或 .mst）、`GET/PUT /api/library/<id>/layouts`；CLI `mst lib export/import`、`mst pack`、`mst unpack`。讀包的防護：zip-slip（絕對路徑、`..`、`\`、磁碟代號、控制字元）、重複條目、加密、非 STORED/DEFLATE、manifest 格式／版本、每個檔 sha256、沒列在 manifest 的圖、UTF-8、圖片簽章、layouts 驗證、大小上限（`library.package.max_mb`／`max_unpacked_mb`〔解壓時實際計數〕／`max_files`）。
+- **網頁**：匯出選單「🎁 歌曲包（.mstz，含原稿圖片）」（不在曲庫或有未存修改就先存）；匯入「開啟 .mst / .mstz / .musheefact.html」與拖放：`.mstz` 匯入曲庫後開啟（原稿分頁、人工檢查狀態都帶著）。**瀏覽器版（沒有伺服器）不做 .mstz**：localStorage 曲庫照舊，按了會說「需要連上 MuSheefacT 伺服器」——ZIP 讀寫與安全檢查只寫一份（Python），不在 JS 另做一套。單檔 `.musheefact.html` 匯出不變（裡面不顯示這個選項）。
+- **驗證**：`tests/test_songpkg.py`（格式來回、確定性、惡意 zip、限制、匯入匯出、API、CLI）、`tests/test_migrate.py`（v2 平面曲庫 fixture：CRLF 位元組、圖片順序、verified、備份、dry-run、中斷重跑、衝突還原、第一次使用自動調整）、`tests/js/frontend.js`（api.js 匯出匯入）。在擁有者真實曲庫的**複本**上跑：9 首全部轉成資料夾，content 與 6 張圖片 sha256 相同、5 首人工檢查標記原樣保留；匯出一首成 .mstz（PK 開頭、zip 清單正確、檔內搜不到 `title:`）→ 匯入成 `-2` → unpack → pack 位元組相同；無頭 Edge 實測網頁匯入 .mstz（原稿圖片顯示）與匯出下載。
+- **注意**：升級後第一次啟動就會把曲庫轉成資料夾（有備份在 `<paths.cache>/backups/`）。**舊版程式讀不懂 schema 3 的曲庫**（不支援降版；要回舊版就從備份還原）。
+
+**phase B 要用的介面**：`GET /api/library/<id>` 的 `layout_presets`＋`active_layout`；`PUT /api/library/<id>/layouts`；`based_on_sha` 與 `manifest.files["content.mst"]` 不同 ＝ 內容改過、排版可能要重做。小節編號規則在 MST-SPEC §14.3（Song 模型旋律行 `measures[]` 的出現順序，跨段落、不展開反覆）——渲染器要用同一個規則數小節；只有和弦歌詞行的歌沒有小節，`breaks` 不適用。
+
 ## 7. 下一步建議
 
 1. 用真實的掃描／照片樂譜跑 mst-ocr skill，以 `scripts/compare_mst.py` 計分；修渲染器的長音中和弦位置與密集圓滑線（§6.7）。
