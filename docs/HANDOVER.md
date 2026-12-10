@@ -132,7 +132,7 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 
 ### 6.8 介面與讀圖流程（2026-12-09 下午）
 
-- **讀圖佇列**（`static/js/readqueue.js`）：一次拖很多張；依檔名分組成「一首一張卡片」（`歌名 1/2`、`_p1`、`第N頁`、`(N)`），卡片內左到右＝頁序，可拖曳／◀▶／✂拆／併入上一首；一首＝一個 `/api/ocr` job，同時 `ai.ocr.concurrency`（預設 2）首；每首有自己的進度、錯誤（含伺服器 hint）與完成後的疑點；對話框可縮小成左下角小條，辨識在背景繼續；可「完成後自動存進曲庫」。
+- **讀圖佇列**（`static/js/readqueue.js`）：一次拖很多張；依檔名分組成「一首一張卡片」（`歌名 1/2`、`_p1`、`第N頁`、`(N)`），卡片內左到右＝頁序，可拖曳／◀▶／✂拆／併入上一首；一首＝一個 `/api/ocr` job，同時 `ai.ocr.concurrency`（預設 2）首；每首有自己的進度、錯誤（含伺服器 hint）與完成後的疑點；對話框可縮小成左下角小條，辨識在背景繼續；「完成後自動存進曲庫」（預設開，見 §6.11：佇列與結果現在不會因重新整理而遺失）。
 - **錯誤看得懂**：ClaudeLogin（另一個 repo）在 claude 非零結束時改讀 stdout 的 JSON 原因；`claude_login` adapter 把常見失敗轉成處理建議（`ProviderError.hint`：預算 → `max_budget_usd`、登入、逾時…）；OCR 錯誤會標出第幾張圖；自動修正那一輪失敗時保留未修正的結果（`fix_error`）。
 - **開啟時是乾淨的開始畫面**；上次草稿仍在 localStorage，用「還原上次草稿」取回。
 - **左側 inspector 分頁**：📝 文字／✅ 驗證／🖼 原稿，和模式無關（驗證模式也能改文字）；原稿可拖曳、點一下 2×、Ctrl＋滾輪縮放。
@@ -168,6 +168,16 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 還原怎麼運作：動手前把該 store 的檔案複製到 `<paths.cache>/backups/<UTC 時間>/<store>/`（附 `manifest.json`）；每一步寫回並蓋版本；任何一步失敗就把備份整份複製回去（測試用「第二步故意丟例外」驗證位元組完全相同），回報錯誤，伺服器照常啟動並在網頁通知一次。紀錄在 `<paths.cache>/migrations.log`，備份保留 `migrate.keep_backups`（10）份。
 
 **規則：之後每一次改會留在使用者那邊的資料格式（曲庫、config.local.json、localStorage、.mst、匯出 HTML），都要同時寫 migration 與用舊資料 fixture 的測試。**
+
+### 6.11 讀圖結果不再遺失（2026-12-10）
+
+起因：讀圖佇列的結果原本只在分頁記憶體裡，沒按「開啟到編輯器」或「存進曲庫」（自動存預設關）就重新整理或關掉分頁，整批結果就沒了。現在三層保護：
+
+1. **自動存進曲庫預設開**（`#chkRqAutoSave`，選擇記在 localStorage `mst.rqAutoSave`）：每首成功就存成曲庫的一首（原始頁面圖片、未人工確認，之後照「人工檢查通過」流程）。存法是 `POST /api/ocr/results/<id>/save`，同一份結果只會存一次（兩個分頁同時還原也不會重複）。
+2. **佇列存在瀏覽器**（`static/js/readqueue.js` 的 `serializeQueue`／`restoreQueue`＋`queueStore`）：IndexedDB `musheefact-readqueue`，狀態＋頁面圖片（Blob）；沒有 IndexedDB 退回 localStorage `mst.readqueue`（無圖）。重新整理後卡片、結果、錯誤（可重試）都還在；還在伺服器跑的 job 用存下的 job id 繼續輪詢；伺服器已經忘了那個 job 就用 `/api/ocr/results?job_id=` 取回；只有「正在上傳」那一刻重新整理才會變成「請重試」（`beforeunload` 只在這時候警告）。
+3. **伺服器留底**（`mst/ocr_results.py`）：每個成功的 OCR 都寫 `<paths.cache>/ocr-results/<時間>-<job id>/`（`result.mst`、`meta.json`、原圖），留最新 `ai.ocr.keep_results`（50）份；讀圖對話框底下「最近的讀圖結果」可以開啟或存進曲庫。完成的 job 至少在記憶體留 `ai.jobs.keep_done_s`（3600 秒）。
+
+**找回結果**：打開讀圖對話框 →「最近的讀圖結果」；或直接到 `<paths.cache>/ocr-results/` 拿 `result.mst`。測試：`tests/test_ocr_results.py`、`tests/js/run.js` 的 `readqueue.serializeQueue / restoreQueue`；無頭 Chromium 驗過「跑到一半重新整理 → 繼續 → 自動存曲庫 → 再重新整理還在」「關掉分頁＋伺服器重啟後取回」。
 
 ## 7. 下一步建議
 
