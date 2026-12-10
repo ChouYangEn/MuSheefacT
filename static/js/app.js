@@ -237,12 +237,43 @@
   /* --- the note above the score: which preset, pages, stale / rows that do not fit --- */
   const BREAK_NAMES = { chordlyric: '行和弦歌詞', text: '行說明文字', ref: '個段落引用（>>）', staves: '行有第二聲部／TAB／鋼琴譜', rows: '處上下兩行歌詞段數不同', key: '個段落換調（@key）', wt: '行有翻譯（wt:）', overflow: '行歌詞比音符多', section: '個段落標題（這個視圖不跨段落接）' };
   function densityLabel(k) { const o = Array.from($('#selDensity').options).find(x => !x.dataset.tmp && +x.value === +k); return o ? o.textContent.replace(/（.*）$/, '').trim() : Math.round(k * 100) + '%'; }
+  /** 原稿排版 that spills onto more pages: if 縮成一頁 really fits, offer it in one click (a new 「一頁版」 preset; text untouched).
+   *  The trial render is cached per text/view/density and runs after the page is drawn so typing stays smooth. */
+  let onePageCache = { key: null, ok: false }, onePageT = null;
+  function offerOnePage(pages) {
+    clearTimeout(onePageT);
+    if (!pages || pages.length < 2 || pages.length > 3 || !state.song || state.mode === 'practice') return;
+    const key = state.view + '|' + state.density + '|' + state.key + '|' + state.capo + '|' + el.editor.value;
+    const show = () => {
+      if (!onePageCache.ok || activePreset()) return;
+      const box = $('#layoutNote'); box.innerHTML = ''; box.className = 'layout-note'; box.hidden = false;
+      const t = document.createElement('span'); t.textContent = `原稿排版有 ${pages.length} 頁。整首可以縮成一頁（只改排版、不改文字，隨時可切回原稿排版）：`;
+      const btn = document.createElement('button'); btn.className = 'btn small primary'; btn.textContent = '📄 縮成一頁';
+      btn.addEventListener('click', () => {
+        if (state.layouts.layouts.length >= 20) { toast('一首歌最多 20 個排版方案'); return; }
+        const p = makePreset(LY.uniqueName('一頁版', layoutNames()), 'fit1', 'auto');
+        addPreset(p, `建立排版方案「${p.name}」：縮成一頁`);
+      });
+      box.appendChild(t); box.appendChild(btn);
+    };
+    if (onePageCache.key === key) { show(); return; }
+    onePageT = setTimeout(() => {
+      let ok = false;
+      try {
+        const lay = { name: '_try', density: 'auto', fit: { pages: 1 }, breaks: [], page_breaks: [], spacing: {} };
+        const r = R.render(P.parse(el.editor.value), Object.assign(renderOpts(), { layout: lay }));
+        ok = !!(r && r.length === 1);
+      } catch (e) { ok = false; }
+      onePageCache = { key, ok };
+      show();
+    }, 250);
+  }
   function showLayoutNote(pages) {
     const box = $('#layoutNote'), auto = $('#selDensity option[value="auto"]');
     const p = activePreset(), lay = p && pages && pages.layout;
     if (auto) auto.textContent = lay && lay.auto && lay.density ? `自動（${densityLabel(lay.density)}）` : '自動';
     box.innerHTML = ''; box.className = 'layout-note';
-    if (!lay) { box.hidden = true; return; }
+    if (!lay) { box.hidden = true; offerOnePage(pages); return; }
     const fmt = x => (Math.ceil(x * 10 - 1e-6) / 10).toFixed(1);
     const parts = [];
     const head = document.createElement('b'); head.textContent = `排版方案「${p.name}」`;
