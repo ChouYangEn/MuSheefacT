@@ -1,0 +1,3 @@
+# build.ps1 work folder (downloads, stage, portable Inno Setup) and the installers it writes
+_build/
+dist/
