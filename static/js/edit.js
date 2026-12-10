@@ -215,10 +215,10 @@
    *  An off-screen render, nothing on the page changes. No trial renderer (tests) → trust the width model. */
   let lastTrial = null; // {density, row: the grown line's plan row} of the last failed trial (for the refusal message)
   function trialOk(r, density) {
-    if (r.grown == null || !ctx.trialRender) return true;
+    if (!ctx.trialRender) return true;
     const t = ctx.trialRender(r.text, density);
     const before = ((st_().pages || {}).splitSrc || []).length;
-    const grownOk = !!t && !t.splitSrc.includes(r.grown);
+    const grownOk = !!t && (r.grown == null || !t.splitSrc.includes(r.grown)); // ✂ grows nothing, but may still change 自動
     const othersOk = !!t && t.splitSrc.length <= before; // (自動 may pick another scale) no other line may end up split
     if (!grownOk || !othersOk) lastTrial = { density, others: grownOk && !othersOk, row: t ? (t.plan || []).find(p => p.src === r.grown) : null };
     return grownOk && othersOk;
@@ -289,7 +289,8 @@
     const r = REFLOW_OPS[op](prep.text, prep.ln, mi, opts);
     if (r.text != null) {
       if (!global.MstReflow._.sameMusic(P.parse(text), P.parse(r.text))) return { error: '內部檢查失敗：搬完後音符或歌詞對不上，已取消（請回報這份譜）' };
-      if (prep.split) r.message = '先照畫面在這行換行（原本就畫成好幾行），' + r.message;
+      if (r.text === text) r.message = '這一行原本畫成好幾行；文字不用改，排成一行'; // re-joined the rows of one line: only the density changes
+      else if (prep.split) r.message = '先照畫面在這行換行（原本就畫成好幾行），' + r.message;
     }
     return r;
   }
@@ -316,6 +317,7 @@
       if (!trialOk(rr, lv.value)) { if (r.offer && r.offer.value === lv.value) modelWhy = null; continue; }
       const n = measuresOf(rr.text, rr.grown);
       const why = modelWhy && r.offer.value === lv.value ? modelWhy
+        : lastTrial && lastTrial.others ? `${curName}下這樣換行會讓別的行被拆成兩行；「${lv.name}」不會`
         : `${curName}排出來這 ${n} 小節會被拆成兩行（${engraverDetail() || '實際排版比估計的擠'}）；「${lv.name}」排得下`;
       showOffer({ offer: lv, why }, { op, lineSrc: line.src, mi, row, snapshot: text });
       return;
@@ -324,6 +326,7 @@
     const probe = r.text ? r : runOp(text, op, line, mi, row, reflowOpts(last ? last.k : undefined));
     const n = probe && probe.text ? measuresOf(probe.text, probe.grown) : '?';
     const det = engraverDetail();
+    if (lastTrial && lastTrial.others) { ctx.toast(`這樣換行之後，別的行會被拆成兩行（${st.density === 'auto' ? '「自動」密度會跟著改變' : '排版跟著變'}）；沒有搬。可以先把「密度」改成固定的再試。`, 7000); return; }
     ctx.toast(`這 ${n} 小節${last ? `即使「${last.name}」` : `在${curName}`}，實際排出來還是會被拆成兩行（${det || '音符和歌詞排不開'}）；沒有搬。少放一小節。`, 7000);
   }
   /** apply a move (and the density it needs) as ONE step; after rendering, the row that grew must really be on one
