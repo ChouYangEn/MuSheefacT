@@ -551,8 +551,13 @@ footer a { color: var(--muted); }
   <div class="head">
     <p class="eyebrow">安裝</p>
     <h2>怎麼裝</h2>
-    <p class="sub">需要 <b>Python 3.11 以上</b>和 git。Windows 雙擊 <code>run.bat</code> 就會裝好並啟動；macOS、Linux 照手動指令。AI 讀圖是選用的，最後再接。</p>
+    <p class="sub"><b>Windows 最簡單：下載安裝檔</b>，雙擊安裝，不用裝 Python。想從原始碼執行（Windows、macOS、Linux）的話，需要 <b>Python 3.11 以上</b>和 git，照下面的步驟。AI 讀圖是選用的，最後再接。</p>
+    <div class="cta" style="margin-top:18px">
+      <a class="btn primary" href="https://github.com/ChouYangEn/MuSheefacT/releases/latest">下載 Windows 安裝檔</a>
+    </div>
+    <p class="note" style="margin-top:10px">安裝檔沒有數位簽章，Windows 可能跳出 SmartScreen：按「其他資訊」→「仍要執行」。已經裝過舊版的話，直接執行新安裝檔就會在同一個位置更新，曲庫不會動。</p>
   </div>
+  <p class="sub" style="margin:0 0 14px"><b>從原始碼執行：</b></p>
   <ol class="inst">
     <li>
       <span class="nh" aria-hidden="true"><i></i><b>1</b></span>
@@ -591,7 +596,7 @@ python app.py</pre></div>
         <p>終端機印出下面這一行，瀏覽器也自動打開 <code>http://127.0.0.1:5002</code>，就是裝好了。瀏覽器沒開的話，自己貼上網址。要換連接埠用 <code>python app.py --port 5003</code>；關掉伺服器按 <code>Ctrl</code>＋<code>C</code>。</p>
         <div class="cmds">
           <div class="cmd"><div class="cmd-bar"><span>你會看到</span></div>
-<pre>MuSheefacT 0.3.0 → http://127.0.0.1:5002/  （Ctrl+C 結束）</pre></div>
+<pre>MuSheefacT 0.3.2 → http://127.0.0.1:5002/  （Ctrl+C 結束）</pre></div>
         </div>
       </div>
     </li>
