@@ -72,7 +72,7 @@ module.exports = function diagramTests(h) {
   section('和弦名＋按法圖: height accounting (diagramRowExtra)');
   {
     ['name', 'roman', 'nashville', undefined].forEach(cs => eq(_.diagramRowExtra(ms, dc, song, { chordStyle: cs, view: 'staff' }), 0, `chord style ${cs}: no extra height (default layout unchanged)`));
-    eq(_.diagramRowExtra(ms, dc, song, { chordStyle: 'diagram', view: 'jianpu' }), 0, 'jianpu: no diagrams');
+    ['chords', 'arp', 'tab', 'pianofull', 'bass'].forEach(v => eq(_.diagramRowExtra(ms, dc, song, { chordStyle: 'diagram', view: v }), 0, `${v}: no diagram band (names only)`));
     const ex = _.diagramRowExtra(ms, dc, song, { chordStyle: 'diagram', view: 'staff' });
     eq(ex, _.diagramRowH(30) + _.SPACING_DEFAULT.diagramGap - 4, 'staff + diagram: diagram band + gap');
     ok(_.diagramRowH(30) >= 36 && _.diagramRowH(30) <= 38, 'diagram band ≈ 37px at size 30', _.diagramRowH(30));
@@ -82,5 +82,32 @@ module.exports = function diagramTests(h) {
     ok(_.diagramDirRoom(segno) > 0 || !segno.some(m => m.directions.length), 'directions in the row: room kept between diagrams and names');
     const tight = _.withSpacing(_.SPACING_LEVELS[_.SPACING_LEVELS.length - 1], () => _.diagramRowExtra(ms, dc, song, { chordStyle: 'diagram', view: 'staff' }));
     ok(tight < ex && tight >= _.diagramRowH(30) + _.SPACING_MIN.diagramGap - 4, '縮成一頁 tightest level squeezes the diagram gap (not the diagram)', tight + ' vs ' + ex);
+  }
+
+  section('和弦名＋按法圖 in 簡譜 / 簡易和弦五線譜: height accounting');
+  {
+    const ex = _.diagramRowExtra(ms, dc, song, { chordStyle: 'diagram', view: 'staff' });
+    eq(_.diagramRowExtra(ms, dc, song, { chordStyle: 'diagram', view: 'piano' }, 22 - 14), ex, '簡易和弦五線譜: same band as 五線譜 (chord row at the same y)');
+    const jp = _.diagramRowExtra(ms, dc, song, { chordStyle: 'diagram', view: 'jianpu' }, _.JP.chordY - 14);
+    eq(jp, ex + 8 - (_.JP.chordY - 14), '簡譜: band measured from its higher chord row');
+    ['name', 'roman', 'nashville'].forEach(cs => eq(_.diagramRowExtra(ms, dc, song, { chordStyle: cs, view: 'jianpu' }, 2), 0, `簡譜 chord style ${cs}: no band`));
+    // the jianpu system block itself: h grows by exactly the band before anything is drawn (fits, pages, 縮成一頁 all read h)
+    const line = song.sections[0].lines[0];
+    _.prepass(song);
+    const mk = cs => _.jianpuSystemBlock(song, line, line.measures, { dc, opts: { view: 'jianpu', chordStyle: cs }, sectionName: '', state: {} });
+    const plain = mk('name'), withD = mk('diagram');
+    eq(withD.h - plain.h, jp, '簡譜 system: h + diagram band (raised directions live inside the band)');
+    eq(withD.fitsInner, plain.fitsInner, '簡譜 system: widths unchanged (no room reserved for diagrams)');
+    const tightJ = _.withSpacing(_.SPACING_LEVELS[_.SPACING_LEVELS.length - 1], () => mk('diagram').h - mk('name').h);
+    ok(tightJ < jp && tightJ > 0, '簡譜 縮成一頁: diagramGap squeezes the band', tightJ + ' vs ' + jp);
+    // drawing: diagrams above the chord row, inside the band (visible top ≥ 0 after the band's translate)
+    const segnoSong = P.parse('key: G\ntime: 4/4\n\n[A]\n| [G]1 2 [C]3 4 <Segno> | [D]5 - - - |\n');
+    const sm = segnoSong.sections[0].lines[0].measures, sdc = R.displayCtx(segnoSong, {});
+    const room = _.diagramDirRoom(sm);
+    ok(room > 0, '<Segno> in the row: direction room kept', room);
+    const band = _.diagramRowExtra(sm, sdc, segnoSong, { chordStyle: 'diagram', view: 'jianpu' }, 2);
+    const top = band + (2 - _.SPACING_DEFAULT.diagramGap - room - (24 + 30 * 0.88)) + 14;
+    ok(top >= 3 && top <= 6, '簡譜: diagrams start ≈4px below the band top, also with a Segno in the row', top);
+    ok(2 - _.SPACING_DEFAULT.diagramGap - room <= 16 - 12 - 10, '簡譜: diagrams end above a raised direction (chordY − 12)');
   }
 };

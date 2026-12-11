@@ -404,11 +404,36 @@
   /** extra px above the chord row of a staff system for diagrams (0 when no chord there has one, or not 'diagram'):
    *  the diagram band + gap to the chord names (SPACE.diagramGap) + room for directions raised above a chord
    *  (Segno / Coda / D.S. … drawn at chordY − 13), − the 4px the chord row already keeps above the names' tops */
-  function diagramRowExtra(measures, dc, song, opts) {
-    if (!opts || opts.chordStyle !== 'diagram' || (opts.view && opts.view !== 'staff')) return 0;
+  /*  anchor: y (in the system's own coordinates) the diagrams' visible bottom + gap + direction room must stay above —
+   *  chordY - 14 (staff / 簡易和弦五線譜: 8, 簡譜: 2). The band keeps 4px above the diagrams' visible top. */
+  const DIAGRAM_VIEWS = { staff: 1, jianpu: 1, piano: 1 };
+  function diagramRowExtra(measures, dc, song, opts, anchor) {
+    if (!opts || opts.chordStyle !== 'diagram' || (opts.view && !DIAGRAM_VIEWS[opts.view])) return 0;
     if (!measures.some(m => m.chords.some(ch => chordDiagramVoicing(ch.parsed, dc, song)))) return 0;
-    return diagramRowH(diagramSize(opts)) + SPACE.diagramGap + diagramDirRoom(measures) - 4;
+    return diagramRowH(diagramSize(opts)) + SPACE.diagramGap + diagramDirRoom(measures) + 4 - (anchor == null ? 8 : anchor);
   }
+  /** draws the planned diagrams of one system into parent (system coordinates). items: [{x, key, v, alt}] (see
+   *  planDiagrams); anchor as in diagramRowExtra. Shared by 五線譜, 簡譜 and 簡易和弦五線譜. */
+  function drawDiagramBand(parent, items, measures, opts, anchor) {
+    const size = diagramSize(opts), dirRoom = diagramDirRoom(measures);
+    const y0 = anchor - SPACE.diagramGap - dirRoom - (24 + size * 0.88); // visible bottom (last fret line) ends gap px above the names
+    const dg = S.group(parent, { class: 'staff-diagrams' });
+    planDiagrams(items, size, CONTENT_W, 4).forEach(p => {
+      const it = items[p.i];
+      if (p.main) C.drawDiagram(dg, p.dx, y0, it.key, it.v, size, { showName: false });
+      if (p.alt) {
+        // the alternate writing's chord (Em7(C) → C): smaller and grey, in brackets
+        const as = Math.round(size * 0.7), ay = y0 + (24 + size * 0.88) - (24 + as * 0.88);
+        const ag = S.group(dg, { class: 'staff-diagram-alt', opacity: 0.75 });
+        const bt = y0 + 14 + (size * 0.88 + 10) / 2 + 5;
+        if (p.main) S.text(ag, p.alt.dx - 1, bt, '(', { size: 16, fill: '#555' });
+        C.drawDiagram(ag, p.alt.dx + (p.main ? 2 : 0), ay, '', it.alt.v, as, { showName: false });
+        if (p.main) S.text(ag, p.alt.dx + as + 15, bt, ')', { size: 16, fill: '#555' });
+      }
+    });
+  }
+  /** a chord's entry for planDiagrams */
+  function diagramItem(x, ch, dc, song) { const dv = chordDiagramVoicing(ch.parsed, dc, song); return { x, key: dv ? dv.key : null, v: dv ? dv.v : null, alt: dv ? dv.alt : null }; }
   /** room kept between the diagrams and the chord names for text directions of this row (they may sit above a chord) */
   function diagramDirRoom(measures) {
     return measures.some(m => (m.directions || []).some(d => d.kind !== 'breath' && !dirStyle(d, 'staff').dyn)) ? 12 : 0;
@@ -881,7 +906,7 @@
             ch._pos = { page: pageIdx, x: cx + PAGE.mx, y: pageY + PAGE.mt + top + STAFF.chordY };
             lastChordRight = cx + chordText(over, cx, STAFF.chordY, label, { halo: true });
             dirOcc.push({ x0: cx, x1: lastChordRight, row: 0 });
-            if (diagRow) { const dv = chordDiagramVoicing(ch.parsed, dc, song); diagItems.push({ x: cx, key: dv ? dv.key : null, v: dv ? dv.v : null, alt: dv ? dv.alt : null }); }
+            if (diagRow) diagItems.push(diagramItem(cx, ch, dc, song));
           });
           drawDirections(over, placeDirections(m.directions, m._x, m._x + m._w, t => xOfTick(m, t), dirOcc, (d, ds) => ds.size, 'staff'), STAFF.chordY, 13);
           m.directions.forEach(d => {
@@ -923,25 +948,7 @@
             if (opts.showLyrics !== false && n.lyric && n.lyric[0] && n.lyric[0].text) S.text(over, nx, lyricY, n.lyric[0].text, { size: 13, anchor: 'middle', fill: '#555' });
           });
         });
-        if (diagRow) {
-          // 和弦名＋按法圖: first occurrence of each chord in this row, never two diagrams on top of each other
-          const size = diagramSize(opts), dirRoom = diagramDirRoom(measures);
-          const y0 = 8 - SPACE.diagramGap - dirRoom - (24 + size * 0.88); // visible bottom (last fret line) ends gap px above the names
-          const dg = S.group(over, { class: 'staff-diagrams' });
-          planDiagrams(diagItems, size, CONTENT_W, 4).forEach(p => {
-            const it = diagItems[p.i];
-            if (p.main) C.drawDiagram(dg, p.dx, y0, it.key, it.v, size, { showName: false });
-            if (p.alt) {
-              // the alternate writing's chord (Em7(C) → C): smaller and grey, in brackets
-              const as = Math.round(size * 0.7), ay = y0 + (24 + size * 0.88) - (24 + as * 0.88);
-              const ag = S.group(dg, { class: 'staff-diagram-alt', opacity: 0.75 });
-              const bt = y0 + 14 + (size * 0.88 + 10) / 2 + 5;
-              if (p.main) S.text(ag, p.alt.dx - 1, bt, '(', { size: 16, fill: '#555' });
-              C.drawDiagram(ag, p.alt.dx + (p.main ? 2 : 0), ay, '', it.alt.v, as, { showName: false });
-              if (p.main) S.text(ag, p.alt.dx + as + 15, bt, ')', { size: 16, fill: '#555' });
-            }
-          });
-        }
+        if (diagRow) drawDiagramBand(over, diagItems, measures, opts, 8); // 和弦名＋按法圖: first occurrence of each chord in this row, never two diagrams on top of each other
         if (ovf && opts.showLyrics !== false) drawLyricOverflow(over, mw.widths.reduce((a, b) => a + b, 0), vi => lyricY + vi * vGap, ovf, line);
         // ottava (8va / 8vb) brackets, one run per line: the file keeps sounding pitch, the staff shows it an octave in and marks it
         {
@@ -1136,12 +1143,16 @@
     // that room so it never runs into the lyrics of the system above
     // (placeDirections may lift a direction a row whenever it shares the measure with a chord, a label or another direction)
     const raised = measures.some((m, mi) => { const n = m.directions.filter(d => d.kind !== 'breath' && d.kind !== 'dynamic').length; return n > 0 && (m.chords.length || n > 1 || midLabels.has(m) || (mi === 0 && sectionName)); });
-    const head = raised ? 8 : 0;
+    // 和弦名＋按法圖: a band for the guitar diagrams above the chord row, added before drawing (it also holds the raised
+    // directions, so no extra head then); everything below — and every page position — moves down by it
+    const diagBand = diagramRowExtra(measures, dc, song, opts, JP.chordY - 14);
+    const head = diagBand || (raised ? 8 : 0);
     return {
       h: h + head,
       fitsInner,
       draw(g0, pageIdx, pageY0) {
         const g = head ? S.group(g0, { transform: `translate(0,${head})` }) : g0, pageY = pageY0 + head;
+        const diagItems = [];
         const base = JP.baseY;
         let x = 0;
         const dirOcc = []; // chord labels, section labels and directions above this system: [{x0, x1, row}]
@@ -1195,6 +1206,7 @@
             ch._pos = { page: pageIdx, x: cx2 + PAGE.mx, y: pageY + PAGE.mt + JP.chordY };
             lastChordRight = cx2 + chordText(g, cx2, JP.chordY, label, { size: 13, halo: true });
             dirOcc.push({ x0: cx2, x1: lastChordRight, row: 0 });
+            if (diagBand) diagItems.push(diagramItem(cx2, ch, dc, song));
           });
           drawDirections(g, placeDirections(m.directions, x0, x1, t => jxOfTick(m, t), dirOcc, (d, ds) => ds.size, 'jianpu'), JP.chordY, 12);
           m.directions.forEach(d => {
@@ -1222,6 +1234,7 @@
           drawBar(g, x1, base, m.barEnd || '|', false);
           x = x1;
         });
+        if (diagBand) drawDiagramBand(g, diagItems, measures, opts, JP.chordY - 14);
         // ties / slurs (arcs above)
         const arcs = [];
         if (state.pendingTie && measures[0].notes.length) { const n = measures[0].notes[0]; arcs.push([n._jx - 14, n._jx, base, true]); state.pendingTie = false; }
@@ -2050,5 +2063,5 @@
   const VIEWS = {};
   function registerView(name, impl) { VIEWS[name] = impl; }
   const measureTicks = (t) => t.num * (Q * 4 / t.den);
-  global.MstRender = { render, fitLayout, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { altDiagramW, diagramDirRoom, planDiagrams, diagramRowH, diagramSize, diagramRowExtra, chordDiagramVoicing, chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, joinFlow, cutRows, fitSearch, layoutLevels, ONEPAGE_LEVELS, SPACING_DEFAULT, SPACING_LEVELS, SPACING_MIN, SPACING_MAX, clampSpacing, measureIndexOf, SCALES, withSpacing, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, placeDirections, drawDirections, dirAtEnd, dirSign, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
+  global.MstRender = { render, fitLayout, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { altDiagramW, diagramDirRoom, drawDiagramBand, diagramItem, jianpuSystemBlock, JP, planDiagrams, diagramRowH, diagramSize, diagramRowExtra, chordDiagramVoicing, chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, joinFlow, cutRows, fitSearch, layoutLevels, ONEPAGE_LEVELS, SPACING_DEFAULT, SPACING_LEVELS, SPACING_MIN, SPACING_MAX, clampSpacing, measureIndexOf, SCALES, withSpacing, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, placeDirections, drawDirections, dirAtEnd, dirSign, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
 })(typeof window !== 'undefined' ? window : globalThis);
