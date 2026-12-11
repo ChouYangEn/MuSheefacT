@@ -343,6 +343,7 @@ table.map td:last-child { color: var(--muted); min-width: 16em; }
 .rights h3 { font-size: 17.5px; }
 .rights p { margin-top: 6px; font-size: 14.5px; line-height: 1.75; }
 .rights > div.plain { border-color: var(--line); background: var(--surface); }
+.rights.status { grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
 .rights > div.plain p { color: var(--muted); }
 
 .closing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 28px 30px; border-radius: 20px; background: var(--ink); color: var(--bg); margin-bottom: 64px; }
@@ -774,7 +775,7 @@ error 0 / warning 0 / info 0
   <div class="head">
     <p class="eyebrow">使用前須知</p>
     <h2>必要條件與注意事項</h2>
-    <p class="sub">不讀圖的話，什麼帳號都不需要；要讀圖，先看下面兩張卡片。</p>
+    <p class="sub">不讀圖的話，什麼帳號都不需要；要讀圖，先看下面的須知。</p>
   </div>
   <div class="rights">
     <div>
@@ -784,6 +785,14 @@ error 0 / warning 0 / info 0
     <div class="plain">
       <h3>資料放哪裡、怎麼備份</h3>
       <p>曲庫（歌、原稿圖片、排版方案）在 <code>文件\MuSheefacT\library\</code>，每首歌一個資料夾；備份就複製它，或把歌匯出成 <code>.mstz</code>。升級與重裝不會動到曲庫，第一次升級時會先自動備份再轉成新格式，<b>新格式舊版讀不了</b>。安裝檔沒有數位簽章，Windows 會提醒，按「其他資訊」→「仍要執行」。</p>
+    </div>
+  </div>
+  <div class="rights status">
+    <div class="plain">
+      <h3>目前狀態：早期版本（0.3）</h3>
+      <p><b>實際做過：</b>把 9 首歌升級轉換成新格式，內容逐位元組比對一致；安裝、升級、解除安裝完整跑過一輪；5 首樂譜逐小節對照原圖，178 小節中 177 小節完全一致，另 1 處標明待人工判斷。</p>
+      <p><b>還沒做：</b>只有 Claude 讀圖實測過，其他 AI 還沒測（<a href="https://github.com/ChouYangEn/MuSheefacT/issues/3">追蹤</a>）；只在 Windows 上測過；安裝檔沒有數位簽章。</p>
+      <p><b>發現問題請回報：</b><a href="https://github.com/ChouYangEn/MuSheefacT/issues">GitHub Issues</a>。</p>
     </div>
   </div>
 </section>
