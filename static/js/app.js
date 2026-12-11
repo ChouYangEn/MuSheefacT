@@ -13,13 +13,13 @@
   const NEW_SONG = 'mst: 2\ntitle: 新歌\nkey: C\ntime: 4/4\ntempo: 80\n\n[Verse]\n| [C] 1 2 3 4 | [G] 5 - - 0 |\nw: 一二三四 五\n';
   const EMBED = document.getElementById('mst-embedded');
 
-  const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'shape', jianpuDo: 'movable', pages: [], layouts: { version: 1, layouts: [] }, activeLayout: null, layoutsUnsaved: false, dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
+  const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', chordBand: false, fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'shape', jianpuDo: 'movable', pages: [], layouts: { version: 1, layouts: [] }, activeLayout: null, layoutsUnsaved: false, dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
   /* 純享 (focus) mode: full-screen practice, see the ---------- focus ---------- section */
   const FOCUS = { on: false, fs: false, fit: 'width', follow: true, followT: null, idleT: null, cue: null, boxes: null, top: false };
   const el = {
     paneEditor: $('#paneEditor'), editor: $('#editor'), pages: $('#pages'), warnings: $('#warnings'), status: $('#status'), info: $('#editorInfo'),
     selKey: $('#selKey'), selCapo: $('#selCapo'), selChordStyle: $('#selChordStyle'), selZoom: $('#selZoom'),
-    selFinger: $('#selFinger'), optFingers: $('#optFingers'), optLyrics: $('#optLyrics'),
+    selFinger: $('#selFinger'), optFingers: $('#optFingers'), optLyrics: $('#optLyrics'), optChordBand: $('#optChordBand'),
     practiceBar: $('#practiceBar'), btnPlay: $('#btnPlay'), inpBpm: $('#inpBpm'), rngBpm: $('#rngBpm'), selLoopSec: $('#selLoopSec'), selPattern: $('#selPattern'), inpPatternCustom: $('#inpPatternCustom'), practiceNote: $('#practiceNote'),
     main: $('#main'), panePreview: $('#panePreview'), paneEditor: $('#paneEditor'),
   };
@@ -62,7 +62,7 @@
   /** the options the page is rendered with (renderNow and the layout tools' off-screen trial render use the same) */
   function renderOpts() {
     const pat = (state.view === 'chords' || state.view === 'arp') ? viewPattern() : (state.view === 'tab' || state.view === 'bass' || state.view === 'pianofull') ? null : (state.practice && state.patternOnScore ? currentPattern() : null);
-    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: 'source', layout: activePreset() || undefined, densities: densityValues(), chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined, diagramSize: CFG && CFG.render ? CFG.render.staff_diagram_size : undefined };
+    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, chordBand: state.chordBand, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: 'source', layout: activePreset() || undefined, densities: densityValues(), chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined, diagramSize: CFG && CFG.render ? CFG.render.staff_diagram_size : undefined };
   }
   /** the 密度 menu's fixed levels, roomy → tight (縮成一頁 searches them in this order) */
   function densityValues() { return Array.from($('#selDensity').options).map(o => +o.value).filter(v => v > 0).sort((a, b) => b - a); }
@@ -78,6 +78,7 @@
     showWarnings(song.warnings);
     updateTitleInfo();
     updateViewAvailability(song);
+    updateOptVisibility();
     const opts = renderOpts();
     let pages;
     try { pages = R.render(song, opts); } catch (e) { console.error(e); showLayoutNote(null); el.status.textContent = '渲染錯誤：' + e.message; el.pages.innerHTML = ''; const d = document.createElement('div'); d.className = 'vf-missing'; d.textContent = '這個視圖無法顯示：' + e.message; el.pages.appendChild(d); return; }
@@ -688,6 +689,14 @@
 
   /* ---------- controls ---------- */
   $$('#viewSeg button').forEach(b => { b.dataset.tip = b.title || ''; b.addEventListener('click', () => { if (b.disabled) return; setView(b.dataset.view); renderNow(); }); });
+  function songHasChords(song) {
+    if (!song) return false;
+    for (const sec of song.sections) for (const l of sec.lines) {
+      if (l.type === 'melody' && l.measures.some(m => m.chords.some(c => c.parsed && !c.parsed.nc && !c.parsed.optional))) return true;
+      if (l.type === 'chordlyric' && l.segments.some(sg => sg.chord)) return true;
+    }
+    return false;
+  }
   function updateOptVisibility() {
     const chords = state.view === 'chords';
     $('#optDiagramsWrap').style.display = chords ? '' : 'none';
@@ -696,6 +705,8 @@
     $('#optChartWrap').style.display = chords ? '' : 'none';
     // 和弦名＋按法圖 is drawn by the 五線譜 view only (other views show the names): offer it there only
     const od = el.selChordStyle.querySelector('option[value="diagram"]');
+    // 本首和弦圖: one diagram band on the first page; 五線譜 / 簡易和弦五線譜 / 簡譜 with chords in the song (the guitar views have diagrams already)
+    $('#optChordBandWrap').style.display = (state.view === 'staff' || state.view === 'piano' || state.view === 'jianpu') && songHasChords(state.song) ? '' : 'none';
     if (od) { od.hidden = state.view !== 'staff'; od.disabled = state.view !== 'staff'; }
   }
   // 簡譜 digits are scale degrees of the key shown (1=do … 5=sol … 7=ti); they never change with transposition or capo.
@@ -717,6 +728,9 @@
   el.selChordStyle.addEventListener('change', () => { state.chordStyle = el.selChordStyle.value; lsSet('mst.chordStyle', state.chordStyle); renderNow(); });
   el.selFinger.addEventListener('change', () => { state.fingerStyle = el.selFinger.value; updateOptVisibility(); renderNow(); });
   el.optFingers.addEventListener('change', () => { state.fingers = el.optFingers.checked; renderNow(); });
+  // 本首和弦圖 is remembered in this browser (localStorage 'mst.chordBand'); default off
+  state.chordBand = lsGet('mst.chordBand') === '1'; el.optChordBand.checked = state.chordBand;
+  el.optChordBand.addEventListener('change', () => { state.chordBand = el.optChordBand.checked; lsSet('mst.chordBand', state.chordBand ? '1' : '0'); renderNow(); });
   el.optLyrics.addEventListener('change', () => { state.lyrics = el.optLyrics.checked; renderNow(); });
   el.selZoom.addEventListener('change', () => { state.zoom = el.selZoom.value; applyZoom(); });
   // 密度: the display density of 原稿排版, or (a preset is active) that preset's density — an undoable preset change
