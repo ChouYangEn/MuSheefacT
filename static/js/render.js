@@ -614,7 +614,10 @@
     const nVerses = Math.max(1, line.lyrics.length);
     const midLabels = new Map((ctx.sectionLabels || []).map(l => [l.m, { name: l.name, note: sectionStartNote(line, [l.m]) }])); // 縮成一頁
     const labelRow = sectionName || midLabels.size ? STAFF.labelRow : 0;
-    const diagRow = diagramRowExtra(measures, dc, song, opts); // 和弦名＋按法圖: a band for the diagrams above the chord names
+    // 和弦名＋按法圖: a band for the diagrams above the chord names (clear of the section-label box, 19px high, also when the
+    // label row is squeezed to 14px)
+    const diagRow0 = diagramRowExtra(measures, dc, song, opts);
+    const diagRow = diagRow0 && labelRow ? diagRow0 + Math.max(0, 20 - labelRow) : diagRow0;
     const top = labelRow + diagRow;                          // the system (chords, staff, lyrics) starts below label row + diagram band
     const keySharps = Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0);
     const firstExtra = Math.round((62 + (isSongStart ? 24 : 0) + keySharps * 9) * k);
@@ -894,7 +897,7 @@
             S.text(over, x0 + 4, y + 9, m.volta, { size: 10, weight: 'bold' });
           }
           if (patRow) drawPatternRow(over, [m], lyricY - patRow - 2, opts.pattern, (mm, t) => xOfTick(mm, t) + 5.5 * k, song);
-          m._box = { page: pageIdx, x0: m._x + PAGE.mx + (mi === 0 ? 0 : 0), x1: m._x + m._w + PAGE.mx, top: pageY + PAGE.mt + labelRow + 2, bottom: pageY + PAGE.mt + h - 2, view: 'staff' };
+          m._box = { page: pageIdx, x0: m._x + PAGE.mx + (mi === 0 ? 0 : 0), x1: m._x + m._w + PAGE.mx, top: pageY + PAGE.mt + top + 2, bottom: pageY + PAGE.mt + h - 2, view: 'staff' }; // below the diagram band: the margin marks (✓) keep their place above the chord names
           m.notes.forEach(n => {
             const list = noteVf.get(n);
             const nx = noteX(list[0]) + 5.5 * k;
