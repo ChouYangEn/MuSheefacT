@@ -65,6 +65,7 @@
   /** shared: chords, directions, voltas, lyrics, positions. rowTop/rowBot = the beat row box; lyricY0 = first lyric baseline */
   function drawCommon(g, song, line, info, dc, opts, pageIdx, pageY, h, chordY, rowTop, rowBot, lyricY0, verseGap) {
     let lastChordRight = -1e9;
+    const dirOcc = []; // chord labels + directions above this row: [{x0, x1, row}]
     const chordTicksOf = m => m.chords.filter(c => !c.atEnd).map(c => c.tick);
     info.forEach((inf, mi) => {
       const m = inf.m, x0 = inf.x0, x1 = inf.x1;
@@ -89,17 +90,16 @@
         if (cx2 + cw + tagW > H.CONTENT_W + 2) cx2 = Math.max(lastChordRight + 3, H.CONTENT_W + 2 - cw - tagW);
         ch._pos = { page: pageIdx, x: cx2 + H.PAGE.mx, y: pageY + H.PAGE.mt + chordY };
         lastChordRight = cx2 + H.chordText(g, cx2, chordY, label, { size: 13, halo: true });
+        dirOcc.push({ x0: cx2, x1: lastChordRight, row: 0 });
         if (spanTxt && cx2 + cw + tagW <= H.CONTENT_W + 2) { S.text(g, cx2 + cw + 2, chordY - 1, spanTxt, { size: 8.5, fill: '#8a6d3b' }); lastChordRight += tagW; } // no room at the edge: the tag is only a hint, drop it
       });
       // change markers where a chord lands
       cts.forEach(t => { const px = inf.xOf(t); S.path(g, `M${px - 3},${rowTop - 6} L${px + 3},${rowTop - 6} L${px},${rowTop - 2} Z`, { fill: '#8a2a1a' }); });
       m.directions.forEach(d => {
         const ds = H.dirStyle ? H.dirStyle(d, 'chart') : { text: d.text, italic: true, size: 12 };
-        const clash = m.chords.some(c => Math.abs(c.tick - d.tick) < 3);
-        if (d.kind === 'breath') { S.text(g, inf.xOf(d.tick) - 4, rowTop - 2, ds.text, { size: 13, weight: 'bold', family: S.FONT_SERIF }); return; }
-        if (d.atEnd) S.text(g, x1 - 4, m.chords.length ? chordY - 12 : chordY, ds.text, { size: ds.size - 0.5, weight: 'bold', italic: ds.italic, anchor: 'end', family: S.FONT_SERIF });
-        else S.text(g, inf.xOf(d.tick), clash ? chordY - 12 : chordY, ds.text, { size: ds.size, weight: 'bold', italic: ds.italic, family: S.FONT_SERIF });
+        if (d.kind === 'breath') S.text(g, inf.xOf(d.tick) - 4, rowTop - 2, ds.text, { size: 13, weight: 'bold', family: S.FONT_SERIF });
       });
+      H.drawDirections(g, H.placeDirections(m.directions.map(d => d.kind === 'dynamic' ? Object.assign({}, d, { kind: 'text' }) : d), x0, x1, inf.xOf, dirOcc, (d, ds) => ds.size, 'chart'), chordY, 12);
       if (m.volta) { const y = rowTop - 12; S.line(g, x0 + 2, y, x0 + 2, y + 8); S.line(g, x0 + 2, y, x1 - 2, y); if (m.barEnd === ':|' || m.barEnd === '||') S.line(g, x1 - 2, y, x1 - 2, y + 8); S.text(g, x0 + 6, y + 7, m.volta, { size: 10, weight: 'bold' }); }
       // lyrics on their beats; underline where a chord lands (the familiar chord-chart cue)
       m.notes.forEach(n => {
