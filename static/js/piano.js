@@ -106,7 +106,8 @@
     // 和弦名＋按法圖 (簡易和弦五線譜 only): a band for the guitar diagrams above the chord names, below the section label
     // (at least 20px from the label row's top, like 五線譜); the whole system moves down by it before anything is laid out
     const diagRow0 = opts.view === 'piano' ? H.diagramRowExtra(measures, dc, song, opts, PIANO.chordY - 14) : 0;
-    const diagRow = diagRow0 && labelRow0 ? diagRow0 + Math.max(0, 20 - labelRow0) : diagRow0;
+    // (+6: the system above may end in low bass notes on ledger lines just under its own h — keep the ×/○ clear of them)
+    const diagRow = !diagRow0 ? 0 : diagRow0 + 6 + (labelRow0 ? Math.max(0, 20 - labelRow0) : 0);
     const labelRow = labelRow0 + diagRow;   // "labelRow" below = everything above the chord row
     const keySharps = Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0);
     const firstExtra = Math.round((62 + (isSongStart ? 24 : 0) + keySharps * 9) * k);
