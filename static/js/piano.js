@@ -102,7 +102,13 @@
     const VF = global.Vex.Flow;
     const k = opts.staffScale || 0.85;
     const nVerses = Math.max(1, line.lyrics.length);
-    const labelRow = sectionName ? PIANO.labelRow : 0;
+    const labelRow0 = sectionName ? PIANO.labelRow : 0;
+    // 和弦名＋按法圖 (簡易和弦五線譜 only): a band for the guitar diagrams above the chord names, below the section label
+    // (at least 20px from the label row's top, like 五線譜); the whole system moves down by it before anything is laid out
+    const diagRow0 = opts.view === 'piano' ? H.diagramRowExtra(measures, dc, song, opts, PIANO.chordY - 14) : 0;
+    // (+6: the system above may end in low bass notes on ledger lines just under its own h — keep the ×/○ clear of them)
+    const diagRow = !diagRow0 ? 0 : diagRow0 + 6 + (labelRow0 ? Math.max(0, 20 - labelRow0) : 0);
+    const labelRow = labelRow0 + diagRow;   // "labelRow" below = everything above the chord row
     const keySharps = Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0);
     const firstExtra = Math.round((62 + (isSongStart ? 24 : 0) + keySharps * 9) * k);
     const sub = { measures };
@@ -245,6 +251,7 @@
         const over = S.group(g, { class: 'overlay' });
         let lastChordRight = -1e9;
         const dirOcc = []; // chord labels + directions above this system: [{x0, x1, row}]
+        const diagItems = [];
         const xOfTick = (m, tick) => {
           const start = m._stave.getNoteStartX() * k + 4, end = m._x + m._w - 10;
           const pts = (m._pts || []).map(p => ({ t: p.t, x: p.sn.getAbsoluteX() * k }));
@@ -265,6 +272,7 @@
             ch._pos = { page: pageIdx, x: cx + H.PAGE.mx, y: pageY + H.PAGE.mt + labelRow + PIANO.chordY };
             lastChordRight = cx + H.chordText(over, cx, PIANO.chordY, label, { halo: true });
             dirOcc.push({ x0: cx, x1: lastChordRight, row: 0 });
+            if (diagRow) diagItems.push(H.diagramItem(cx, ch, dc, song));
           });
           H.drawDirections(over, H.placeDirections(m.directions.map(d => d.kind === 'dynamic' ? Object.assign({}, d, { kind: 'text' }) : d), m._x, m._x + m._w, t => xOfTick(m, t), dirOcc, (d, ds) => ds.size, 'staff'), PIANO.chordY, 13);
           if (m.volta) {
@@ -285,6 +293,7 @@
             for (let vi = 0; vi < nVerses; vi++) { const l = n.lyric && n.lyric[vi]; n._lyricPos[vi] = { page: pageIdx, x: nx + H.PAGE.mx, y: pageY + H.PAGE.mt + labelRow + lyricY + vi * 16, size: 13 }; if (l && l.text) S.text(over, nx, lyricY + vi * 16, l.text, { size: 13, anchor: 'middle' }); else if (l && l.ext) S.line(over, nx - 5, lyricY + vi * 16 - 4, nx + 5, lyricY + vi * 16 - 4, { width: 0.8 }); }
           });
         });
+        if (diagRow) H.drawDiagramBand(over, diagItems, measures, opts, PIANO.chordY - 14);
       },
     };
   }
