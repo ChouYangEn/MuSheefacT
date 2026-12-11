@@ -501,7 +501,9 @@
     // right-aligned credits never run past the left column: lines wider than 60% of the page wrap
     const maxW = CONTENT_W * 0.6;
     const credits = [].concat(...creditLines.map(l => wrapToWidth(l, maxW, 12)));
-    const h = 30 + (hasSub ? 18 : 0) + Math.max(2, credits.length) * 15 + SPACE.headerPad;
+    // left column: key line (+ tempo / mood) (+ 簡譜 Capo note) — the block is as tall as the longer column
+    const leftLines = 1 + (m.tempo || m.mood ? 1 : 0) + (view === 'jianpu' && dc.capo ? 1 : 0);
+    const h = 30 + (hasSub ? 18 : 0) + Math.max(2, credits.length, leftLines) * 15 + SPACE.headerPad;
     return {
       h,
       draw(g) {
