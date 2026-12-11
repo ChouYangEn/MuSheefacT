@@ -397,6 +397,7 @@ try { require('./timeline_parity.js')({ ok, eq, section }); } catch (e) { ok(fal
 try { require('./reflow.js')({ ok, eq, section }); } catch (e) { ok(false, 'reflow tests crashed', e && e.stack); }
 /* ---------------- 每行 → 縮成一頁 (tests/js/onepage.js: render.js joinFlow / cutRows / fitSearch) ---------------- */
 try { require('./onepage.js')({ ok, eq, section }); } catch (e) { ok(false, 'onepage tests crashed', e && e.stack); }
+try { require('./directions.js')({ ok, eq, section }); } catch (e) { ok(false, 'direction tests crashed', e && e.stack); }
 /* ---------------- 排版方案 (tests/js/layouts.js: layouts.js helpers + render.js renderPreset; measureIndex vs Python) ---------------- */
 try { require('./layouts.js')({ ok, eq, section }); } catch (e) { ok(false, 'layout preset tests crashed', e && e.stack); }
 

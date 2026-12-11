@@ -768,6 +768,7 @@
         // overlay: chords, lyrics, directions, voltas (page px)
         const over = S.group(g, { class: 'overlay' });
         let lastChordRight = -1e9;
+        const dirOcc = []; // chord labels and directions above this system: [{x0, x1, row}]
         const noteX = (sn) => sn.getAbsoluteX() * k;
         const xOfTick = (m, tick) => {
           const notes = m.notes;
@@ -808,14 +809,13 @@
             ch._x = cx;
             ch._pos = { page: pageIdx, x: cx + PAGE.mx, y: pageY + PAGE.mt + labelRow + STAFF.chordY };
             lastChordRight = cx + chordText(over, cx, STAFF.chordY, label, { halo: true });
+            dirOcc.push({ x0: cx, x1: lastChordRight, row: 0 });
           });
+          drawDirections(over, placeDirections(m.directions, m._x, m._x + m._w, t => xOfTick(m, t), dirOcc, (d, ds) => ds.size, 'staff'), STAFF.chordY, 13);
           m.directions.forEach(d => {
             const ds = dirStyle(d, 'staff');
-            const clash = m.chords.some(c => Math.abs(c.tick - d.tick) < 3);
             if (d.kind === 'breath') { S.text(over, xOfTick(m, d.tick) - 4, staveY + 6 * k, ds.text, { size: ds.size, weight: 'bold', family: S.FONT_SERIF }); return; }
             if (ds.dyn) { S.text(over, xOfTick(m, d.tick), staveY + 40 * k + 13, ds.text, { size: ds.size, weight: 'bold', italic: true, family: S.FONT_SERIF }); return; }
-            if (d.atEnd) S.text(over, m._x + m._w - 4, m.chords.length ? STAFF.chordY - 13 : STAFF.chordY, ds.text, { size: ds.size - 0.5, weight: ds.weight, italic: ds.italic, anchor: 'end', family: S.FONT_SERIF });
-            else S.text(over, xOfTick(m, d.tick), clash ? STAFF.chordY - 13 : STAFF.chordY, ds.text, { size: ds.size, weight: ds.weight, italic: ds.italic, family: S.FONT_SERIF });
           });
           if (m.volta) {
             const y = staveY - 14;
@@ -896,6 +896,77 @@
     if (d.kind === 'dynamic') return { text: d.text, italic: true, weight: 'bold', size: 13, dyn: true };
     return { text: d.text, italic: true, weight: 'bold', size: 12 };
   }
+  /* structure directions above the chord row. D.S./D.C./Fine (and their "al …" forms) end a measure: right-aligned to its
+     closing barline wherever they were written in the measure. Segno / Coda / To Coda are drawn as the real 𝄋 / ⊕ signs
+     (SVG paths, no music font needed) at their tick. Every direction gets a row (0 = chord row, 1, 2 = above it) where its
+     box overlaps no chord label and no other direction of the same system. */
+  const END_DIR_RE = /^(Fine|D\.[SC]\.(\s*al\s*(Fine|Coda))?)$/i;
+  function dirSign(d) {
+    if (/^segno$/i.test(d.text)) return 'segno';
+    if (/^coda$/i.test(d.text)) return 'coda';
+    if (/^to\s*coda$/i.test(d.text)) return 'tocoda';
+    return null;
+  }
+  /** label + glyph of a direction: Segno → sign only; Coda → ⊕ Coda; To Coda → To Coda ⊕ */
+  function dirParts(d, ds) {
+    const sign = dirSign(d);
+    const SW = 13; // sign box width
+    if (sign === 'segno') return { sign, text: '', signW: SW, signFirst: true };
+    if (sign === 'coda') return { sign, text: ds.text, signW: SW, signFirst: true };
+    if (sign === 'tocoda') return { sign, text: ds.text, signW: SW, signFirst: false };
+    return { sign: null, text: ds.text, signW: 0 };
+  }
+  function dirAtEnd(d) { return !!d.atEnd || (d.kind === 'structure' && END_DIR_RE.test(d.text.trim())); }
+  /** place the drawn (non-breath, non-dynamic) directions of one measure.
+   *  mL/mR = measure x range, xOf(tick) → x, occupied = [{x0, x1, row}] of this system (chords are row 0; gets the new
+   *  boxes pushed), size(d) = font size. Returns [{d, x0, x1, row, parts}] — pure, testable. */
+  function placeDirections(dirs, mL, mR, xOf, occupied, sizeOf, view) {
+    const out = [];
+    const list = dirs.filter(d => d.kind !== 'breath' && d.kind !== 'dynamic');
+    // start-anchored first (left to right), end-anchored last so they take the barline corner
+    const order = list.filter(d => !dirAtEnd(d)).sort((a, b) => a.tick - b.tick).concat(list.filter(dirAtEnd));
+    order.forEach(d => {
+      const ds = dirStyle(d, view);
+      const parts = dirParts(d, ds);
+      const size = sizeOf(d, ds);
+      const w = (parts.text ? S.measure(parts.text, size, S.FONT_SERIF, 'bold') * 1.05 : 0) + parts.signW + (parts.text && parts.signW ? 3 : 0);
+      let x0;
+      if (dirAtEnd(d)) x0 = mR - 4 - w;
+      else x0 = Math.max(mL + 4, Math.min(xOf(d.tick) - (parts.signFirst && parts.sign ? parts.signW / 2 : 0), mR - 4 - w));
+      x0 = Math.max(mL + 2, x0);
+      const x1 = x0 + w;
+      let row = 0;
+      while (row < 3 && occupied.some(o => o.row === row && o.x0 < x1 + 2 && o.x1 > x0 - 2)) row++;
+      if (row === 3) row = 2;
+      occupied.push({ x0, x1, row, d });
+      out.push({ d, x0, x1, row, parts, size, ds });
+    });
+    return out;
+  }
+  /** draw a 𝄋 segno / ⊕ coda sign; (cx, cy) = centre */
+  function drawSign(g, kind, cx, cy) {
+    if (kind === 'segno') {
+      S.path(g, `M${cx + 3.6},${cy - 4.6} C${cx + 2.6},${cy - 6.6} ${cx - 3.8},${cy - 6.2} ${cx - 3.2},${cy - 2.6} C${cx - 2.6},${cy + 0.2} ${cx + 3.6},${cy - 0.8} ${cx + 3.4},${cy + 2.8} C${cx + 3.2},${cy + 6.2} ${cx - 2.8},${cy + 6.6} ${cx - 3.8},${cy + 4.4}`, { width: 1.7, cap: 'round' });
+      S.line(g, cx - 4.6, cy + 5.6, cx + 4.6, cy - 5.6, { width: 1 });
+      S.circle(g, cx - 3.9, cy + 1.2, 1.05); S.circle(g, cx + 3.9, cy - 1.2, 1.05);
+    } else {
+      S.el('ellipse', { cx, cy, rx: 3.6, ry: 4.6, fill: 'none', stroke: '#111', 'stroke-width': 1.5 }, g);
+      S.line(g, cx - 6.2, cy, cx + 6.2, cy, { width: 1 });
+      S.line(g, cx, cy - 6.6, cx, cy + 6.6, { width: 1 });
+    }
+  }
+  /** draw placed directions; y0 = chord row baseline, step = px per row */
+  function drawDirections(g, placed, y0, step) {
+    placed.forEach(p => {
+      const y = y0 - p.row * step;
+      const { parts } = p;
+      let x = p.x0;
+      const sign = () => { drawSign(g, parts.sign === 'tocoda' ? 'coda' : parts.sign, x + parts.signW / 2, y - 4.5); x += parts.signW + 3; };
+      if (parts.sign && parts.signFirst) sign();
+      if (parts.text) { const t = S.text(g, x, y, parts.text, { size: p.size, weight: p.ds.weight, italic: p.ds.italic, family: S.FONT_SERIF }); t.setAttribute('class', 'dir'); x += S.measure(parts.text, p.size, S.FONT_SERIF, 'bold') * 1.05 + 3; }
+      if (parts.sign && !parts.signFirst) sign();
+    });
+  }
   function ticksOf(d) { const base = { w: 192, h: 96, q: 48, '8': 24, '16': 12, '32': 6, '64': 3 }[d.dur]; return d.dots ? base * 1.5 : base; }
 
   /* ------------------------------------------------------------------ */
@@ -972,7 +1043,8 @@
     const fitsInner = measures.every((m, mi) => mw.widths[mi] - 14 - (extras[mi] || 0) >= m.notes.reduce((a, n) => a + n._slot.min, 0) - 0.5);
     // a direction drawn above the chord row (at the measure end, or where a chord is) reaches ~8px above the system: keep
     // that room so it never runs into the lyrics of the system above
-    const raised = measures.some(m => m.directions.some(d => d.kind !== 'breath' && (d.atEnd ? m.chords.length : m.chords.some(c => Math.abs(c.tick - d.tick) < 3))));
+    // (placeDirections may lift a direction a row whenever it shares the measure with a chord, a label or another direction)
+    const raised = measures.some((m, mi) => { const n = m.directions.filter(d => d.kind !== 'breath' && d.kind !== 'dynamic').length; return n > 0 && (m.chords.length || n > 1 || midLabels.has(m) || (mi === 0 && sectionName)); });
     const head = raised ? 8 : 0;
     return {
       h: h + head,
@@ -981,7 +1053,8 @@
         const g = head ? S.group(g0, { transform: `translate(0,${head})` }) : g0, pageY = pageY0 + head;
         const base = JP.baseY;
         let x = 0;
-        if (sectionName) { const w = sectionLabelBox(g, 0, JP.chordY, sectionName); }
+        const dirOcc = []; // chord labels, section labels and directions above this system: [{x0, x1, row}]
+        if (sectionName) { const w = sectionLabelBox(g, 0, JP.chordY, sectionName); dirOcc.push({ x0: 0, x1: w, row: 0 }); }
         const notePos = new Map();
         let lastChordRight = -1e9;
         measures.forEach((m, mi) => {
@@ -990,7 +1063,7 @@
           const extraL = extras[mi] || 0;
           // barline at start
           drawBar(g, x0, base, (mi === 0 && m.barStart === '|') ? null : m.barStart, true);
-          if (midLabels.has(m)) sectionLabelBox(g, x0 + 4, JP.chordY, midLabels.get(m));
+          if (midLabels.has(m)) dirOcc.push({ x0: x0 + 4, x1: x0 + 4 + sectionLabelBox(g, x0 + 4, JP.chordY, midLabels.get(m)), row: 0 });
           if (m.timeChange) S.text(g, x0 + 4 + extraL, base - 1, `${m.time.num}/${m.time.den}`, { size: 11, weight: 'bold', family: DIGIT_FONT });
           // layout notes inside
           const innerL = x0 + 8 + extraL, innerR = x1 - 6;
@@ -1030,13 +1103,12 @@
             if (cx2 + cw > CONTENT_W + 2) cx2 = Math.max(lastChordRight + 3, CONTENT_W + 2 - cw);
             ch._pos = { page: pageIdx, x: cx2 + PAGE.mx, y: pageY + PAGE.mt + JP.chordY };
             lastChordRight = cx2 + chordText(g, cx2, JP.chordY, label, { size: 13, halo: true });
+            dirOcc.push({ x0: cx2, x1: lastChordRight, row: 0 });
           });
+          drawDirections(g, placeDirections(m.directions, x0, x1, t => jxOfTick(m, t), dirOcc, (d, ds) => ds.size, 'jianpu'), JP.chordY, 12);
           m.directions.forEach(d => {
             const ds = dirStyle(d, 'jianpu');
-            const clash = m.chords.some(c => Math.abs(c.tick - d.tick) < 3);
-            if (d.kind === 'breath') { S.text(g, jxOfTick(m, d.tick) - 6, base - 18, ds.text, { size: 12, weight: 'bold' }); return; }
-            if (d.atEnd) S.text(g, x1 - 4, m.chords.length ? JP.chordY - 12 : JP.chordY, ds.text, { size: ds.size - 0.5, weight: ds.weight, italic: ds.italic, anchor: 'end', family: S.FONT_SERIF });
-            else S.text(g, jxOfTick(m, d.tick), clash ? JP.chordY - 12 : JP.chordY, ds.text, { size: ds.size, weight: ds.weight, italic: ds.italic, family: S.FONT_SERIF });
+            if (d.kind === 'breath') S.text(g, jxOfTick(m, d.tick) - 6, base - 18, ds.text, { size: 12, weight: 'bold' });
           });
           if (m.volta) {
             const y = base - 26;
@@ -1887,5 +1959,5 @@
   const VIEWS = {};
   function registerView(name, impl) { VIEWS[name] = impl; }
   const measureTicks = (t) => t.num * (Q * 4 / t.den);
-  global.MstRender = { render, fitLayout, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, joinFlow, cutRows, fitSearch, layoutLevels, ONEPAGE_LEVELS, SPACING_DEFAULT, SPACING_LEVELS, SPACING_MIN, SPACING_MAX, clampSpacing, measureIndexOf, SCALES, withSpacing, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
+  global.MstRender = { render, fitLayout, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, joinFlow, cutRows, fitSearch, layoutLevels, ONEPAGE_LEVELS, SPACING_DEFAULT, SPACING_LEVELS, SPACING_MIN, SPACING_MAX, clampSpacing, measureIndexOf, SCALES, withSpacing, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, placeDirections, drawDirections, dirAtEnd, dirSign, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
 })(typeof window !== 'undefined' ? window : globalThis);
