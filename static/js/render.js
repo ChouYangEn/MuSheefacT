@@ -416,7 +416,7 @@
   /* ------------------------------------------------------------------ */
   /* 本首和弦圖 (opts.chordBand): ONE band of guitar diagrams for every distinct chord of the song, first page only, right
      under the title block (staff / piano / jianpu views). Off (default) → no block at all: the output is unchanged. */
-  const BAND = { sizeMax: 34, sizeMin: 26, hardMin: 20, gap: 4, caption: 14, nameRow: 18, rowGap: 4, maxRows: 2 };
+  const BAND = { tightGap: 2, capTight: 5, sizeMax: 34, sizeMin: 26, hardMin: 20, gap: 4, caption: 14, nameRow: 18, rowGap: 4, maxRows: 2 };
   /** the distinct chords of the song in order of first appearance, as the score shows them (key / capo / capo mode /
    *  chord style through dc): [{key (dc.labelRaw), label (dc.label), v (voicing or null → name-only chip), alt (bool: written Em7(C))}].
    *  N.C., optional [(G)] and unparsed chords are left out. Em7(C): the main chord's diagram (the alternate's when the
@@ -470,18 +470,19 @@
     if (!chips.length) return null;
     chips.forEach(c => { c.nameW = chordLabelW(c.label, 12.5); });
     const plan = planChordBand(chips, CONTENT_W - 12, { sizeMax: +opts.bandDiagramSize >= 20 ? +opts.bandDiagramSize : BAND.sizeMax });
-    const inner = BAND.caption + plan.h + 4;                 // the strip: caption + rows + 4px under
+    const cap = SPACE.chordBandGap > BAND.tightGap ? BAND.caption : BAND.capTight;   // the tightest 縮成一頁 level drops the caption line
+    const inner = cap + plan.h + 4;                          // the strip: caption + rows + 4px under
     const h = inner + SPACE.chordBandGap;
     return {
       h, _chordBand: { chips, plan },
       draw(g) {
         S.rect(g, 0, 0, CONTENT_W, inner, { fill: '#faf6ef', stroke: '#e6dccb', width: 0.6, rx: 4 });
-        S.text(g, 6, 10.5, '本首用到的和弦', { size: 9.5, fill: '#8a7a62' });
+        if (cap === BAND.caption) S.text(g, 6, 10.5, '本首用到的和弦', { size: 9.5, fill: '#8a7a62' });
         const size = plan.size, dh = diagramRowH(size);
         plan.rows.forEach((row, r) => {
           const total = row.reduce((a, i, k) => a + bandChipW(chips[i], size) + (k ? BAND.gap : 0), 0);
           let x = Math.max(6, (CONTENT_W - total) / 2);
-          const top = BAND.caption + r * (dh + BAND.nameRow + BAND.rowGap);
+          const top = cap + r * (dh + BAND.nameRow + BAND.rowGap);
           row.forEach(i => {
             const c = chips[i], w = bandChipW(c, size);
             if (c.v) C.drawDiagram(g, x + (w - size) / 2 - 8, top - 14, c.key, c.v, size, { showName: false });

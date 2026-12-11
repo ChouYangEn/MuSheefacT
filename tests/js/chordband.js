@@ -74,7 +74,7 @@ module.exports = function chordBandTests(h) {
     const pl = b._chordBand.plan;
     eq(b.h, _.BAND.caption + pl.h + 4 + _.SPACING_DEFAULT.chordBandGap, 'height = caption + rows + 4 + chordBandGap');
     const tight = _.withSpacing(_.SPACING_LEVELS[_.SPACING_LEVELS.length - 1], () => _.chordBandBlock(song, dc, { chordBand: true }, 'staff').h);
-    eq(tight, b.h - _.SPACING_DEFAULT.chordBandGap + _.SPACING_MIN.chordBandGap, 'tightest 縮成一頁 level squeezes only the band spacing');
+    eq(tight, b.h - (_.BAND.caption - _.BAND.capTight) - _.SPACING_DEFAULT.chordBandGap + _.SPACING_MIN.chordBandGap, 'tightest 縮成一頁 level drops the caption line and squeezes the band spacing');
     // the band sits right after the header in a full render's block list
     const pages = [_.headerBlock(song, dc, 'staff'), b];
     ok(pages[1].h > 40, 'band is a real block', b.h);
