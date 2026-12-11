@@ -348,6 +348,71 @@
     });
     return width;
   }
+  /* ------------------------------------------------------------------ */
+  /* 和弦名＋按法圖 (staff view, chordStyle 'diagram'): guitar diagrams above the chord names                         */
+  /** diagram grid width in px (config render.staff_diagram_size → opts.diagramSize; 20–60, default 30) */
+  function diagramSize(opts) { const s = +(opts && opts.diagramSize); return s >= 20 && s <= 60 ? s : 30; }
+  /** visible height of a C.drawDiagram without its name: from the ×/○ markers (≈ y 14) to the last fret line (24 + 4 × 0.22·size) */
+  function diagramRowH(size) { return Math.ceil(10 + size * 0.88); }
+  /** the voicing(s) the guitar views use for this chord with the current key / capo / capo mode (dc.labelRaw → C.voicing)
+   *  → {key (distinct-chord key), v (main chord's voicing or null), alt: {v} | null} or null (no diagram at all).
+   *  None for N.C., unparsed, optional [(G)] or unknown chords. Em7(C) (alternate writing, MST-SPEC: the score also allows
+   *  C there): the main chord's diagram plus the alternate's, each only when known — never read as a bass note. Slash
+   *  chords Em7/C: the exact slash voicing from data/chords.json, else the plain chord's diagram (C.voicing's approximation;
+   *  the bass stays in the name only). */
+  function chordDiagramVoicing(parsed, dc, song) {
+    if (!parsed || parsed.nc || parsed.unparsed || parsed.optional || !parsed.root || !C) return null;
+    const custom = song && song.meta ? song.meta.chords : null;
+    const look = p => { let v = null; try { v = C.voicing(dc.labelRaw(p), custom); } catch (e) { v = null; } return v && v.frets ? v : null; };
+    const main = look(Object.assign({}, parsed, { alt: null }));
+    const altV = parsed.alt && parsed.alt.root ? look(parsed.alt) : null;
+    if (!main && !altV) return null;
+    return { key: dc.labelRaw(parsed), v: main, alt: altV ? { v: altV } : null };
+  }
+  /** px the alternate diagram (smaller, in brackets) takes right of the main one */
+  function altDiagramW(size) { return Math.round(size * 0.7) + 22; }
+  /** which chords of one system get a diagram. items: [{x (left of the chord name, page-content px), key, v, alt}] in
+   *  drawing order (v and alt null = never). Rule: only the first drawn occurrence of each distinct chord in the row; a
+   *  diagram is skipped (name only) when its box would come closer than gap px to the previous one; when the alternate
+   *  diagram of Em7(C) is what does not fit (here or before the next chord), it is dropped first. Boxes stay inside the
+   *  content width. Pure. → [{i, dx (x for C.drawDiagram of the first diagram), x0, x1 (box), main (bool), alt: {dx} | null}] */
+  function planDiagrams(items, size, contentW, gap) {
+    contentW = contentW || CONTENT_W; gap = gap == null ? 4 : gap;
+    const out = [], seen = new Set();
+    let lastRight = -1e9;
+    const box = (it, withAlt) => {
+      const mainW = it.v ? size + 13 : 0, altW = withAlt ? (it.v ? altDiagramW(size) : Math.round(size * 0.7) + 13) : 0;
+      let x0 = it.x - 10, x1 = x0 + mainW + altW;   // base-fret number left of the grid … grid (starts at the name) + ×/○ overhang
+      if (x1 > contentW) { x0 -= x1 - contentW; x1 = contentW; }
+      if (x0 < -2) { x1 += -2 - x0; x0 = -2; }
+      return { x0, x1, mainW };
+    };
+    items.forEach((it, i) => {
+      if (!it || (!it.v && !it.alt) || seen.has(it.key)) return;
+      const next = items.slice(i + 1).find(n => n && (n.v || n.alt) && !seen.has(n.key) && n.key !== it.key);
+      const nextX0 = next ? next.x - 10 : Infinity;
+      let b = null, withAlt = false;
+      if (it.alt) { const f = box(it, true); if (f.x0 >= lastRight + gap && (f.x1 + gap <= nextX0 || !it.v)) { b = f; withAlt = true; } }
+      if (!b && it.v) { const f = box(it, false); if (f.x0 >= lastRight + gap) b = f; }
+      if (!b) return;
+      seen.add(it.key);
+      lastRight = b.x1;
+      out.push({ i, dx: b.x0 + 2, x0: b.x0, x1: b.x1, main: !!it.v, alt: withAlt ? { dx: b.x0 + b.mainW + (it.v ? 9 : 2) } : null });
+    });
+    return out;
+  }
+  /** extra px above the chord row of a staff system for diagrams (0 when no chord there has one, or not 'diagram'):
+   *  the diagram band + gap to the chord names (SPACE.diagramGap) + room for directions raised above a chord
+   *  (Segno / Coda / D.S. … drawn at chordY − 13), − the 4px the chord row already keeps above the names' tops */
+  function diagramRowExtra(measures, dc, song, opts) {
+    if (!opts || opts.chordStyle !== 'diagram' || (opts.view && opts.view !== 'staff')) return 0;
+    if (!measures.some(m => m.chords.some(ch => chordDiagramVoicing(ch.parsed, dc, song)))) return 0;
+    return diagramRowH(diagramSize(opts)) + SPACE.diagramGap + diagramDirRoom(measures) - 4;
+  }
+  /** room kept between the diagrams and the chord names for text directions of this row (they may sit above a chord) */
+  function diagramDirRoom(measures) {
+    return measures.some(m => (m.directions || []).some(d => d.kind !== 'breath' && !dirStyle(d, 'staff').dyn)) ? 12 : 0;
+  }
   function splitChordLabel(label) {
     // returns [{text, sup}] — root (+accidental) normal, quality superscript, /bass normal, (alt) normal
     const parts = [];
@@ -549,6 +614,11 @@
     const nVerses = Math.max(1, line.lyrics.length);
     const midLabels = new Map((ctx.sectionLabels || []).map(l => [l.m, { name: l.name, note: sectionStartNote(line, [l.m]) }])); // 縮成一頁
     const labelRow = sectionName || midLabels.size ? STAFF.labelRow : 0;
+    // 和弦名＋按法圖: a band for the diagrams above the chord names (clear of the section-label box, 19px high, also when the
+    // label row is squeezed to 14px)
+    const diagRow0 = diagramRowExtra(measures, dc, song, opts);
+    const diagRow = diagRow0 && labelRow ? diagRow0 + Math.max(0, 20 - labelRow) : diagRow0;
+    const top = labelRow + diagRow;                          // the system (chords, staff, lyrics) starts below label row + diagram band
     const keySharps = Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0);
     const firstExtra = Math.round((62 + (isSongStart ? 24 : 0) + keySharps * 9) * k);
     const sub = { measures };
@@ -702,7 +772,7 @@
     const staveY = STAFF.staveY + padTop;
     const patRow = opts.pattern ? PAT.h : 0;
     const lyricY = Math.max(STAFF.lyricY + padTop - Math.round(40 * (1 - k)) - SPACE.lyricFloor, Math.ceil(probe.maxY + padTop + SPACE.lyricGap)) + patRow;
-    const h = labelRow + lyricY + (nVerses - 1) * vGap + STAFF.bottom;
+    const h = top + lyricY + (nVerses - 1) * vGap + STAFF.bottom;
 
     return {
       h,
@@ -717,7 +787,7 @@
           labelRight = x + sectionLabelBox(g0, x, 13, name);
         };
         if (sectionName && !startNote) putLabel(0, sectionName);
-        const g = labelRow ? S.group(g0, { transform: `translate(0,${labelRow})` }) : g0;
+        const g = top ? S.group(g0, { transform: `translate(0,${top})` }) : g0;
         const holder = document.createElement('div');
         const renderer = new VF.Renderer(holder, VF.Renderer.Backends.SVG);
         renderer.resize((CONTENT_W + 10) / k, (h + 40) / k);
@@ -769,6 +839,7 @@
         const over = S.group(g, { class: 'overlay' });
         let lastChordRight = -1e9;
         const dirOcc = []; // chord labels and directions above this system: [{x0, x1, row}]
+        const diagItems = [];
         const noteX = (sn) => sn.getAbsoluteX() * k;
         const xOfTick = (m, tick) => {
           const notes = m.notes;
@@ -807,9 +878,10 @@
             if (cx < lastChordRight + 5) cx = lastChordRight + 5;
             if (cx + cw > CONTENT_W + 2) cx = Math.max(lastChordRight + 3, CONTENT_W + 2 - cw);
             ch._x = cx;
-            ch._pos = { page: pageIdx, x: cx + PAGE.mx, y: pageY + PAGE.mt + labelRow + STAFF.chordY };
+            ch._pos = { page: pageIdx, x: cx + PAGE.mx, y: pageY + PAGE.mt + top + STAFF.chordY };
             lastChordRight = cx + chordText(over, cx, STAFF.chordY, label, { halo: true });
             dirOcc.push({ x0: cx, x1: lastChordRight, row: 0 });
+            if (diagRow) { const dv = chordDiagramVoicing(ch.parsed, dc, song); diagItems.push({ x: cx, key: dv ? dv.key : null, v: dv ? dv.v : null, alt: dv ? dv.alt : null }); }
           });
           drawDirections(over, placeDirections(m.directions, m._x, m._x + m._w, t => xOfTick(m, t), dirOcc, (d, ds) => ds.size, 'staff'), STAFF.chordY, 13);
           m.directions.forEach(d => {
@@ -825,18 +897,18 @@
             S.text(over, x0 + 4, y + 9, m.volta, { size: 10, weight: 'bold' });
           }
           if (patRow) drawPatternRow(over, [m], lyricY - patRow - 2, opts.pattern, (mm, t) => xOfTick(mm, t) + 5.5 * k, song);
-          m._box = { page: pageIdx, x0: m._x + PAGE.mx + (mi === 0 ? 0 : 0), x1: m._x + m._w + PAGE.mx, top: pageY + PAGE.mt + labelRow + 2, bottom: pageY + PAGE.mt + h - 2, view: 'staff' };
+          m._box = { page: pageIdx, x0: m._x + PAGE.mx + (mi === 0 ? 0 : 0), x1: m._x + m._w + PAGE.mx, top: pageY + PAGE.mt + top + 2, bottom: pageY + PAGE.mt + h - 2, view: 'staff' }; // below the diagram band: the margin marks (✓) keep their place above the chord names
           m.notes.forEach(n => {
             const list = noteVf.get(n);
             const nx = noteX(list[0]) + 5.5 * k;
-            n._pos = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + labelRow + staveY + 20 * k, sysTop: pageY + PAGE.mt, sysH: h, staveTop: pageY + PAGE.mt + labelRow + staveY, staveH: 40 * k, headY: pageY + PAGE.mt + labelRow + (list[0].getYs ? list[0].getYs()[0] * k : staveY + 20 * k), w: Math.max(14, (n._slot ? n._slot.total : 20) * (mw.scale || 1)) };
+            n._pos = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + top + staveY + 20 * k, sysTop: pageY + PAGE.mt, sysH: h, staveTop: pageY + PAGE.mt + top + staveY, staveH: 40 * k, headY: pageY + PAGE.mt + top + (list[0].getYs ? list[0].getYs()[0] * k : staveY + 20 * k), w: Math.max(14, (n._slot ? n._slot.total : 20) * (mw.scale || 1)) };
             if (n === startNote) putLabel(nx - 8, sectionName);
             if (ml && n === ml.note) putLabel(nx - 8, ml.name);   // … or on its first worded note after a pickup
             n._lyricPos = [];
             if (opts.showLyrics !== false && n.kind === 'note') for (let vi = 0; vi < nVerses; vi++) {
               const l = n.lyric && n.lyric[vi];
               const y = lyricY + vi * vGap;
-              n._lyricPos[vi] = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + labelRow + y, size: LYRIC_PX };
+              n._lyricPos[vi] = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + top + y, size: LYRIC_PX };
               if (!l) continue;
               if (l.text) S.text(over, nx, y, l.text, { size: LYRIC_PX, anchor: 'middle' });
               else if (l.ext) S.line(over, nx - 6, y - 4, nx + 6, y - 4, { width: 0.8 });
@@ -847,10 +919,29 @@
           if (v2 && v2.measures[kIdx]) v2.measures[kIdx].notes.forEach(n => {
             const list = v2Vf.get(n); if (!list) return;
             const nx = noteX(list[0]) + 5.5 * k;
-            n._pos = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + labelRow + staveY + 20 * k, sysTop: pageY + PAGE.mt, sysH: h };
+            n._pos = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + top + staveY + 20 * k, sysTop: pageY + PAGE.mt, sysH: h };
             if (opts.showLyrics !== false && n.lyric && n.lyric[0] && n.lyric[0].text) S.text(over, nx, lyricY, n.lyric[0].text, { size: 13, anchor: 'middle', fill: '#555' });
           });
         });
+        if (diagRow) {
+          // 和弦名＋按法圖: first occurrence of each chord in this row, never two diagrams on top of each other
+          const size = diagramSize(opts), dirRoom = diagramDirRoom(measures);
+          const y0 = 8 - SPACE.diagramGap - dirRoom - (24 + size * 0.88); // visible bottom (last fret line) ends gap px above the names
+          const dg = S.group(over, { class: 'staff-diagrams' });
+          planDiagrams(diagItems, size, CONTENT_W, 4).forEach(p => {
+            const it = diagItems[p.i];
+            if (p.main) C.drawDiagram(dg, p.dx, y0, it.key, it.v, size, { showName: false });
+            if (p.alt) {
+              // the alternate writing's chord (Em7(C) → C): smaller and grey, in brackets
+              const as = Math.round(size * 0.7), ay = y0 + (24 + size * 0.88) - (24 + as * 0.88);
+              const ag = S.group(dg, { class: 'staff-diagram-alt', opacity: 0.75 });
+              const bt = y0 + 14 + (size * 0.88 + 10) / 2 + 5;
+              if (p.main) S.text(ag, p.alt.dx - 1, bt, '(', { size: 16, fill: '#555' });
+              C.drawDiagram(ag, p.alt.dx + (p.main ? 2 : 0), ay, '', it.alt.v, as, { showName: false });
+              if (p.main) S.text(ag, p.alt.dx + as + 15, bt, ')', { size: 16, fill: '#555' });
+            }
+          });
+        }
         if (ovf && opts.showLyrics !== false) drawLyricOverflow(over, mw.widths.reduce((a, b) => a + b, 0), vi => lyricY + vi * vGap, ovf, line);
         // ottava (8va / 8vb) brackets, one run per line: the file keeps sounding pitch, the staff shows it an octave in and marks it
         {
@@ -1682,17 +1773,17 @@
    *  (label box 18px high, chords start below it), ≥ 11px between the lowest note and the lyrics, ≥ 2px between
    *  sections, ≥ 2px under the header. The space under each system (staffBottom / jpBottom) is NOT squeezed: directions
    *  and chord superscripts of the next system reach a few px above its top and would touch the lyrics above. */
-  const SPACING_DEFAULT = { marginTop: 44, marginBottom: 44, sectionGap: 8, staffBottom: 8, jpBottom: 10, staffVerse: 16, jpVerse: 18, labelRow: 16, headerPad: 12, lyricGap: 14, lyricFloor: 0, jpLyricUp: 0 };
+  const SPACING_DEFAULT = { marginTop: 44, marginBottom: 44, sectionGap: 8, staffBottom: 8, jpBottom: 10, staffVerse: 16, jpVerse: 18, labelRow: 16, headerPad: 12, lyricGap: 14, lyricFloor: 0, jpLyricUp: 0, diagramGap: 6 };
   const SPACING_LEVELS = [
     {},
     { marginTop: 36, marginBottom: 36, sectionGap: 4, headerPad: 6 },
-    { marginTop: 30, marginBottom: 30, sectionGap: 2, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11 },
-    { marginTop: 24, marginBottom: 26, sectionGap: 2, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11, lyricFloor: 8, jpLyricUp: 2 },
+    { marginTop: 30, marginBottom: 30, sectionGap: 2, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11, diagramGap: 4 },
+    { marginTop: 24, marginBottom: 26, sectionGap: 2, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11, lyricFloor: 8, jpLyricUp: 2, diagramGap: 2 },
   ];
   /** the range a stored preset's spacing may use (MST-SPEC §14.3 spacing keys = these knob names, px on the 794 × 1123 A4
    *  page); lower bounds = the tightest level's minimums, values outside are clamped, unknown keys ignored */
-  const SPACING_MIN = { marginTop: 24, marginBottom: 26, sectionGap: 2, staffBottom: 8, jpBottom: 10, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11, lyricFloor: 0, jpLyricUp: 0 };
-  const SPACING_MAX = { marginTop: 120, marginBottom: 120, sectionGap: 60, staffBottom: 40, jpBottom: 40, staffVerse: 40, jpVerse: 40, labelRow: 40, headerPad: 60, lyricGap: 40, lyricFloor: 8, jpLyricUp: 2 };
+  const SPACING_MIN = { marginTop: 24, marginBottom: 26, sectionGap: 2, staffBottom: 8, jpBottom: 10, staffVerse: 14, jpVerse: 16, labelRow: 14, headerPad: 2, lyricGap: 11, lyricFloor: 0, jpLyricUp: 0, diagramGap: 2 };
+  const SPACING_MAX = { marginTop: 120, marginBottom: 120, sectionGap: 60, staffBottom: 40, jpBottom: 40, staffVerse: 40, jpVerse: 40, labelRow: 40, headerPad: 60, lyricGap: 40, lyricFloor: 8, jpLyricUp: 2, diagramGap: 30 };
   function clampSpacing(sp) {
     const out = {};
     Object.keys(sp || {}).forEach(key => { if (key in SPACING_DEFAULT && Number.isFinite(+sp[key])) out[key] = Math.max(SPACING_MIN[key], Math.min(SPACING_MAX[key], +sp[key])); });
@@ -1959,5 +2050,5 @@
   const VIEWS = {};
   function registerView(name, impl) { VIEWS[name] = impl; }
   const measureTicks = (t) => t.num * (Q * 4 / t.den);
-  global.MstRender = { render, fitLayout, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, joinFlow, cutRows, fitSearch, layoutLevels, ONEPAGE_LEVELS, SPACING_DEFAULT, SPACING_LEVELS, SPACING_MIN, SPACING_MAX, clampSpacing, measureIndexOf, SCALES, withSpacing, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, placeDirections, drawDirections, dirAtEnd, dirSign, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
+  global.MstRender = { render, fitLayout, PAGE, displayCtx, melodyToSegments, registerView, SIGNATURE, VIEWS, _: { altDiagramW, diagramDirRoom, planDiagrams, diagramRowH, diagramSize, diagramRowExtra, chordDiagramVoicing, chordText, sectionLabelBox, sectionStartNote, beamGroups, chunkEven, joinSectionLines, joinFlow, cutRows, fitSearch, layoutLevels, ONEPAGE_LEVELS, SPACING_DEFAULT, SPACING_LEVELS, SPACING_MIN, SPACING_MAX, clampSpacing, measureIndexOf, SCALES, withSpacing, measureWidths, applyV2Needs, vfDurations, ticksOf, measureTicks, CONTENT_W, PAGE, STAFF, splitLine, lineFits, fitLine, lyricOverflow, firstSystemLine, placeBlocks, headerBlock, footerBlock, textBlock, jxOfTick, noteVfKeys, addStaffOrnaments, dirStyle, placeDirections, drawDirections, dirAtEnd, dirSign, slotWidth, lyricPxFor, drawBar, prepass, voiceList } };
 })(typeof window !== 'undefined' ? window : globalThis);

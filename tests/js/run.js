@@ -399,6 +399,7 @@ try { require('./reflow.js')({ ok, eq, section }); } catch (e) { ok(false, 'refl
 try { require('./onepage.js')({ ok, eq, section }); } catch (e) { ok(false, 'onepage tests crashed', e && e.stack); }
 try { require('./directions.js')({ ok, eq, section }); } catch (e) { ok(false, 'direction tests crashed', e && e.stack); }
 /* ---------------- 排版方案 (tests/js/layouts.js: layouts.js helpers + render.js renderPreset; measureIndex vs Python) ---------------- */
+try { require('./diagrams.js')({ ok, eq, section }); } catch (e) { ok(false, 'diagram tests crashed', e && e.stack); }
 try { require('./layouts.js')({ ok, eq, section }); } catch (e) { ok(false, 'layout preset tests crashed', e && e.stack); }
 
 /* ---------------- frontend UI-layer tests (tests/js/frontend.js) + summary ---------------- */

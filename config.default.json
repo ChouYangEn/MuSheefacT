@@ -24,7 +24,8 @@
     },
     "signature": "MuSheefacT ‧ 僅供個人學習使用",
     "playwright_timeout_ms": 30000,
-    "tie_reach": 9
+    "tie_reach": 9,
+    "staff_diagram_size": 30
   },
   "vendor": {
     "vexflow": {

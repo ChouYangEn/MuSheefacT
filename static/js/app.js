@@ -62,7 +62,7 @@
   /** the options the page is rendered with (renderNow and the layout tools' off-screen trial render use the same) */
   function renderOpts() {
     const pat = (state.view === 'chords' || state.view === 'arp') ? viewPattern() : (state.view === 'tab' || state.view === 'bass' || state.view === 'pianofull') ? null : (state.practice && state.patternOnScore ? currentPattern() : null);
-    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: 'source', layout: activePreset() || undefined, densities: densityValues(), chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined };
+    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: 'source', layout: activePreset() || undefined, densities: densityValues(), chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined, diagramSize: CFG && CFG.render ? CFG.render.staff_diagram_size : undefined };
   }
   /** the 密度 menu's fixed levels, roomy → tight (縮成一頁 searches them in this order) */
   function densityValues() { return Array.from($('#selDensity').options).map(o => +o.value).filter(v => v > 0).sort((a, b) => b - a); }
@@ -694,6 +694,9 @@
     $('#optFingersWrap').style.display = chords && state.fingerStyle === 'diagram' ? '' : 'none';
     $('#optDensityWrap').style.display = (state.view === 'staff' || state.view === 'piano' || state.view === 'pianofull' || state.view === 'bass') ? '' : 'none';
     $('#optChartWrap').style.display = chords ? '' : 'none';
+    // 和弦名＋按法圖 is drawn by the 五線譜 view only (other views show the names): offer it there only
+    const od = el.selChordStyle.querySelector('option[value="diagram"]');
+    if (od) { od.hidden = state.view !== 'staff'; od.disabled = state.view !== 'staff'; }
   }
   // 簡譜 digits are scale degrees of the key shown (1=do … 5=sol … 7=ti); they never change with transposition or capo.
   // (the old mst.jianpuDo / mst.hintJianpuDo keys are removed by static/js/migrate.js)
@@ -709,7 +712,9 @@
     fillKeySelect(); renderNow(); hintJianpuDo();
   }
   el.selCapo.addEventListener('change', () => { state.capo = +el.selCapo.value; renderNow(); hintJianpuDo(); });
-  el.selChordStyle.addEventListener('change', () => { state.chordStyle = el.selChordStyle.value; renderNow(); });
+  // 和弦顯示 is remembered in this browser (localStorage 'mst.chordStyle'); 和弦名＋按法圖 draws guitar diagrams in 五線譜 only
+  { const cs = lsGet('mst.chordStyle'); if (cs && Array.from(el.selChordStyle.options).some(o => o.value === cs)) { state.chordStyle = cs; el.selChordStyle.value = cs; } }
+  el.selChordStyle.addEventListener('change', () => { state.chordStyle = el.selChordStyle.value; lsSet('mst.chordStyle', state.chordStyle); renderNow(); });
   el.selFinger.addEventListener('change', () => { state.fingerStyle = el.selFinger.value; updateOptVisibility(); renderNow(); });
   el.optFingers.addEventListener('change', () => { state.fingers = el.optFingers.checked; renderNow(); });
   el.optLyrics.addEventListener('change', () => { state.lyrics = el.optLyrics.checked; renderNow(); });
