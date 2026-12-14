@@ -1415,6 +1415,7 @@
     PR.start(state.song, tl, {
       bpm: +el.inpBpm.value || 80, startTick: start, loopFrom: r.from, endTick: r.to, loop: $('#optLoop').checked, countIn: $('#optCountIn').checked && (opt && opt.countIn != null ? !!opt.countIn : fromTick == null),
       metro: $('#optMetro').checked, chord: $('#optChordSound').checked, melody: $('#optMelody').checked, tone: $('#selTone').value, capo: state.capo, customChords: state.song.meta.chords,
+      tailBeats: +$('#selTail').value || 0,
       cursorCb: drawCursor, onStop: () => { el.btnPlay.textContent = '▶ 播放'; el.btnPlay.classList.remove('on'); el.practiceNote.textContent = ''; },
     });
     el.btnPlay.textContent = '■ 停止'; el.btnPlay.classList.add('on');
@@ -1459,7 +1460,10 @@
   function clearCursor() { cursorEls.forEach(c => c.remove()); cursorEls = []; lastSys = null; }
   function drawCursor(cur) {
     if (!cur) { clearCursor(); return; }
-    if (cur.countIn) { const f = Math.max(0, Math.min(1, cur.frac || 0)); el.practiceNote.textContent = '預備拍 ' + '●'.repeat(Math.min(8, Math.floor(f * 4) + 1)); return; }
+    // 預備拍 (also before each repeat: the cursor is already back at the start) / 結尾留白 (it rests on the last measure)
+    let note = null;
+    if (cur.countIn) { const n = cur.beats || 4, f = Math.max(0, Math.min(1, cur.frac || 0)), k = Math.min(n, Math.floor(f * n) + 1); note = '預備拍 ' + '●'.repeat(k) + '○'.repeat(Math.max(0, n - k)); if (cur.tick == null) { el.practiceNote.textContent = note; return; } }
+    else if (cur.tail) note = '結尾 ' + (cur.loop ? '・準備從頭再來' : '') + ' ' + '▮'.repeat(Math.max(1, Math.ceil((1 - (cur.frac || 0)) * 8)));
     const loc = PR.locate(cur.tl || PR.player.tl, cur.tick);
     if (!loc) return;
     const svg = state.pages[loc.page]; if (!svg) return;
@@ -1478,8 +1482,10 @@
     if (sysKey !== lastSys) { lastSys = sysKey; scrollToSystem(svg, loc); }
     const pm = loc.pm;
     const chordAt = pm.chordAt ? pm.chordAt.filter(c => pm.start + c.tick <= cur.tick).pop() : null;
-    el.practiceNote.textContent = (chordAt && chordAt.parsed ? '♪ ' + T.prettyChordName(T.chordToString(chordAt.parsed)) : '') + (pm.sec && pm.sec.name ? '  ' + pm.sec.name : '');
+    el.practiceNote.textContent = note || ((chordAt && chordAt.parsed ? '♪ ' + T.prettyChordName(T.chordToString(chordAt.parsed)) : '') + (pm.sec && pm.sec.name ? '  ' + pm.sec.name : ''));
   }
+  // 結尾留白: remembered in this browser (localStorage 'mst.tailBeats'); default config practice.tail_beats (8)
+  $('#selTail').addEventListener('change', e => { lsSet('mst.tailBeats', e.target.value); if (PR.player.running) PR.player.tailBeats = +e.target.value || 0; });
   function scrollToSystem(svg, loc) {
     const pane = el.panePreview;
     const scale = parseFloat((el.pages.style.transform.match(/scale\(([\d.]+)\)/) || [0, 1])[1]) || 1;
@@ -1890,6 +1896,7 @@
     if (CFG.practice) {
       if (CFG.practice.default_bpm) { el.inpBpm.value = CFG.practice.default_bpm; el.rngBpm.value = CFG.practice.default_bpm; }
       if (CFG.practice.count_in === false) $('#optCountIn').checked = false;
+      { const saved = lsGet('mst.tailBeats'), def = CFG.practice.tail_beats != null ? String(CFG.practice.tail_beats) : '8', v = saved != null ? saved : def; if (Array.from($('#selTail').options).some(o => o.value === v)) $('#selTail').value = v; }
     }
     // OCR model choices from config.ai.model
     const ms = $('#selReadModel');

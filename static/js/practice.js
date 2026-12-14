@@ -292,7 +292,7 @@
   }
 
   /* ---------------- player ---------------- */
-  const player = { running: false, tl: null, bpm: 80, startTime: 0, startTick: 0, endTick: 0, loop: true, countIn: true, metro: true, chord: true, melody: true, voicings: new Map(), cursorCb: null, timer: null, nextEvIdx: 0, events: [], tone: 'guitar', onStop: null, capo: 0, song: null };
+  const player = { running: false, tl: null, bpm: 80, startTime: 0, startTick: 0, endTick: 0, loop: true, countIn: true, tailBeats: 0, tailAt: null, metro: true, chord: true, melody: true, voicings: new Map(), cursorCb: null, timer: null, nextEvIdx: 0, events: [], tone: 'guitar', onStop: null, capo: 0, song: null };
   function secPerTick() { return 60 / player.bpm / Q; }
 
   function voicingFor(parsed) {
@@ -348,24 +348,44 @@
       player.nextEvIdx = 0;
       // warm buffers for the first few chords
       if (useAudio) { const seen = new Set(); player.events.forEach(e => { if ((e.kind === 'strum' || e.kind === 'pick') && e.parsed) { const k = T.chordToString(e.parsed); if (!seen.has(k) && seen.size < 12) { seen.add(k); A.warm(voicingFor(e.parsed), e.kind); } } }); }
-      const now = A.now();
-      const countPm = player.countIn ? (tl.played.find(pm => pm.start >= from) || tl.played[0]) : null;
-      const countTicks = countPm ? countPm.ticks : 0;
-      // count-in runs at the tempo of the first measure (its section @tempo / <=N>): warp its ticks like playback does
-      const warpT = tl.warp || (t => t);
-      const countW = countPm ? warpT(countPm.start + countTicks) - warpT(countPm.start) : 0;
-      const clickW = countPm && countTicks ? countW / countTicks : 1; // warped length of one tick
-      player.countTicks = countTicks;
-      player.startTime = now + 0.15 + countW * secPerTick();
-      player.countStart = now + 0.15;
-      // count-in clicks
-      if (useAudio && countTicks) { const bt = Q; for (let b = 0; b * bt < countTicks; b++) A.playClick(player.countStart + b * bt * clickW * secPerTick(), b === 0); }
+      countInFrom(from, A.now() + 0.15, player.countIn);
       player.timer = setInterval(tick, 25);
       tick();
       raf();
     };
     if (ctx && ctx.state !== 'running' && ctx.resume) { let done = false; const once = () => { if (!done) { done = true; begin(); } }; ctx.resume().then(once, once); setTimeout(once, 400); }
     else begin();
+  }
+  /** start playing tick `from` at time `at`, after one measure of count-in clicks when `on` (the measure `from` starts;
+   *  at its own tempo: its section @tempo / <=N> warp the clicks like playback does) */
+  function countInFrom(from, at, on) {
+    const tl = player.tl;
+    const countPm = on ? (tl.played.find(pm => pm.start >= from) || tl.played[0]) : null;
+    const countTicks = countPm ? countPm.ticks : 0;
+    const warpT = tl.warp || (t => t);
+    const countW = countPm ? warpT(countPm.start + countTicks) - warpT(countPm.start) : 0;
+    const clickW = countPm && countTicks ? countW / countTicks : 1; // warped length of one tick
+    player.countTicks = countTicks;
+    player.countStart = at;
+    player.startTime = at + countW * secPerTick();
+    if (player.useAudio && countTicks) { const bt = Q; for (let b = 0; b * bt < countTicks; b++) A.playClick(at + b * bt * clickW * secPerTick(), b === 0); }
+  }
+  /** seconds of 結尾留白 after the range end: only when the range ends where the song ends (tailBeats quarter beats at
+   *  the current tempo, rounded up to whole measures of the last measure's meter so the next count-in starts on a downbeat) */
+  function tailSecs() {
+    const tl = player.tl, n = +player.tailBeats || 0;
+    if (!tl || n <= 0 || player.endTick < tl.total) return 0;
+    const last = tl.played[tl.played.length - 1], bar = last && last.ticks ? last.ticks : 4 * Q;
+    const ticks = Math.ceil(n * Q / bar) * bar;
+    return ticks * secPerTick();
+  }
+  /** metronome clicks through the 結尾留白 (the last chord keeps ringing — nothing is cut at the song's end any more) */
+  function scheduleTail(endAt, secs) {
+    if (!player.useAudio || !player.metro || secs <= 0) return;
+    const last = player.tl.played[player.tl.played.length - 1];
+    const beatT = last && last.time && last.time.den === 8 ? Q / 2 * 3 : Q, per = last && last.beats && last.beats.length ? last.beats.length : 4;
+    const step = beatT * secPerTick();
+    for (let b = 0; b * step < secs - 1e-6; b++) A.playClick(endAt + b * step, b % per === 0);
   }
   function W(t) { return player.tl && player.tl.warp ? player.tl.warp(t) : t; }
   function UW(w) { return player.tl && player.tl.unwarp ? player.tl.unwarp(w) : w; }
@@ -384,11 +404,16 @@
     }
     if (player.nextEvIdx >= player.events.length) {
       const endAt = tickToTime(player.endTick);
-      if (now > endAt + 0.05) {
+      const tail = tailSecs();
+      if (tail && player.tailAt == null && now > endAt - 0.2) { player.tailAt = endAt; player.tailSecs = tail; scheduleTail(endAt, tail); }
+      if (now > endAt + tail + 0.05) {
+        player.tailAt = null;
         if (player.loop) { // restart from the start of the loop range (not from where playback was first started)
           const from = player.loopFrom != null ? player.loopFrom : player.startTick;
           if (from !== player.startTick) { player.startTick = from; player.events = buildEvents(player.tl, from, player.endTick); }
-          player.startTime = endAt + 0.02; player.nextEvIdx = 0;
+          player.nextEvIdx = 0;
+          // 預備拍 before every repeat too (the cursor jumps back first, so there is time to get to the top of the song)
+          countInFrom(from, endAt + tail + 0.02, player.countIn);
         } else { stop(); }
       }
     }
@@ -415,6 +440,7 @@
     }
   }
   function stop() {
+    player.tailAt = null;
     if (player.timer) { clearInterval(player.timer); player.timer = null; }
     if (A.stopAll) A.stopAll(); // also cancels count-in clicks / look-ahead events of a run that is being replaced
     if (player.running) { player.running = false; if (player.onStop) player.onStop(); }
@@ -423,8 +449,10 @@
   }
   function currentTick() {
     const now = A.now();
-    if (now < player.startTime) { const span = player.startTime - player.countStart; if (span <= 0) return { tick: player.startTick }; return { countIn: true, frac: Math.max(0, (now - player.countStart) / span) }; }
+    if (now < player.startTime) { const span = player.startTime - player.countStart; if (span <= 0) return { tick: player.startTick }; return { countIn: true, frac: Math.max(0, (now - player.countStart) / span), tick: player.startTick, beats: Math.max(1, Math.round((player.countTicks || 4 * Q) / Q)) }; }
     const t = UW(W(player.startTick) + (now - player.startTime) / secPerTick());
+    // 結尾留白: the cursor rests on the last measure while the tail runs
+    if (player.tailAt != null && now >= player.tailAt) return { tick: Math.max(player.startTick, player.endTick - 1), tail: true, frac: Math.min(1, (now - player.tailAt) / (player.tailSecs || 1)), loop: !!player.loop };
     return { tick: t };
   }
   function raf() {
@@ -435,7 +463,7 @@
   }
   function setBpm(b) {
     // keep the playhead continuous when the tempo changes mid-play
-    if (player.running) { const cur = currentTick(); if (!cur.countIn) { const now = A.now(); player.bpm = b; player.startTime = now - (W(cur.tick) - W(player.startTick)) * secPerTick(); return; } }
+    if (player.running) { const cur = currentTick(); if (!cur.countIn && !cur.tail) { const now = A.now(); player.bpm = b; player.startTime = now - (W(cur.tick) - W(player.startTick)) * secPerTick(); return; } }
     player.bpm = b;
   }
 

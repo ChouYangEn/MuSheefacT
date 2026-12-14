@@ -11,7 +11,7 @@
     server: { host: '127.0.0.1', port: null },
     render: { page: 'A4', default_view: 'staff', fonts: { sans: 'Noto Sans TC', serif: 'Noto Serif TC' }, signature: 'MuSheefacT ‧ 僅供個人學習使用' },
     vendor: { vexflow: { mode: 'local', local: 'static/vendor/vexflow.js' } },
-    practice: { default_bpm: 80, count_in: true },
+    practice: { default_bpm: 80, count_in: true, tail_beats: 8 },
     editor: { section_names: ['前奏', '主歌', '導歌', '副歌', '橋段', '間奏', '尾奏', 'Intro', 'Verse', 'Pre-Chorus', 'Chorus', 'Bridge', 'Tag', 'Outro'] },
     ai: { provider: null },
   };
