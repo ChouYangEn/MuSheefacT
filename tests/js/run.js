@@ -401,6 +401,7 @@ try { require('./directions.js')({ ok, eq, section }); } catch (e) { ok(false, '
 /* ---------------- 排版方案 (tests/js/layouts.js: layouts.js helpers + render.js renderPreset; measureIndex vs Python) ---------------- */
 try { require('./diagrams.js')({ ok, eq, section }); } catch (e) { ok(false, 'diagram tests crashed', e && e.stack); }
 try { require('./chordband.js')({ ok, eq, section }); } catch (e) { ok(false, 'chord band tests crashed', e && e.stack); }
+try { require('./sections.js')({ ok, eq, section }); } catch (e) { ok(false, 'section header tests crashed', e && e.stack); }
 try { require('./layouts.js')({ ok, eq, section }); } catch (e) { ok(false, 'layout preset tests crashed', e && e.stack); }
 
 /* ---------------- frontend UI-layer tests (tests/js/frontend.js) + summary ---------------- */

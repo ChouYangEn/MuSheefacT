@@ -10,6 +10,9 @@
   let verifyIssues = [];   // computed issues for verify mode
   let lyricRange = null;   // { ln, vi, from: noteKey, to: noteKey } — a zone of syllables (Shift+click)
   let noteRange = null;    // { ln, from: noteKey, to: noteKey } — a run of notes (Shift+click) for ties / slurs
+  let secMove = null;      // { secLn, name } — 段落「移到…」: the next measure click says where the section starts
+  let secHits = {};        // header row → {page, x, y, w, h} of its drawn label (for reselect)
+  let lastBox = null;      // the box the toolbar was last shown for
   const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; // touch: bigger hit boxes
   const HIT = COARSE ? 1.5 : 1;
 
@@ -142,6 +145,7 @@
   /* ---------------- attach hit layer ---------------- */
   function attach(pgs, sg, md) {
     if (md !== mode || (offer && offer.snapshot !== ctx.editor.value)) hideOffer(); // an offer is only good for the text it was made for
+    if (md !== 'edit' && secMove) cancelSecMove();
     pages = pgs; song = sg; mode = md;
     MI = song && global.MstLayouts ? global.MstLayouts.measureIndex(song) : null;
     hideBar();
@@ -161,7 +165,7 @@
           if (line.uncertain && mode !== 'verify') S.el('rect', { x: b.x0, y: b.top, width: b.x1 - b.x0, height: b.bottom - b.top, fill: 'rgba(255,200,40,.10)', rx: 3 }, marks[b.page]);
           if (isLockedM(line, m)) { S.el('rect', { x: b.x0, y: b.top, width: b.x1 - b.x0, height: b.bottom - b.top, fill: 'rgba(31,122,58,.07)', rx: 3 }, marks[b.page]); S.el('text', { x: b.x0 + 2, y: b.top + 9, 'font-size': 8, fill: '#1f7a3a', 'pointer-events': 'none' }, marks[b.page]).textContent = '✓'; }
           const r = S.el('rect', { x: b.x0, y: b.top, width: b.x1 - b.x0, height: b.bottom - b.top, fill: 'transparent', class: 'hit hit-measure' }, hits[b.page]);
-          r.addEventListener('click', ev => { ev.stopPropagation(); select('measure', { ln: line.src, mi }, { line, m }); });
+          r.addEventListener('click', ev => { ev.stopPropagation(); if (secMove && mode === 'edit') { finishSecMove(line.src, mi); return; } select('measure', { ln: line.src, mi }, { line, m }); });
           if (mode !== 'layout') r.addEventListener('dblclick', ev => { ev.stopPropagation(); if (m.src) selectText(line.src, m.src.a, m.src.b); ctx.editor.focus(); });
           if (mode === 'layout') return; // 排版: measures only — no note / chord / lyric targets
           // chords
@@ -202,7 +206,18 @@
         });
       }
     }));
-    pages.forEach(svg => svg.addEventListener('click', () => { if (sel) clearSel(); }));
+    // section labels (render.js tags them data-sec-ln = header row): click → rename / move / remove (編輯 only)
+    secHits = {};
+    if (mode === 'edit' && global.MstSections) pages.forEach((svg, pi) => svg.querySelectorAll('.sec-label[data-sec-ln]').forEach(lab => {
+      const ln = +lab.getAttribute('data-sec-ln'), sec = song.sections.find(x => x.src === ln);
+      const bb = bboxIn(svg, lab);
+      if (!sec || !bb) return;
+      secHits[ln] = Object.assign({ page: pi }, bb);
+      const r = S.el('rect', { x: bb.x - 2, y: bb.y - 2, width: bb.w + 4, height: bb.h + 4, rx: 3, fill: 'transparent', class: 'hit hit-section' }, hits[pi]);
+      const t = S.el('title', {}, r); t.textContent = '點一下：改段落名稱、移動或拿掉';
+      r.addEventListener('click', ev => { ev.stopPropagation(); select('section', { ln }, { sec }); });
+    }));
+    pages.forEach(svg => svg.addEventListener('click', () => { if (secMove) { cancelSecMove(); return; } if (sel) clearSel(); }));
     if (mode === 'layout') drawLayoutControls(hits);
     if (sel) reselect(sel.kind, sel.key);
     drawLyricRange(); drawNoteRange();
@@ -433,7 +448,9 @@
     S.el('rect', { x: a.x - 10, y: a.y - 14, width: (b.x - a.x) + 20, height: 19, rx: 4, fill: 'rgba(26,111,214,.12)', stroke: 'rgba(26,111,214,.5)', 'stroke-dasharray': '3,2', class: 'lyrange', 'pointer-events': 'none' }, pages[a.page]);
   }
   function reselect(kind, key) {
+    if (kind === 'section') return reselectSection(key.ln);
     const line = lineByLn(key.ln); if (!line) { sel = null; hideBar(); return; }
+    if (kind === 'section') return reselectSection(key.ln);
     if (kind === 'note' || kind === 'lyric' || kind === 'measure' || kind === 'chord') {
       const m = line.measures && line.measures[key.mi]; if (!m) { sel = null; hideBar(); return; }
       if (kind === 'measure') return select('measure', key, { line, m }, true);
@@ -442,6 +459,23 @@
       return select(kind, key, { line, m, n, vi: key.vi }, true);
     }
     if (kind === 'seg') { const seg = line.segments && line.segments[key.gi]; if (!seg) { sel = null; hideBar(); return; } return select('seg', key, { line, seg }, true); }
+  }
+  function reselectSection(ln) {
+    const sec = song && song.sections.find(x => x.src === ln);
+    if (sec && !secHits[ln]) pages.forEach((svg, pi) => { // the label's box, measured now that the page is on screen
+      const lab = svg.querySelector(`.sec-label[data-sec-ln="${ln}"]`), bb = lab && bboxIn(svg, lab);
+      if (bb && bb.w > 0) secHits[ln] = Object.assign({ page: pi }, bb);
+    });
+    if (sec && secHits[ln]) select('section', { ln }, { sec }, true); else { sel = null; hideBar(); }
+  }
+  /** bounding box of an element in its page's SVG user units (the score is drawn in nested translated groups) */
+  function bboxIn(svg, elm) {
+    try {
+      const b = elm.getBBox(), m = svg.getScreenCTM().inverse().multiply(elm.getScreenCTM());
+      const p = (x, y) => ({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f });
+      const a = p(b.x, b.y), c = p(b.x + b.width, b.y + b.height);
+      return { x: Math.min(a.x, c.x), y: Math.min(a.y, c.y), w: Math.abs(c.x - a.x), h: Math.abs(c.y - a.y) };
+    } catch (e) { return null; }
   }
 
   /* ---------------- selection ---------------- */
@@ -455,6 +489,7 @@
     else if (kind === 'chord' && obj.ch._pos) { const p = obj.ch._pos; box = { page: p.page, x: p.x - 3, y: p.y - 13, w: Math.max(18, S.measure(String(obj.ch.name), 14, S.FONT_CHORD, 'bold') + 6), h: 17 }; }
     else if (kind === 'seg' && obj.seg._pos) { const p = obj.seg._pos; box = { page: p.page, x: p.x - 3, y: p.y + 1, w: Math.max(18, S.measure(String(obj.seg.chord), 14, S.FONT_CHORD, 'bold') + 6), h: 17 }; }
     else if (kind === 'measure' && obj.m._box) { const b = obj.m._box; box = { page: b.page, x: b.x0, y: b.top, w: b.x1 - b.x0, h: b.bottom - b.top }; }
+    else if (kind === 'section' && secHits[key.ln]) { const b = secHits[key.ln]; box = { page: b.page, x: b.x, y: b.y, w: b.w, h: b.h }; }
     if (box && pages[box.page]) S.el('rect', { x: box.x - 1, y: box.y - 1, width: box.w + 2, height: box.h + 2, rx: 3, fill: 'none', stroke: '#1a6fd6', 'stroke-width': 1.4, class: 'selbox', 'pointer-events': 'none' }, pages[box.page]);
     // sync text selection (not in 排版: it only moves line breaks, the text cursor stays where the user left it)
     if (!quiet && mode !== 'layout') {
@@ -463,6 +498,7 @@
       else if (kind === 'chord' && obj.ch.src) selectText(key.ln, obj.ch.src.a, obj.ch.src.b);
       else if (kind === 'seg' && obj.seg.src) selectText(key.ln, obj.seg.src.a, obj.seg.src.b);
       else if (kind === 'measure' && obj.m.src) selectText(key.ln, obj.m.src.a, obj.m.src.b);
+      else if (kind === 'section') selectText(key.ln, 0);
     }
     showBar(box);
   }
@@ -488,6 +524,8 @@
     else if (k === 'lyric') fillLyricBar(o);
     else if (k === 'chord' || k === 'seg') fillChordBar(o, k);
     else if (k === 'measure') fillMeasureBar(o);
+    else if (k === 'section') fillSectionBar(o);
+    lastBox = box;
     bar.style.display = 'flex';
     // position: below the box, in page coordinates → screen
     const svg = pages[box.page];
@@ -500,7 +538,9 @@
     bar.style.left = left + 'px'; bar.style.top = top + 'px';
     const inp = bar.querySelector('input'); if (inp && inp.dataset.autofocus) { inp.focus(); inp.select(); }
   }
-  window.addEventListener('scroll', hideBar, true);
+  // the toolbar sits over the score: scrolling the score / page hides it; the text editor (and its line-number gutter)
+  // scrolling to the selected text (selectText) must not — that used to hide the toolbar right after a click
+  window.addEventListener('scroll', e => { const t = e.target; if (t && t.nodeType === 1 && (t === ctx.editor || t.id === 'gutter' || (ctx.editor && ctx.editor.parentNode && ctx.editor.parentNode.contains(t)))) return; hideBar(); }, true);
 
   /* ---------------- note editing ---------------- */
   const DUR = [[192, '𝅝'], [96, '𝅗𝅥'], [48, '♩'], [24, '♪'], [12, '𝅘𝅥𝅯']];
@@ -879,8 +919,62 @@
       return;
     }
     bar.appendChild(group(btn('選取文字', '在左邊選取這小節的文字（也可以雙擊小節）', () => { if (o.m.src) { selectText(o.line.src, o.m.src.a, o.m.src.b); ctx.editor.focus(); } }), btn('↹ 跨行重排歌詞', '把這一段的歌詞照音符順序重新分配到每一行', () => reflowLyrics(o.line, 0)), btn('⚑ 標記有問題', '在這一行加上 # ? 註解，驗證模式會列出', () => markLine(o.line, '第 ' + idx + ' 小節請再確認')), btn('✓ 這小節正確', '寫死這小節：鎖定不可改，其他小節照常調整', () => setLockedMeasure(o.line, o.m, true)), btn('✓ 整行正確', '這一行改好了：鎖定', () => setLocked(o.line, true)), btn('▶ 從這裡播', '練習模式從這小節開始', () => { if (global.MstApp && global.MstApp.playFromMeasure) global.MstApp.playFromMeasure(o.line.src, o.line.measures.indexOf(o.m)); })));
+    if (global.MstSections) {
+      const head = song.sections.find(x => x.lines[0] === o.line);
+      const own = head && !head.implicit && o.line.measures.indexOf(o.m) === 0 ? head : null; // already where a section starts
+      if (own) bar.appendChild(group(label(`段落「${own.name || '（沒有名稱）'}」從這裡開始`), btn('✎ 改段落', '改名稱、移動或拿掉這個段落標題', () => reselectSection(own.src))));
+      else if (sel.adding) bar.appendChild(sectionNamePicker('新段落從第 ' + idx + ' 小節開始：', '', name => applySec(global.MstSections.addSection(ctx.editor.value, o.line.src, o.line.measures.indexOf(o.m), name))));
+      else bar.appendChild(group(btn('🏷 從這裡開始新段落', '在這一小節加段落標題（主歌、副歌、Verse…）；需要時會把這一行從這裡分開，音符和歌詞不變', () => { sel.adding = true; showBar(lastBox); })));
+    }
     if (canUndo()) bar.appendChild(group(btn('↶ 復原', '復原上一個譜上修改（Ctrl+Z）', undo)));
-    bar.appendChild(label('點音符、和弦、歌詞可直接改；換行請用上方「📐 排版」'));
+    bar.appendChild(label('點音符、和弦、歌詞可直接改；點段落標題可以改名或移動；換行請用上方「📐 排版」'));
+  }
+  /* ---------------- 段落標題: add / rename / move / remove (static/js/sections.js does the text) ---------------- */
+  const SECTION_NAMES_DEFAULT = ['前奏', '主歌', '導歌', '副歌', '橋段', '間奏', '尾奏', 'Intro', 'Verse', 'Pre-Chorus', 'Chorus', 'Bridge', 'Tag', 'Outro'];
+  function sectionNames() { const l = ctx.sectionNames ? ctx.sectionNames() : null; return Array.isArray(l) && l.length ? l : SECTION_NAMES_DEFAULT; }
+  /** a name box + the usual names as one-click chips; onPick(name) */
+  function sectionNamePicker(caption, value, onPick) {
+    const g = group(label(caption));
+    const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'ei'; inp.value = value || ''; inp.placeholder = '名稱'; inp.dataset.autofocus = '1'; inp.style.width = '7em';
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); onPick(inp.value); } else if (e.key === 'Escape') { e.preventDefault(); clearSel(); } e.stopPropagation(); });
+    g.appendChild(inp);
+    g.appendChild(btn('✓', '用這個名稱（Enter）', () => onPick(inp.value)));
+    const chips = document.createElement('span'); chips.className = 'eg sec-chips';
+    sectionNames().forEach(n => chips.appendChild(btn(n, '', () => onPick(n), 'chip')));
+    const wrap = document.createElement('span'); wrap.className = 'sec-pick'; wrap.appendChild(g); wrap.appendChild(chips);
+    return wrap;
+  }
+  function applySec(r, keepSection) {
+    if (!r || r.error) { if (ctx.toast) ctx.toast(r ? r.error : '沒有變更', 5000); return false; }
+    setText(r.text);
+    clearSel();
+    ctx.renderNow();
+    // after the re-render's own scroll restore (a scroll event hides the toolbar), show the section's toolbar again
+    if (r.sel && keepSection !== false) { const ln = r.sel.ln; [150, 450].forEach(ms => setTimeout(() => { if (mode === 'edit' && bar.style.display === 'none' && (!sel || (sel.kind === 'section' && sel.key.ln === ln))) reselectSection(ln); }, ms)); }
+    if (ctx.toast) ctx.toast(r.message + '（Ctrl+Z 復原）');
+    return true;
+  }
+  function fillSectionBar(o) {
+    const SC = global.MstSections, sec = o.sec, ln = sec.src;
+    bar.appendChild(sectionNamePicker('段落', sec.name, name => applySec(SC.renameSection(ctx.editor.value, ln, name))));
+    const prev = SC.stepTarget(song, sec, -1), next = SC.stepTarget(song, sec, 1);
+    bar.appendChild(group(label('位置'),
+      btn('◀', prev ? '段落提早一小節開始' : '已經不能再提早', () => prev && applySec(SC.moveSection(ctx.editor.value, ln, prev.ln, prev.mi)), prev ? '' : 'off'),
+      btn('▶', next ? '段落晚一小節開始（這一小節歸前一段）' : '不能再晚', () => next && applySec(SC.moveSection(ctx.editor.value, ln, next.ln, next.mi)), next ? '' : 'off'),
+      btn('📍 移到…', '再點譜上任一小節，段落就從那一小節開始', () => startSecMove(sec))));
+    bar.appendChild(group(btn('✕ 拿掉標題', '拿掉這個段落標題，內容接到前一段（音符和歌詞不變）', () => applySec(SC.removeSection(ctx.editor.value, ln), false))));
+    if (canUndo()) bar.appendChild(group(btn('↶ 復原', '復原上一個譜上修改（Ctrl+Z）', undo)));
+  }
+  function startSecMove(sec) {
+    secMove = { secLn: sec.src, name: sec.name };
+    hideBar();
+    document.body.classList.add('sec-moving');
+    if (ctx.toast) ctx.toast(`點譜上的小節：段落「${sec.name}」就從那一小節開始（Esc 取消）`, 6000);
+  }
+  function cancelSecMove() { secMove = null; document.body.classList.remove('sec-moving'); }
+  function finishSecMove(ln, mi) {
+    const mv = secMove; cancelSecMove();
+    applySec(global.MstSections.moveSection(ctx.editor.value, mv.secLn, ln, mi));
   }
   /** 排版 mode: the active preset's row / page actions for the clicked measure (never the text) */
   function fillLayoutBar(o) {
@@ -977,9 +1071,11 @@
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) { if (hist && hist.size) { e.preventDefault(); undo(); } return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'y' || e.key === 'Y' || (e.shiftKey && (e.key === 'z' || e.key === 'Z')))) { if (hist && hist.redoSize) { e.preventDefault(); redo(); } return; }
+    if (secMove && e.key === 'Escape') { cancelSecMove(); return; }
     if (!sel) return;
     if (mode === 'layout') { if (e.key === 'Escape') clearSel(); return; } // no content keys in 排版
     const o = sel.obj;
+    if (sel.kind === 'section') { if (e.key === 'Escape') clearSel(); return; }
     if (e.key === 'ArrowLeft') { e.preventDefault(); moveSel(-1); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); moveSel(1); return; }
     if (e.key === 'Escape') { clearSel(); return; }

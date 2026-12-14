@@ -117,7 +117,7 @@
     return {
       h,
       draw(g, pageIdx, pageY) {
-        if (sectionName) H.sectionLabelBox(g, 0, TB.chordY, sectionName);
+        if (sectionName) H.sectionLabelBox(g, 0, TB.chordY, sectionName, ctx.sectionSrc);
         const xs = info[0].x0, xe = info[info.length - 1].x1;
         drawStrings(g, xs, xe, nStr, TB.tabTop, TB.gap, extras[0] === 0 ? stringNames(midis) : null);
         info.forEach(inf => {

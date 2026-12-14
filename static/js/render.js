@@ -318,8 +318,10 @@
     }
     return null;
   }
-  function sectionLabelBox(g, x, y, name) {
+  /** src: the section's header row (.mst) — tags the label (data-sec-ln) so the editor can make it clickable */
+  function sectionLabelBox(g, x, y, name, src) {
     const w = S.measure(name, 12, S.FONT_SANS, 'bold') + 10;
+    if (src != null) g = S.group(g, { class: 'sec-label', 'data-sec-ln': src });
     S.rect(g, x, y - 13, w, 18, { stroke: '#111', width: 1, fill: '#fff' });
     S.text(g, x + 5, y, name, { size: 12, weight: 'bold' });
     return w;
@@ -765,7 +767,7 @@
     const VF = global.Vex.Flow;
     const k = opts.staffScale || 0.85;            // engraving scale: VexFlow units × k = page px
     const nVerses = Math.max(1, line.lyrics.length);
-    const midLabels = new Map((ctx.sectionLabels || []).map(l => [l.m, { name: l.name, note: sectionStartNote(line, [l.m]) }])); // 縮成一頁
+    const midLabels = new Map((ctx.sectionLabels || []).map(l => [l.m, { name: l.name, src: l.src, note: sectionStartNote(line, [l.m]) }])); // 縮成一頁
     const labelRow = sectionName || midLabels.size ? STAFF.labelRow : 0;
     // 和弦名＋按法圖: a band for the diagrams above the chord names (clear of the section-label box, 19px high, also when the
     // label row is squeezed to 14px)
@@ -934,12 +936,12 @@
         const startNote = sectionName ? sectionStartNote(line, measures) : null;
         // section labels left to right on the label row: never on top of each other, never past the right edge
         let labelRight = -1e9;
-        const putLabel = (x, name) => {
+        const putLabel = (x, name, src) => {
           const w = S.measure(name, 12, S.FONT_SANS, 'bold') + 10;
           x = Math.max(0, Math.min(Math.max(x, labelRight + 6), CONTENT_W - w));
-          labelRight = x + sectionLabelBox(g0, x, 13, name);
+          labelRight = x + sectionLabelBox(g0, x, 13, name, src);
         };
-        if (sectionName && !startNote) putLabel(0, sectionName);
+        if (sectionName && !startNote) putLabel(0, sectionName, ctx.sectionSrc);
         const g = top ? S.group(g0, { transform: `translate(0,${top})` }) : g0;
         const holder = document.createElement('div');
         const renderer = new VF.Renderer(holder, VF.Renderer.Backends.SVG);
@@ -1023,7 +1025,7 @@
         };
         measures.forEach((m, mi) => {
           const ml = midLabels.get(m);
-          if (ml && !ml.note) putLabel(m._x + 2, ml.name); // a section that starts on this barline (縮成一頁)
+          if (ml && !ml.note) putLabel(m._x + 2, ml.name, ml.src); // a section that starts on this barline (縮成一頁)
           m.chords.forEach(ch => {
             const label = dc.label(ch.parsed);
             const cw = S.measure(label, 14, S.FONT_CHORD, 'bold');
@@ -1055,8 +1057,8 @@
             const list = noteVf.get(n);
             const nx = noteX(list[0]) + 5.5 * k;
             n._pos = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + top + staveY + 20 * k, sysTop: pageY + PAGE.mt, sysH: h, staveTop: pageY + PAGE.mt + top + staveY, staveH: 40 * k, headY: pageY + PAGE.mt + top + (list[0].getYs ? list[0].getYs()[0] * k : staveY + 20 * k), w: Math.max(14, (n._slot ? n._slot.total : 20) * (mw.scale || 1)) };
-            if (n === startNote) putLabel(nx - 8, sectionName);
-            if (ml && n === ml.note) putLabel(nx - 8, ml.name);   // … or on its first worded note after a pickup
+            if (n === startNote) putLabel(nx - 8, sectionName, ctx.sectionSrc);
+            if (ml && n === ml.note) putLabel(nx - 8, ml.name, ml.src);   // … or on its first worded note after a pickup
             n._lyricPos = [];
             if (opts.showLyrics !== false && n.kind === 'note') for (let vi = 0; vi < nVerses; vi++) {
               const l = n.lyric && n.lyric[vi];
@@ -1259,6 +1261,7 @@
     const sub = { measures };
     // a section label sits in the chord row before the measure's notes; 縮成一頁 also puts later sections' labels there
     const midLabels = new Map((ctx.sectionLabels || []).map(l => [l.m, l.name]));
+    const midSrc = new Map((ctx.sectionLabels || []).map(l => [l.m, l.src]));
     const extras = measures.map((m, i) => (i === 0 && sectionName ? S.measure(sectionName, 12, S.FONT_SANS, 'bold') + 20 : midLabels.has(m) ? S.measure(midLabels.get(m), 12, S.FONT_SANS, 'bold') + 20 : 0));
     const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
     applyV2Needs(line, measures);
@@ -1284,7 +1287,7 @@
         const base = JP.baseY;
         let x = 0;
         const dirOcc = []; // chord labels, section labels and directions above this system: [{x0, x1, row}]
-        if (sectionName) { const w = sectionLabelBox(g, 0, JP.chordY, sectionName); dirOcc.push({ x0: 0, x1: w, row: 0 }); }
+        if (sectionName) { const w = sectionLabelBox(g, 0, JP.chordY, sectionName, ctx.sectionSrc); dirOcc.push({ x0: 0, x1: w, row: 0 }); }
         const notePos = new Map();
         let lastChordRight = -1e9;
         measures.forEach((m, mi) => {
@@ -1293,7 +1296,7 @@
           const extraL = extras[mi] || 0;
           // barline at start
           drawBar(g, x0, base, (mi === 0 && m.barStart === '|') ? null : m.barStart, true);
-          if (midLabels.has(m)) dirOcc.push({ x0: x0 + 4, x1: x0 + 4 + sectionLabelBox(g, x0 + 4, JP.chordY, midLabels.get(m)), row: 0 });
+          if (midLabels.has(m)) dirOcc.push({ x0: x0 + 4, x1: x0 + 4 + sectionLabelBox(g, x0 + 4, JP.chordY, midLabels.get(m), midSrc.get(m)), row: 0 });
           if (m.timeChange) S.text(g, x0 + 4 + extraL, base - 1, `${m.time.num}/${m.time.den}`, { size: 11, weight: 'bold', family: DIGIT_FONT });
           // layout notes inside
           const innerL = x0 + 8 + extraL, innerR = x1 - 6;
@@ -1601,7 +1604,7 @@
     return segs.map(s => ({ chord: s.chord, raw: s.raw, inline: s.inline, ch: s.ch, text: s.text.replace(/ +$/, (m) => m.length > 1 ? ' ' : m) }));
   }
 
-  function chordLineBlock(segs, dc, opts, song, isFirstInSection, sectionName) {
+  function chordLineBlock(segs, dc, opts, song, isFirstInSection, sectionName, sectionSrc) {
     const diagrams = !!opts.diagrams;
     const digits = !diagrams && !!opts.digits;
     const hasAbove = segs.some(sg => sg.chord !== null && sg.chord !== undefined);
@@ -1612,7 +1615,7 @@
       h,
       draw(g, pageIdx, pageY) {
         let y = 0;
-        if (sectionName) { S.text(g, 0, 15, sectionName, { size: 13, weight: 'bold', family: S.FONT_SERIF, fill: '#111' }); y = 24; }
+        if (sectionName) { S.text(sectionSrc != null ? S.group(g, { class: 'sec-label', 'data-sec-ln': sectionSrc }) : g, 0, 15, sectionName, { size: 13, weight: 'bold', family: S.FONT_SERIF, fill: '#111' }); y = 24; }
         const lyricY = y + chordRowH + 16;
         let x = 0;
         let lastChordRight = -100;
@@ -1996,25 +1999,25 @@
         if (line.type === 'text') { blocks.push(textBlock(line)); return; }
         if (line.type === 'raw') return; // drum: / uke: are kept in the file but not drawn
         if (line.type === 'ref') {
-          if (first && secName) blocks.push({ h: 22, draw(g) { sectionLabelBox(g, 0, 16, secName); } });
+          if (first && secName) blocks.push({ h: 22, draw(g) { sectionLabelBox(g, 0, 16, secName, sec.src); } });
           blocks.push(refBlock(line)); first = false; return;
         }
         if (line.type === 'chordlyric') {
           const segs = line.segments.map(s => { const pc = s.chord ? Object.assign(T.parseChord(s.chord), s.optional ? { optional: true } : {}) : null; return { chord: pc ? dc.label(pc) : null, raw: pc ? dc.labelRaw(pc) : null, text: s.text, src: s }; });
-          if (VIEWS[view] && VIEWS[view].chordLine) { const ctx = { dc, opts, isSongStart, sectionName: first ? secName : '', state }; const blk = VIEWS[view].chordLine(song, segs, ctx); blocks.push(blk); isSongStart = false; }
-          else blocks.push(chordLineBlock(segs, dc, opts, song, first, first ? secName : ''));
+          if (VIEWS[view] && VIEWS[view].chordLine) { const ctx = { dc, opts, isSongStart, sectionName: first ? secName : '', sectionSrc: sec.src, state }; const blk = VIEWS[view].chordLine(song, segs, ctx); blocks.push(blk); isSongStart = false; }
+          else blocks.push(chordLineBlock(segs, dc, opts, song, first, first ? secName : '', sec.src));
           const tb = translationBlock(line); if (tb) blocks.push(tb);
           first = false; return;
         }
         // melody-less holder (tab:/rh:/lh:/bass: in a section without melody)
         if (line.standalone || !line.measures.length) {
           const impl = VIEWS[view === 'arp' ? 'tab' : view];
-          if (impl && impl.standalone) { const blk = impl.standalone(song, line, { dc, opts, isSongStart, sectionName: first ? secName : '', state }); if (blk) { blocks.push(blk); first = false; isSongStart = false; } }
+          if (impl && impl.standalone) { const blk = impl.standalone(song, line, { dc, opts, isSongStart, sectionName: first ? secName : '', sectionSrc: sec.src, state }); if (blk) { blocks.push(blk); first = false; isSongStart = false; } }
           return;
         }
         // melody
         if ((view === 'chords' && (opts.chartStyle === 'flow' || !VIEWS.chart)) || (view === 'arp' && !VIEWS.arp)) {
-          blocks.push(chordLineBlock(melodyToSegments(line, dc), dc, opts, song, first, first ? secName : ''));
+          blocks.push(chordLineBlock(melodyToSegments(line, dc), dc, opts, song, first, first ? secName : '', sec.src));
           const tb = translationBlock(line); if (tb) blocks.push(tb);
           first = false; return;
         }
@@ -2025,18 +2028,18 @@
         const nPer = perLine && perLine !== 'fill' && !onePage ? Math.max(1, +perLine) : 0;
         // 縮成一頁: labels by measure (this line's own at its first measure, later sections where they begin) and rows cut by
         // width with the renderer's fit test (fitLine: same widths, same 72% threshold → no overlap), clef + key on every row
-        const labelAt = new Map(), secAt = [];
+        const labelAt = new Map(), srcAt = new Map(), secAt = [];
         // line / section strum: / arp: overrides (v2 §7.4) when the app asks for the file's own pattern
         const lp = (view === 'chords' || view === 'arp') && opts.linePattern ? opts.linePattern(line, sec) : null;
         const lopts = lp ? Object.assign({}, opts, { pattern: lp }) : opts;
         const makeBlock = (measures, ctx) => (VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx)));
-        const labelCtx = (measures, ctx) => { if (flowMode) { ctx.sectionName = labelAt.get(measures[0]) || ''; ctx.sectionLabels = measures.slice(1).filter(m => labelAt.has(m)).map(m => ({ m, name: labelAt.get(m) })); } return ctx; };
+        const labelCtx = (measures, ctx) => { if (flowMode) { ctx.sectionName = labelAt.get(measures[0]) || ''; ctx.sectionSrc = srcAt.get(measures[0]); ctx.sectionLabels = measures.slice(1).filter(m => labelAt.has(m)).map(m => ({ m, name: labelAt.get(m), src: srcAt.get(m) })); } return ctx; };
         let groups, metas;
         if (flowMode) {
-          if (first && secName) labelAt.set(line.measures[0], secName);
+          if (first && secName) { labelAt.set(line.measures[0], secName); srcAt.set(line.measures[0], sec.src); }
           const starts = line._sectionStarts || [];
           line.measures.forEach((m, mi) => { const st = starts.filter(s => s.mi <= mi).pop(); secAt.push(st ? st.sec : sec); });
-          starts.forEach(s => { const nm = secTitleOf(s.sec); if (nm) labelAt.set(line.measures[s.mi], nm); });
+          starts.forEach(s => { const nm = secTitleOf(s.sec); if (nm) { labelAt.set(line.measures[s.mi], nm); srcAt.set(line.measures[s.mi], s.sec.src); } });
           const kind = STAFF_VIEWS[view] ? 'staff' : 'jianpu';
           const later = STAFF_VIEWS[view] ? Math.round((62 + Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0) * 9) * (opts.staffScale || 0.85)) : 0;
           const labelW = nm => S.measure(nm, 12, S.FONT_SANS, 'bold') + 20;
@@ -2095,7 +2098,7 @@
         let gi = 0;
         const secStartAt = m => preset && m !== line.measures[0] && (line._sectionStarts || []).some(s => line.measures[s.mi] === m);
         const emit = (measures, depth, meta, pieceSub) => {
-          const ctx = labelCtx(measures, { dc, opts: lopts, isSongStart, sectionName: first && gi === 0 ? secName : '', state });
+          const ctx = labelCtx(measures, { dc, opts: lopts, isSongStart, sectionName: first && gi === 0 ? secName : '', sectionSrc: sec.src, state });
           const blk = makeBlock(measures, ctx);
           if (flowMode) blk._sec = secAt[line.measures.indexOf(measures[0])] || sec;
           if (blk.needsSplit && measures.length > 1 && depth < 3) {

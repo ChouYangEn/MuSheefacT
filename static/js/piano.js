@@ -141,7 +141,7 @@
     return {
       h,
       draw(g0, pageIdx, pageY) {
-        if (sectionName) H.sectionLabelBox(g0, 0, 13, sectionName);
+        if (sectionName) H.sectionLabelBox(g0, 0, 13, sectionName, ctx.sectionSrc);
         const g = labelRow ? S.group(g0, { transform: `translate(0,${labelRow})` }) : g0;
         const holder = document.createElement('div');
         const renderer = new VF.Renderer(holder, VF.Renderer.Backends.SVG);
@@ -332,7 +332,7 @@
     return {
       h,
       draw(g0, pageIdx, pageY) {
-        if (sectionName) H.sectionLabelBox(g0, 0, 13, sectionName);
+        if (sectionName) H.sectionLabelBox(g0, 0, 13, sectionName, ctx.sectionSrc);
         const g = labelRow ? S.group(g0, { transform: `translate(0,${labelRow})` }) : g0;
         const holder = document.createElement('div');
         const renderer = new VF.Renderer(holder, VF.Renderer.Backends.SVG);

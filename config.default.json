@@ -112,6 +112,9 @@
     "default_bpm": 80,
     "count_in": true
   },
+  "editor": {
+    "section_names": ["前奏", "主歌", "導歌", "副歌", "橋段", "間奏", "尾奏", "Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Tag", "Outro"]
+  },
   "export": {
     "midi": {
       "ppq": 480,

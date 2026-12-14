@@ -143,7 +143,7 @@
       needsSplit,
       h,
       draw(g, pageIdx, pageY) {
-        if (sectionName) H.sectionLabelBox(g, 0, CH.chordY, sectionName);
+        if (sectionName) H.sectionLabelBox(g, 0, CH.chordY, sectionName, ctx.sectionSrc);
         const base = CH.rowBot - 3;
         info.forEach(inf => {
           const m = inf.m;
@@ -193,7 +193,7 @@
       h,
       needsSplit,
       draw(g, pageIdx, pageY) {
-        if (sectionName) H.sectionLabelBox(g, 0, AR.chordY, sectionName);
+        if (sectionName) H.sectionLabelBox(g, 0, AR.chordY, sectionName, ctx.sectionSrc);
         // six strings across the whole line
         const xs = info[0].x0, xe = info[info.length - 1].x1;
         for (let r = 0; r < 6; r++) S.line(g, xs, AR.tabTop + r * AR.gap, xe, AR.tabTop + r * AR.gap, { width: 0.6, stroke: '#888' });

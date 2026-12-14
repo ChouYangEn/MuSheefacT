@@ -204,6 +204,13 @@ body.mode-practice #editor{background:#f6f3ec;color:#777}
 .hits .hit{cursor:pointer}
 .hits .hit-measure:hover{fill:rgba(26,111,214,.06)}
 .hits .hit-note:hover,.hits .hit-chord:hover,.hits .hit-lyric:hover{fill:rgba(26,111,214,.14)}
+.hits .hit-section:hover{fill:rgba(26,111,214,.16);stroke:#1a6fd6;stroke-width:1}
+body.sec-moving .hits .hit-measure{cursor:copy}
+body.sec-moving .hits .hit-note,body.sec-moving .hits .hit-chord,body.sec-moving .hits .hit-lyric,body.sec-moving .hits .hit-section{pointer-events:none}
+body.sec-moving .hits .hit-measure:hover{fill:rgba(31,122,58,.16)}
+.edbar .sec-pick{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.edbar .sec-chips .eb.chip{font-size:12px;padding:2px 6px}
+.edbar .eb.off{opacity:.35;cursor:default}
 body.mode-practice .hits{display:none}
 .hits .rfc{cursor:pointer}
 .hits .rfc:hover circle{fill:#1a6fd6}

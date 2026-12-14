@@ -1911,6 +1911,8 @@
   if (window.MstEdit) window.MstEdit.init({ editor: el.editor, renderNow, toast, pane: el.panePreview, getState: () => state, onIssueChange: () => { if (state.mode === 'verify') fillVerifyList(); },
     // 排版: the tools edit the active layout preset through this (never the text)
     layouts: LAYOUT_API,
+    // 段落標題 quick names (config editor.section_names)
+    sectionNames: () => (CFG && CFG.editor && CFG.editor.section_names) || null,
     densityLevels: () => Array.from($('#selDensity').options).filter(o => !o.dataset.tmp).map(o => ({ value: o.value, name: o.textContent.replace(/（.*）$/, '').trim() })) });
   document.body.classList.add('mode-edit');
 })();
