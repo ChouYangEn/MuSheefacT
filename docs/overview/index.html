@@ -118,6 +118,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
     <li class="grp">檢查與練習</li>
     <li><a href="#verify">驗證</a></li>
     <li><a href="#capo">移調與 Capo</a></li>
+    <li><a href="#new033">0.3.3 新功能</a></li>
     <li><a href="#practice">練習</a></li>
     <li><a href="#subst">和弦替代</a></li>
     <li class="grp">存檔</li>
@@ -133,7 +134,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 <main>
   <h1>把一張譜拍下來，變成一份能移調、能播放、能印好幾種版本的文字。</h1>
   <p class="lede">MuSheefacT 是在你自己電腦上執行的樂譜工作台。核心是 <b>MST</b> 純文字格式：同一份 <code>.mst</code> 可以畫成五線譜、簡譜、吉他和弦譜、分散和弦 TAB 等譜型，也可以交給 AI 從圖片讀出來，再由你逐小節確認。這一頁用真實的介面截圖說明每個地方怎麼用；截圖上的編號對應下面的說明，點圖可以放大。</p>
-  <p class="note"><b>適用版本：0.3.0 的畫面。</b>0.3.1～0.3.2 新增的功能還沒寫進這份手冊，更新中：和弦按法圖（五線譜、簡譜、簡易和弦五線譜）、「本首和弦圖」、Coda／Segno 記號，以及排版方案、歌曲包 <code>.mstz</code>、純享模式的詳細畫面說明。這些功能在<a href="https://github.com/ChouYangEn/MuSheefacT/releases/latest">最新版的更新說明</a>裡有簡介。Windows 也可以直接下載安裝檔，不必用下面的 <code>run.bat</code>，詳見<a href="https://claude.ai/artifact/UavQG1rokdGtBg6VzcZRQ5">介紹頁</a>。</p>
+  <p class="note"><b>適用版本：多數截圖是 0.3.0 的畫面；「移調與 Capo」已更新到 0.3.3。</b>0.3.1～0.3.2 新增的功能還沒寫進這份手冊，更新中：和弦按法圖（五線譜、簡譜、簡易和弦五線譜）、「本首和弦圖」、Coda／Segno 記號，以及排版方案、歌曲包 <code>.mstz</code>、純享模式的詳細畫面說明。這些功能在<a href="https://github.com/ChouYangEn/MuSheefacT/releases/latest">最新版的更新說明</a>裡有簡介。Windows 也可以直接下載安裝檔，不必用下面的 <code>run.bat</code>，詳見<a href="https://claude.ai/artifact/UavQG1rokdGtBg6VzcZRQ5">介紹頁</a>。</p>
   <p class="note">怎麼啟動：雙擊專案裡的 <code>run.bat</code>（第一次會自動建立環境），瀏覽器會打開 <code>http://127.0.0.1:5002</code>。截圖裡的歌是原創示範曲，讀圖佇列裡的頁面是示意圖。</p>
 
   <h2 id="quick">快速上手：從圖片到能練習的譜</h2>
@@ -170,7 +171,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
     <li><b class="n">4</b><span><b>曲庫</b>；旁邊的「格式說明」打開完整的 MST 規格，「設定」顯示目前的設定（唯讀）。</span></li>
     <li><b class="n">5</b><span><b>編輯／驗證／練習</b>三種模式：編輯可以改；驗證逐條確認讀圖結果；練習會鎖住文字，出現播放列。</span></li>
     <li><b class="n">6</b><span><b>調</b>與 <span class="kbd">−</span> <span class="kbd">+</span>：每按一次升降半音，只改畫面，不動文字。</span></li>
-    <li><b class="n">7</b><span><b>Capo</b> 與換指型／升音高，見<a href="#capo">移調與 Capo</a>。</span></li>
+    <li><b class="n">7</b><span><b>Capo</b> 夾第幾格，見<a href="#capo">移調與 Capo</a>。</span></li>
     <li><b class="n">8</b><span><b>和弦顯示</b>：和弦名、羅馬級數（IV、vi7）或數字級數（4、6m7）。</span></li>
     <li><b class="n">9</b><span><b>套用到文字</b>：把目前的移調結果真的寫回左邊文字。</span></li>
   </ol>
@@ -263,16 +264,23 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
   </ol>
 
   <h2 id="capo">移調與 Capo</h2>
-  <p>旋律用首調級數記，所以換調只是改一個設定。Capo 有兩種意思，選錯會差很多：</p>
-  <figure class="shot"><div class="frame"><div class="pic"><button class="zoom" type="button"><img src="img/capo.jpg" alt="Capo 選 2、換指型：譜上寫 Key: D Play: C Capo: 2，和弦圖換成 C 調指型" width="1800" height="650" loading="lazy"></button>
-    <span class="mk" style="left:16.1%;top:4.8%">1</span><span class="mk" style="left:20.3%;top:4.8%">2</span><span class="mk" style="left:34.5%;top:44%">3</span><span class="mk" style="left:35.4%;top:57%">4</span></div></div></figure>
-  <ol class="legend">
-    <li><b class="n">1</b><span><b>Capo</b>：選夾第幾格。</span></li>
-    <li><b class="n">2</b><span><b>換指型（音高不變）</b>：聽起來還是原調，和弦換成好按的指型。截圖是 D 調夾 2，改按 C 調指型。<b>升音高（指型不變）</b>：和弦照譜按，夾上去整首變高。</span></li>
-    <li><b class="n">3</b><span>譜頭寫出 <b>Key: D　Play: C　Capo: 2</b>，印出來也看得懂。</span></li>
-    <li><b class="n">4</b><span>和弦圖跟著換。按法可以選和弦圖、數字（x32010）或不顯示。</span></li>
-  </ol>
+  <p>旋律用首調級數記，所以換調只是改一個設定。工具列只要決定兩件事：<b>譜要顯示什麼調</b>、<b>Capo 夾第幾格</b>。</p>
+  <figure class="shot"><div class="frame"><div class="pic"><button class="zoom" type="button"><img src="img/capo.jpg" alt="譜面調選 A、Capo 夾 2：工具列標示原調 G → 實際 B，譜頭寫 Key: G → B Capo 2（按 A 指型）" width="1820" height="507" loading="lazy"></button></div></div></figure>
+  <ul>
+    <li><b>譜面調</b>（旁邊的 −／＋ 一次半音）：譜和聲音一起移。</li>
+    <li><b>Capo</b>：譜上的指型不變，聲音自動升高；選單直接寫出實際音高（例如「2（實際 B）」）。</li>
+    <li>聲音和原調不同時，工具列和譜頭都會寫出「原調 → 實際調」，印出來也看得懂。</li>
+    <li><b>保持原調音高</b>：想夾 Capo 但唱原來的調，按一下就換成對應的指型（例如 G 調夾 2，改按 F 指型）。</li>
+  </ul>
   <p>移調只影響畫面；確定要改，按工具列的「套用到文字」，會改寫左邊文字（可以復原）。</p>
+
+  <h2 id="new033">0.3.3 的其他新功能</h2>
+  <ul>
+    <li><b>段落標籤在譜上編輯</b>：編輯模式點小節，選「從這裡開始新段落」（主歌、副歌、橋段…）；點段落標籤可以改名、用 ◀ ▶ 或「移到…」搬位置、拿掉。如果會讓播放出來的音樂改變（例如放在反覆記號中間），會擋下來並說明原因。</li>
+    <li><b>結尾留白與預備拍</b>：練習列的「結尾留白」（預設 8 拍）在最後一小節後用節拍器多打幾拍，循環重播前再數一次預備拍。</li>
+    <li><b>速度直接輸入</b>：純享模式的 ♩ 數字可以點了直接打，也可以用滾輪調。</li>
+    <li><b>按法圖更完整</b>：和弦很擠時按法圖會自動縮小，不再整排只剩一個。</li>
+  </ul>
 
   <h2 id="practice">練習：播放、循環、伴奏</h2>
   <p>切到「🎸 練習」，文字被鎖住，上方出現播放列，播放時游標會跟著譜走。</p>
