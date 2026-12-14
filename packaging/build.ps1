@@ -229,6 +229,8 @@ if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 $setup = Join-Path $OutDir "MuSheefacT-Setup-$Version.exe"
 $sha = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 [IO.File]::WriteAllText("$setup.sha256", "$sha *MuSheefacT-Setup-$Version.exe`n", (New-Object Text.UTF8Encoding $false))
+# same file under a fixed name: the download buttons point at releases/latest/download/MuSheefacT-Setup.exe
+Copy-Item -LiteralPath $setup -Destination (Join-Path $OutDir "MuSheefacT-Setup.exe") -Force
 $mb = (Get-Item $setup).Length / 1MB
 Write-Host ("installer: {0}  ({1:N1} MB)" -f $setup, $mb) -ForegroundColor Green
 Write-Host "SHA-256:   $sha"

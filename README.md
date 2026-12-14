@@ -49,7 +49,7 @@
 
 ## 下載安裝（Windows，不用裝 Python）
 
-1. 到 [**Releases**](https://github.com/ChouYangEn/MuSheefacT/releases/latest) 下載 `MuSheefacT-Setup-<版本>.exe`（約 20–30 MB）。想確認檔案沒被改過：同頁的 `.sha256` 是它的 SHA-256。
+1. [**直接下載最新版安裝檔**](https://github.com/ChouYangEn/MuSheefacT/releases/latest/download/MuSheefacT-Setup.exe)（`MuSheefacT-Setup.exe`，約 20–30 MB）。更新說明和帶版本號的檔案在 [Releases](https://github.com/ChouYangEn/MuSheefacT/releases/latest)；想確認檔案沒被改過：同頁的 `.sha256` 是它的 SHA-256。
 2. 執行它。安裝檔沒有程式碼簽章，Windows 可能顯示「Windows 已保護您的電腦」：按「其他資訊」→「仍要執行」。不需要系統管理員，裝在 `%LOCALAPPDATA%\Programs\MuSheefacT`。
 3. 從開始功能表（或桌面）的 **MuSheefacT** 啟動：會出現一個小視窗並打開瀏覽器。使用期間讓小視窗開著，關掉它就結束 MuSheefacT。
 
