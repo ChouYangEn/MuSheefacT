@@ -1,5 +1,5 @@
 /* MuSheefacT — 和弦名＋按法圖 (staff view, chordStyle 'diagram') tests: render.js chordDiagramVoicing (which voicing, which
-   chords get none), planDiagrams (first occurrence per row, spacing, alternate writing dropped first) and the height
+   chords get none), planDiagrams (every chord, slide / shrink when crowded, alternate writing dropped first) and the height
    accounting (diagramRowExtra: 0 for every other chord style → the default layout keeps its rows and heights). */
 'use strict';
 const fs = require('fs');
@@ -51,11 +51,17 @@ module.exports = function diagramTests(h) {
   {
     const v = C.voicing('G'), w = C.voicing('C');
     const S = 30;
-    eq(_.planDiagrams([{ x: 0, key: 'G', v }, { x: 200, key: 'C', v: w }, { x: 400, key: 'G', v }], S, 698, 4).map(p => p.i), [0, 1], 'first occurrence per row only (later G: name only)');
-    eq(_.planDiagrams([{ x: 0, key: 'G', v }, { x: 20, key: 'C', v: w }, { x: 200, key: 'D', v }], S, 698, 4).map(p => p.i), [0, 2], 'too close: the later diagram is dropped (name stays)');
-    eq(_.planDiagrams([{ x: 0, key: 'G', v }, { x: 20, key: 'C', v: w }, { x: 200, key: 'C', v: w }], S, 698, 4).map(p => p.i), [0, 2], 'a dropped chord gets its diagram at its next occurrence that fits');
+    eq(_.planDiagrams([{ x: 0, key: 'G', v }, { x: 200, key: 'C', v: w }, { x: 400, key: 'G', v }], S, 698, 4).map(p => p.i), [0, 1, 2], 'every chord gets its diagram, also a chord seen earlier in the row');
+    eq(_.planDiagrams([{ x: 0, key: 'G', v }, { x: 200, key: 'G', v }, { x: 400, key: 'C', v: w }], S, 698, 4).map(p => p.i), [0, 2], 'a chord repeating the one right before it (G | G): name only');
+    const near = _.planDiagrams([{ x: 0, key: 'G', v }, { x: 44, key: 'C', v: w }, { x: 200, key: 'D', v }], S, 698, 4);
+    ok(near.length === 3 && near[1].x0 >= near[0].x1 + 4 && near[1].x0 - 34 <= 14 && near.every(p => p.size === S), 'a little too close: the next diagram slides right (≤14px), full size', JSON.stringify(near));
+    const crowd = _.planDiagrams([{ x: 0, key: 'G', v }, { x: 20, key: 'C', v: w }, { x: 200, key: 'D', v }], S, 698, 4);
+    ok(crowd.length === 3 && crowd.every(p => p.size < S && p.size >= 20) && crowd[1].x0 >= crowd[0].x1 + 4, 'crowded: the whole row shrinks (never below 20) instead of dropping a diagram', JSON.stringify(crowd));
     const pl = _.planDiagrams([{ x: 10, key: 'G', v }, { x: S + 27, key: 'C', v: w }], S, 698, 4);
     ok(pl.length === 2 && pl[1].x0 >= pl[0].x1 + 4, 'boxes keep the minimum gap', JSON.stringify(pl));
+    const many = Array.from({ length: 40 }, (_x, k) => ({ x: k * 17, key: ['G', 'C', 'D', 'Em'][k % 4], v }));
+    const mp = _.planDiagrams(many, S, 698, 4);
+    ok(mp.length >= 4 && mp.every((p, k) => k === 0 || p.x0 >= mp[k - 1].x1 + 4) && mp[mp.length - 1].x1 <= 698, 'more chords than the row can hold: no overlap, inside the width', mp.length);
     eq(_.planDiagrams([{ x: 0, key: 'X', v: null }, { x: 100, key: 'N.C.', v: null }], S, 698, 4), [], 'unknown voicings: nothing drawn');
     const edge = _.planDiagrams([{ x: 690, key: 'G', v }], S, 698, 4)[0];
     ok(edge.x1 <= 698, 'a diagram at the right edge stays inside the content width', JSON.stringify(edge));

@@ -371,35 +371,68 @@
   }
   /** px the alternate diagram (smaller, in brackets) takes right of the main one */
   function altDiagramW(size) { return Math.round(size * 0.7) + 22; }
-  /** which chords of one system get a diagram. items: [{x (left of the chord name, page-content px), key, v, alt}] in
-   *  drawing order (v and alt null = never). Rule: only the first drawn occurrence of each distinct chord in the row; a
-   *  diagram is skipped (name only) when its box would come closer than gap px to the previous one; when the alternate
-   *  diagram of Em7(C) is what does not fit (here or before the next chord), it is dropped first. Boxes stay inside the
-   *  content width. Pure. → [{i, dx (x for C.drawDiagram of the first diagram), x0, x1 (box), main (bool), alt: {dx} | null}] */
+  /** smallest diagram size a crowded row shrinks to */
+  const DIAGRAM_MIN = 20;
+  /** px a diagram may slide sideways from its chord name before the row tries a smaller size */
+  const DIAGRAM_SHIFT = 14;
+  /** which chords of one system get a diagram, where, and how big. items: [{x (left of the chord name, page-content px),
+   *  key, v, alt}] in drawing order (v and alt null = never). Rule: every chord gets its diagram — only a chord that
+   *  repeats the chord right before it (G | G) is skipped. Crowded diagrams keep their order and slide sideways (at most
+   *  DIAGRAM_SHIFT px from their name, never closer than gap px to each other, inside the content width); when that is
+   *  not enough the row first drops the alternate diagrams of Em7(C), then shrinks every diagram of the row (size → 20,
+   *  2px a step); at the smallest size any slide that fits is taken. Only a row that cannot hold all of them even then
+   *  falls back to one diagram per distinct chord, then to skipping the ones that would overlap. Pure.
+   *  → [{i, dx (x for C.drawDiagram of the first diagram), x0, x1 (box), main (bool), alt: {dx} | null, size}] */
   function planDiagrams(items, size, contentW, gap) {
     contentW = contentW || CONTENT_W; gap = gap == null ? 4 : gap;
-    const out = [], seen = new Set();
-    let lastRight = -1e9;
-    const box = (it, withAlt) => {
-      const mainW = it.v ? size + 13 : 0, altW = withAlt ? (it.v ? altDiagramW(size) : Math.round(size * 0.7) + 13) : 0;
-      let x0 = it.x - 10, x1 = x0 + mainW + altW;   // base-fret number left of the grid … grid (starts at the name) + ×/○ overhang
-      if (x1 > contentW) { x0 -= x1 - contentW; x1 = contentW; }
-      if (x0 < -2) { x1 += -2 - x0; x0 = -2; }
-      return { x0, x1, mainW };
-    };
+    const cand = [];
+    let prevKey = null;
     items.forEach((it, i) => {
-      if (!it || (!it.v && !it.alt) || seen.has(it.key)) return;
-      const next = items.slice(i + 1).find(n => n && (n.v || n.alt) && !seen.has(n.key) && n.key !== it.key);
-      const nextX0 = next ? next.x - 10 : Infinity;
-      let b = null, withAlt = false;
-      if (it.alt) { const f = box(it, true); if (f.x0 >= lastRight + gap && (f.x1 + gap <= nextX0 || !it.v)) { b = f; withAlt = true; } }
-      if (!b && it.v) { const f = box(it, false); if (f.x0 >= lastRight + gap) b = f; }
-      if (!b) return;
-      seen.add(it.key);
-      lastRight = b.x1;
-      out.push({ i, dx: b.x0 + 2, x0: b.x0, x1: b.x1, main: !!it.v, alt: withAlt ? { dx: b.x0 + b.mainW + (it.v ? 9 : 2) } : null });
+      const key = it ? it.key : null;
+      if (it && (it.v || it.alt) && key !== prevKey) cand.push({ it, i });
+      if (it && key) prevKey = key;
     });
-    return out;
+    if (!cand.length) return [];
+    const widthOf = (it, s, withAlt) => {
+      const mainW = it.v ? s + 13 : 0;   // base-fret number left of the grid … grid (starts at the name) + ×/○ overhang
+      const altW = withAlt && it.alt ? (it.v ? altDiagramW(s) : Math.round(s * 0.7) + 13) : 0;
+      return { mainW, w: mainW + altW };
+    };
+    /** pack left to right (each at its name or pushed right by the previous one), then pull back from the right edge */
+    const pack = (list, s, withAlt, maxShift) => {
+      const bx = list.map(c => { const wd = widthOf(c.it, s, withAlt && !!c.it.alt); return { c, want: Math.max(-2, c.it.x - 10), mainW: wd.mainW, w: wd.w, withAlt: withAlt && !!c.it.alt }; });
+      let right = -1e9;
+      bx.forEach(b => { b.x0 = Math.max(b.want, right + gap); b.x1 = b.x0 + b.w; right = b.x1; });
+      let limit = contentW;
+      for (let k = bx.length - 1; k >= 0; k--) {
+        const b = bx[k];
+        if (b.x1 > limit) { b.x1 = limit; b.x0 = limit - b.w; }
+        limit = b.x0 - gap;
+      }
+      if (bx[0].x0 < -2 - 0.01) return null;
+      if (maxShift != null && bx.some(b => Math.abs(b.x0 - b.want) > maxShift)) return null;
+      return bx;
+    };
+    const out = (bx, s) => bx.map(b => ({ i: b.c.i, dx: b.x0 + 2, x0: b.x0, x1: b.x1, main: !!b.c.it.v, alt: b.withAlt ? { dx: b.x0 + b.mainW + (b.c.it.v ? 9 : 2) } : null, size: s }));
+    const minS = Math.min(size, DIAGRAM_MIN);
+    const sizes = [];
+    for (let s = size; s > minS; s -= 2) sizes.push(s);
+    sizes.push(minS);
+    const anyAlt = cand.some(c => c.it.alt);
+    // 1) full size with the alternates, 2) full size without, 3) smaller sizes, 4) smallest size, any slide that fits
+    if (anyAlt) { const r = pack(cand, size, true, DIAGRAM_SHIFT); if (r) return out(r, size); }
+    for (const s of sizes) { const r = pack(cand, s, false, s === minS ? null : DIAGRAM_SHIFT); if (r) return out(r, s); }
+    // 5) more chords than the row can hold: one diagram per distinct chord (first occurrence)
+    const seen = new Set(), firsts = cand.filter(c => !seen.has(c.it.key) && seen.add(c.it.key));
+    if (firsts.length < cand.length) { const r = pack(firsts, minS, false, null); if (r) return out(r, minS); }
+    // 6) last resort: left to right, skip what would overlap
+    const res = [];
+    let right = -1e9;
+    firsts.forEach(c => {
+      const r = pack([c], minS, false, null);
+      if (r && r[0].x0 >= right + gap) { res.push(r[0]); right = r[0].x1; }
+    });
+    return out(res, minS);
   }
   /** extra px above the chord row of a staff system for diagrams (0 when no chord there has one, or not 'diagram'):
    *  the diagram band + gap to the chord names (SPACE.diagramGap) + room for directions raised above a chord
@@ -415,11 +448,11 @@
   /** draws the planned diagrams of one system into parent (system coordinates). items: [{x, key, v, alt}] (see
    *  planDiagrams); anchor as in diagramRowExtra. Shared by 五線譜, 簡譜 and 簡易和弦五線譜. */
   function drawDiagramBand(parent, items, measures, opts, anchor) {
-    const size = diagramSize(opts), dirRoom = diagramDirRoom(measures);
-    const y0 = anchor - SPACE.diagramGap - dirRoom - (24 + size * 0.88); // visible bottom (last fret line) ends gap px above the names
+    const full = diagramSize(opts), dirRoom = diagramDirRoom(measures);
+    const yBottom = anchor - SPACE.diagramGap - dirRoom; // visible bottom (last fret line) ends gap px above the names
     const dg = S.group(parent, { class: 'staff-diagrams' });
-    planDiagrams(items, size, CONTENT_W, 4).forEach(p => {
-      const it = items[p.i];
+    planDiagrams(items, full, CONTENT_W, 4).forEach(p => {
+      const it = items[p.i], size = p.size || full, y0 = yBottom - (24 + size * 0.88);
       if (p.main) C.drawDiagram(dg, p.dx, y0, it.key, it.v, size, { showName: false });
       if (p.alt) {
         // the alternate writing's chord (Em7(C) → C): smaller and grey, in brackets
