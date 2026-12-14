@@ -13,7 +13,7 @@
   const NEW_SONG = 'mst: 2\ntitle: 新歌\nkey: C\ntime: 4/4\ntempo: 80\n\n[Verse]\n| [C] 1 2 3 4 | [G] 5 - - 0 |\nw: 一二三四 五\n';
   const EMBED = document.getElementById('mst-embedded');
 
-  const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', chordBand: false, fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'shape', jianpuDo: 'movable', pages: [], layouts: { version: 1, layouts: [] }, activeLayout: null, layoutsUnsaved: false, dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
+  const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', chordBand: false, fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'raise', jianpuDo: 'movable', pages: [], layouts: { version: 1, layouts: [] }, activeLayout: null, layoutsUnsaved: false, dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
   /* 純享 (focus) mode: full-screen practice, see the ---------- focus ---------- section */
   const FOCUS = { on: false, fs: false, fit: 'width', follow: true, followT: null, idleT: null, cue: null, boxes: null, top: false };
   const el = {
@@ -53,8 +53,27 @@
     const o0 = document.createElement('option'); o0.value = ''; o0.textContent = `原調 (${T.prettyChordName(orig)})`; el.selKey.appendChild(o0);
     keys.forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = T.prettyChordName(k); el.selKey.appendChild(o); });
     el.selKey.value = keys.includes(cur) ? cur : '';
+    syncKeyUi();
   }
   (function fillCapo() { for (let i = 0; i <= 9; i++) { const o = document.createElement('option'); o.value = i; o.textContent = i === 0 ? '無' : String(i); el.selCapo.appendChild(o); } })();
+  /* The key model (one rule, no modes): 譜面調 = the key the score shows (chords, notes, 簡譜 1=); Capo = fret; what you
+     hear = 譜面調 + Capo. Changing 譜面調 moves score and sound together; a capo keeps the score (its chords are the shapes
+     you press) and raises the sound — the score header then says 原調 → 實際調. */
+  /** the key the score shows */
+  function shownKeyName() { return state.key || (state.song ? state.song.key.name : 'C'); }
+  /** capo options say what each fret sounds like; the chip says what you hear; 保持原調音高 when a capo moved it */
+  function syncKeyUi() {
+    const info = $('#keyInfo'), keep = $('#btnKeepPitch');
+    if (!state.song) { info.textContent = ''; keep.hidden = true; return; }
+    const shown = T.parseKey(shownKeyName()), orig = state.song.key.name;
+    Array.from(el.selCapo.options).forEach(o => { const c = +o.value; o.textContent = c ? `${c}（實際 ${T.prettyChordName(T.transposeKey(shown, c).name)}）` : '無'; });
+    el.selCapo.value = String(state.capo);
+    const snd = soundKeyName(), changed = snd !== orig;
+    info.textContent = changed ? `原調 ${T.prettyChordName(orig)} → 實際 ${T.prettyChordName(snd)}` : `實際 ${T.prettyChordName(snd)}（原調）`;
+    info.classList.toggle('changed', changed);
+    keep.hidden = !(state.capo && changed);
+    if (!keep.hidden) keep.textContent = `保持原調音高（按 ${T.prettyChordName(T.transposeKey(state.song.key, -state.capo).name)} 指型）`;
+  }
 
   /* ---------- parse + render ---------- */
   let renderTimer = null;
@@ -712,7 +731,7 @@
   // 簡譜 digits are scale degrees of the key shown (1=do … 5=sol … 7=ti); they never change with transposition or capo.
   // (the old mst.jianpuDo / mst.hintJianpuDo keys are removed by static/js/migrate.js)
   function hintJianpuDo() {}
-  el.selKey.addEventListener('change', () => { state.key = el.selKey.value; renderNow(); hintJianpuDo(); });
+  el.selKey.addEventListener('change', () => { state.key = el.selKey.value; syncKeyUi(); renderNow(); hintJianpuDo(); });
   $('#btnKeyUp').addEventListener('click', () => shiftKey(1));
   $('#btnKeyDown').addEventListener('click', () => shiftKey(-1));
   function shiftKey(n) {
@@ -722,7 +741,20 @@
     state.key = nk.name === state.song.key.name ? '' : nk.name;
     fillKeySelect(); renderNow(); hintJianpuDo();
   }
-  el.selCapo.addEventListener('change', () => { state.capo = +el.selCapo.value; renderNow(); hintJianpuDo(); });
+  el.selCapo.addEventListener('change', () => { state.capo = +el.selCapo.value; syncKeyUi(); renderNow(); hintJianpuDo(); if (PR.player.running) restartForKey(); });
+  // 保持原調音高: keep the capo, move 譜面調 down by it, so the song sounds in its original key again (E, capo 2 → D shapes)
+  $('#btnKeepPitch').addEventListener('click', () => {
+    if (!state.song || !state.capo) return;
+    const nk = T.transposeKey(state.song.key, -state.capo).name;
+    state.key = nk === state.song.key.name ? '' : nk;
+    fillKeySelect(); renderNow(); if (PR.player.running) restartForKey();
+  });
+  /** the sound key changed while playing: carry on from the current measure in the new key */
+  function restartForKey() {
+    const c = PR.currentTick(); const t = c && !c.countIn ? c.tick : null;
+    const tl = PR.player.tl, pm = tl && t != null ? tl.played.find(p => t >= p.start && t < p.start + p.ticks) : null;
+    stopPlayback(); startPlayback(pm ? pm.start : undefined, { countIn: false });
+  }
   // 和弦顯示 is remembered in this browser (localStorage 'mst.chordStyle'); 和弦名＋按法圖 draws guitar diagrams in 五線譜 / 簡譜 / 簡易和弦五線譜
   { const cs = lsGet('mst.chordStyle'); if (cs && Array.from(el.selChordStyle.options).some(o => o.value === cs)) { state.chordStyle = cs; el.selChordStyle.value = cs; } }
   el.selChordStyle.addEventListener('change', () => { state.chordStyle = el.selChordStyle.value; lsSet('mst.chordStyle', state.chordStyle); renderNow(); });
@@ -740,27 +772,21 @@
     changeLayouts(() => { const l = LY.find(state.layouts, p.name); if (l) l.density = v === 'auto' ? 'auto' : +v; }, `排版方案「${p.name}」密度改成「${v === 'auto' ? '自動' : densityLabel(v)}」`);
   });
   $('#selChart').addEventListener('change', e => { state.chartStyle = e.target.value; renderNow(); });
-  $('#selCapoMode').addEventListener('change', e => { state.capoMode = e.target.value; renderNow(); });
-  /** the key the music actually sounds in (capo in 升音高 mode raises it) */
-  function soundKeyName() { const written = state.key || (state.song ? state.song.key.name : 'C'); return state.capo && state.capoMode === 'raise' ? T.transposeKey(T.parseKey(written), state.capo).name : written; }
+  /** the key the music actually sounds in: 譜面調 + Capo */
+  function soundKeyName() { const shown = shownKeyName(); return state.capo ? T.transposeKey(T.parseKey(shown), state.capo).name : shown; }
   $('#btnApplyKey').addEventListener('click', () => {
     if (!state.song) return;
     const semis = state.key ? T.keyDistance(state.song.key, T.parseKey(state.key)) : 0;
-    const capo = state.capo;
-    let total = semis - capo; // write chords as played shapes when capo is set
-    if (!semis && !capo) { toast('目前沒有移調或 Capo，文字不需要變更'); return; }
+    const capo = state.capo, fileCapo = state.song.meta.capo || 0;
+    if (!semis && capo === fileCapo) { toast('目前沒有移調或 Capo，文字不需要變更'); return; }
     state.dirtyApply = el.editor.value;
-    let txt = P.transposeText(el.editor.value, semis);
-    if (capo) {
-      // keep sounding key in header, write capo + shape chords
-      txt = P.transposeText(txt, -capo);
-      const target = state.key ? T.parseKey(state.key) : state.song.key;
-      txt = txt.replace(/^(\s*key\s*:\s*)(\S+)/m, `$1${target.name}`);
-      txt = /^capo\s*:/m.test(txt) ? txt.replace(/^capo\s*:.*$/m, `capo: ${capo}`) : txt.replace(/^(\s*key\s*:.*)$/m, `$1\ncapo: ${capo}`);
-      toast(`已寫入：key ${T.prettyChordName(target.name)}、capo ${capo}、和弦改為按法`);
-    } else toast('已把移調寫進文字');
+    // the text becomes the score as shown: key + chords in 譜面調; a capo is kept as `capo: N` + `capo-mode: raise`
+    let txt = semis ? P.transposeText(el.editor.value, semis) : el.editor.value;
+    txt = txt.replace(/^capo-mode\s*:.*\r?\n?/m, '').replace(/^capo\s*:.*\r?\n?/m, '');
+    if (capo) txt = txt.replace(/^(\s*key\s*:.*)$/m, `$1\ncapo: ${capo}\ncapo-mode: raise`);
+    toast(capo ? `已寫入：key ${T.prettyChordName(shownKeyName())}（和弦照這個調按）、capo: ${capo}，聽起來 ${T.prettyChordName(soundKeyName())}` : `已把移調寫進文字：key ${T.prettyChordName(shownKeyName())}`, 3500);
     el.editor.value = txt;
-    state.key = ''; state.capo = 0; el.selCapo.value = '0';
+    state.key = ''; el.selCapo.value = String(capo);
     $('#btnUndoApply').style.display = '';
     renderNow();
   });
@@ -790,8 +816,14 @@
     let hint = null;
     try { hint = P.parse(text); } catch (e) { hint = null; }
     if (hint) {
-      if (hint.meta['capo-mode']) { state.capoMode = hint.capoMode; $('#selCapoMode').value = state.capoMode; }
       if (hint.transposeDisplay) state.key = T.transposeKey(hint.key, hint.transposeDisplay).name;
+      // `capo: N` in the file: raise → the chords are the shapes (譜面調 = key) and it sounds N higher; shape (default) →
+      // key is the sounding key, so 譜面調 = key − N (the shapes) and with the capo it sounds in key
+      const fc = hint.meta.capo || 0;
+      if (fc > 0 && fc <= 9) {
+        state.capo = fc;
+        if (hint.capoMode !== 'raise') { const nk = T.transposeKey(state.key ? T.parseKey(state.key) : hint.key, -fc).name; state.key = nk === hint.key.name ? '' : nk; }
+      }
       if (!view && hint.views && hint.views.length) view = hint.views[0];
       state.song = hint;
     }
@@ -1365,7 +1397,7 @@
   function buildTl() {
     const fileMode = state.pattern === 'file';
     const pat = fileMode ? null : (state.view === 'chords' || state.view === 'arp') ? viewPattern() : currentPattern();
-    return PR.buildTimeline(state.song, { key: soundKeyName(), repeats: $('#optRepeats').checked, strum: pat && pat.kind === 'strum' ? pat : null, arp: pat && pat.kind === 'arp' ? pat : null, override: state.chordOverride || null, patternFor: fileMode ? filePatternFor : null, baseTempo: (CFG && CFG.practice && CFG.practice.default_bpm) || 80 });
+    return PR.buildTimeline(state.song, { key: soundKeyName(), capoInKey: true, repeats: $('#optRepeats').checked, strum: pat && pat.kind === 'strum' ? pat : null, arp: pat && pat.kind === 'arp' ? pat : null, override: state.chordOverride || null, patternFor: fileMode ? filePatternFor : null, baseTempo: (CFG && CFG.practice && CFG.practice.default_bpm) || 80 });
   }
   function rangeOf(tl) {
     const v = el.selLoopSec.value;
@@ -1386,7 +1418,7 @@
       cursorCb: drawCursor, onStop: () => { el.btnPlay.textContent = '▶ 播放'; el.btnPlay.classList.remove('on'); el.practiceNote.textContent = ''; },
     });
     el.btnPlay.textContent = '■ 停止'; el.btnPlay.classList.add('on');
-    if (state.capo) toast(state.capoMode === 'raise' ? `Capo ${state.capo}：指型照譜，實際音高 ${T.prettyChordName(soundKeyName())}` : `Capo ${state.capo}：音高照譜上的調，和弦按 ${T.prettyChordName(T.transposeKey(T.parseKey(state.key || state.song.key.name), -state.capo).name)} 指型`, 2500);
+    if (state.capo) toast(`Capo ${state.capo}：和弦照譜按（${T.prettyChordName(shownKeyName())} 指型），聽起來 ${T.prettyChordName(soundKeyName())}`, 2500);
     if (!A.ctx || A.ctx.state !== 'running') el.practiceNote.textContent = '（此環境無法出聲，只顯示游標）';
   }
   function stopPlayback() { PR.stop(); }

@@ -173,16 +173,19 @@
 
   /** Build the timeline for playback (mst/timeline.py build_timeline + the tempo map of mst/midi.py).
    *  Notes, chords and pattern slots carry absolute, already-swung ticks.
-   *  opts: {key (display), repeats, strum, arp, capo, override, baseTempo, patternFor(measureInfo) → pattern|null (譜上指定)} */
+   *  opts: {key (display), repeats, strum, arp, capo, override, baseTempo, patternFor(measureInfo) → pattern|null (譜上指定),
+   *  capoInKey (the app: opts.key already includes the header capo, so only a section @capo's difference is added)} */
   function buildTimeline(song, opts) {
     opts = opts || {};
+    const headerUp = opts.capoInKey ? capoRaise(song, -1) : 0;
+    const raiseOf = si => capoRaise(song, si) - headerUp;
     const key = opts.key ? T.parseKey(opts.key) : song.key;
     const semis = T.keyDistance(song.key, key);
     const live = p => p && !p.nc && !p.unparsed;
     // per-section key (melody degrees of an @key section are relative to that key, moved with the playback key)
     const keys = song.sections.map(sec => (sec.key ? T.transposeKey(sec.key, semis) : key));
     const txFor = si => {
-      const r = capoRaise(song, si);
+      const r = raiseOf(si);
       if (!r) return semis ? (p => (live(p) ? T.transposeChord(p, semis, key, song.key) : p)) : (p => p);
       const toKey = T.transposeKey(key, r);
       return p => (live(p) ? T.transposeChord(p, semis + r, toKey, song.key) : p);
@@ -245,7 +248,7 @@
       const beatTicks = m.time.den === 8 ? Q / 2 * 3 : Q; // 6/8: dotted-quarter pulse
       for (let b = 0; b * beatTicks < m.ticks - 1; b++) pm.beats.push({ tick: tick + b * beatTicks, accent: b === 0 });
       // melody notes (capo raise, swing, tie merging)
-      const up = capoRaise(song, m.si);
+      const up = raiseOf(m.si);
       m.notes.forEach(n => {
         if (n.kind !== 'note') return;
         while (velAt.length && velAt[0].t <= n.tick) vel = velAt.shift().v;

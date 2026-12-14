@@ -637,22 +637,33 @@
           const k = dc.jianpuDo === 'fixedC' ? `1=C（固定調）‧ 調性 ${soundName}`
             : dc.jianpuDo === 'fixedOrig' && dc.jpRef ? `1=${T.prettyChordName(dc.fromKey.relMajor.tonic)}（原調${dc.fromKey.mode === 'minor' ? ' ' + T.prettyChordName(dc.fromKey.name) : ''}）‧ 現在演奏 ${soundName}`
             : dc.toKey.mode === 'minor' ? `1=${T.prettyChordName(dc.toKey.relMajor.tonic)}（${keyName}）` : `1=${keyName}`;
-          S.text(g, 0, ly, `${k}${dc.jpRef ? '　' : '   '}${song.time.num}/${song.time.den}`, { size: 13, weight: 'bold', family: S.FONT_SERIF });
+          // transposed without a capo: say where from (with a capo the Capo line below says it)
+          const jpMove = !dc.capo && keyMove(dc) ? `   原調 ${keyMove(dc)}` : '';
+          S.text(g, 0, ly, `${k}${dc.jpRef ? '　' : '   '}${song.time.num}/${song.time.den}${jpMove}`, { size: 13, weight: 'bold', family: S.FONT_SERIF });
+        } else if (!dc.raise && dc.capo) {
+          S.text(g, 0, ly, `Key: ${keyName}   Play: ${T.prettyChordName(dc.shapeKey.name)}   Capo: ${dc.capo}` + (dc.semis && dc.fromKey ? `   原調 ${T.prettyChordName(dc.fromKey.name)}` : ''), { size: 12, family: S.FONT_SERIF });
         } else {
-          const capoTxt = !dc.capo ? '' : dc.raise ? `   Capo: ${dc.capo} → 實際音高 ${T.prettyChordName(dc.soundKey.name)}` : `   Play: ${T.prettyChordName(dc.shapeKey.name)}   Capo: ${dc.capo}`;
-          S.text(g, 0, ly, `Key: ${keyName}` + capoTxt + (dc.semis && dc.fromKey ? `   原調 ${T.prettyChordName(dc.fromKey.name)}` : ''), { size: 12, family: S.FONT_SERIF });
+          // Key: 原調 → 實際調 (what you hear); with a capo the chords on the score are the shapes of 譜面調
+          const mv = keyMove(dc);
+          S.text(g, 0, ly, `Key: ${mv || T.prettyChordName(dc.soundKey.name)}` + (dc.capo ? `   Capo ${dc.capo}（按 ${keyName} 指型）` : ''), { size: 12, family: S.FONT_SERIF, weight: mv ? 'bold' : 'normal' });
         }
         if (m.tempo || m.mood) {
           ly += 15;
           S.text(g, 0, ly, (m.tempo ? `♩ = ${m.tempo}   ` : '') + (m.mood || ''), { size: 12, weight: m.mood ? 'bold' : 'normal' });
         }
-        if (view === 'jianpu' && dc.capo && dc.jpRef && dc.raise) { ly += 15; S.text(g, 0, ly, `Capo ${dc.capo}：指型照譜，實際音高 ${T.prettyChordName(dc.soundKey.name)} 調（數字為實際音高）`, { size: 12 }); }
-        else if (view === 'jianpu' && dc.capo) { ly += 15; S.text(g, 0, ly, dc.raise ? `Capo ${dc.capo}：指型照譜，實際音高 1=${T.prettyChordName(dc.soundKey.mode === 'minor' ? dc.soundKey.relMajor.tonic : dc.soundKey.tonic)}` : `Capo ${dc.capo}：按 1=${T.prettyChordName(dc.shapeKey.mode === 'minor' ? dc.shapeKey.relMajor.tonic : dc.shapeKey.tonic)} 的指型（和弦已換算）`, { size: 12 }); }
+        const jpMv = keyMove(dc) ? `（原調 ${keyMove(dc)}）` : '';
+        if (view === 'jianpu' && dc.capo && dc.jpRef && dc.raise) { ly += 15; S.text(g, 0, ly, `Capo ${dc.capo}：按 ${keyName} 指型，實際音高 ${T.prettyChordName(dc.soundKey.name)} 調${jpMv}（數字為實際音高）`, { size: 12 }); }
+        else if (view === 'jianpu' && dc.capo) { ly += 15; S.text(g, 0, ly, dc.raise ? `Capo ${dc.capo}：按 ${keyName} 指型，實際音高 1=${T.prettyChordName(dc.soundKey.mode === 'minor' ? dc.soundKey.relMajor.tonic : dc.soundKey.tonic)}${jpMv}` : `Capo ${dc.capo}：按 1=${T.prettyChordName(dc.shapeKey.mode === 'minor' ? dc.shapeKey.relMajor.tonic : dc.shapeKey.tonic)} 的指型（和弦已換算）`, { size: 12 }); }
         // right: credits
         let ry = y + 18;
         credits.forEach(l => { S.text(g, CONTENT_W, ry, l, { size: 12, anchor: 'end' }); ry += 15; });
       },
     };
+  }
+  /** 'D → E' when what you hear (譜面調 + capo) is not the song's own key, else '' */
+  function keyMove(dc) {
+    if (!dc.fromKey || !dc.soundKey || dc.soundKey.name === dc.fromKey.name) return '';
+    return `${T.prettyChordName(dc.fromKey.name)} → ${T.prettyChordName(dc.soundKey.name)}`;
   }
   /** greedy wrap: break at spaces when possible, otherwise between characters (CJK) */
   function wrapToWidth(text, maxW, size) {
