@@ -1519,7 +1519,7 @@
     if (!FOCUS.on) return;
     const playing = el.btnPlay.classList.contains('on');
     fx.play.textContent = playing ? '■' : '▶'; fx.play.classList.toggle('on', playing);
-    fx.bpm.textContent = '♩' + el.inpBpm.value;
+    if (document.activeElement !== fx.bpm) fx.bpm.value = el.inpBpm.value;
     fx.loop.classList.toggle('on', $('#optLoop').checked);
     const o = el.selLoopSec.selectedOptions[0]; fx.range.textContent = o ? o.textContent : '全曲';
     fx.metro.classList.toggle('on', $('#optMetro').checked);
@@ -1538,7 +1538,7 @@
   }
   function focusSleep() {
     if (!FOCUS.on) return;
-    if (fx.bar.matches(':hover')) { FOCUS.idleT = setTimeout(focusSleep, 2500); return; }
+    if (fx.bar.matches(':hover') || document.activeElement === fx.bpm) { FOCUS.idleT = setTimeout(focusSleep, 2500); return; }
     document.body.classList.add('fc-idle');
   }
   document.addEventListener('pointermove', e => { if (FOCUS.on && e.pointerType === 'mouse' && (e.movementX || e.movementY)) focusWake(); });
@@ -1658,6 +1658,16 @@
   fcBtn('#fcPlay', focusToggle);
   fcBtn('#fcSlower', e => focusTempo(e.shiftKey ? -1 : -5));
   fcBtn('#fcFaster', e => focusTempo(e.shiftKey ? 1 : 5));
+  // the tempo box: type a number + Enter (or leave the box); wheel ±1 (Shift ±5); Esc puts the current tempo back
+  const fcBpmCommit = () => { const v = parseInt(fx.bpm.value, 10); if (v > 0) { el.inpBpm.dataset.touched = '1'; setBpmUi(v); } fx.bpm.value = el.inpBpm.value; };
+  fx.bpm.addEventListener('click', e => { e.stopPropagation(); fx.bpm.select(); focusWake(); });
+  fx.bpm.addEventListener('change', () => { fcBpmCommit(); focusWake(); });
+  fx.bpm.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); fcBpmCommit(); fx.bpm.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fx.bpm.value = el.inpBpm.value; fx.bpm.blur(); }
+    focusWake();
+  });
+  fx.bpm.addEventListener('wheel', e => { e.preventDefault(); focusTempo((e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 5 : 1)); fx.bpm.value = el.inpBpm.value; }, { passive: false });
   fcBtn('#fcLoop', () => focusToggleOpt('optLoop'));
   fcBtn('#fcMetro', () => focusToggleOpt('optMetro'));
   fcBtn('#fcFit', focusFit);
@@ -1671,7 +1681,7 @@
       if ((e.key === 'f' || e.key === 'F') && state.mode === 'practice' && !typing && !$$('.modal-bg.open').length) { e.preventDefault(); enterFocus(); }
       return;
     }
-    if (typing && e.key !== 'Escape') return;
+    if (typing && (e.key !== 'Escape' || a === fx.bpm)) return; // Esc in the tempo box only cancels the typing
     const h = el.panePreview.clientHeight;
     switch (e.key) {
       case ' ': case 'Spacebar': focusToggle(); break;

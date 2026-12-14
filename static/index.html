@@ -273,7 +273,7 @@
 
 <div class="focusbar" id="focusBar" hidden>
   <button type="button" class="fc-play" id="fcPlay" title="播放／停止（空白鍵）">▶</button>
-  <span class="fc-grp"><button type="button" id="fcSlower" title="慢一點（−；Shift 每次 1）">−</button><span class="fc-bpm" id="fcBpm" title="速度">♩80</span><button type="button" id="fcFaster" title="快一點（+；Shift 每次 1）">+</button></span>
+  <span class="fc-grp"><button type="button" id="fcSlower" title="慢一點（−；Shift 每次 1）">−</button><label class="fc-bpm" title="速度：直接打數字按 Enter，或滑鼠滾輪（Shift 每次 5）">♩<input type="number" id="fcBpm" min="30" max="240" step="1" value="80" inputmode="numeric"></label><button type="button" id="fcFaster" title="快一點（+；Shift 每次 1）">+</button></span>
   <button type="button" class="fc-tog" id="fcLoop" title="循環開／關（L）；範圍在「練習」列設定"><span class="fc-ic">🔁</span><span class="fc-range" id="fcRange">全曲</span></button>
   <button type="button" class="fc-tog" id="fcMetro" title="節拍器開／關（M）"><span class="fc-wide">節拍器</span><span class="fc-narrow">拍</span></button>
   <span class="fc-note" id="fcNote"></span>

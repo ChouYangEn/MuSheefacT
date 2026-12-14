@@ -271,7 +271,11 @@ body.fc-idle .focusbar{opacity:0;pointer-events:none}
 .focusbar .fc-play.on{background:#b4321f}
 .focusbar .fc-play:hover{filter:brightness(1.12)}
 .focusbar .fc-grp{display:inline-flex;align-items:center;background:rgba(255,255,255,.08);border-radius:999px;flex:none}
-.focusbar .fc-bpm{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+.focusbar .fc-bpm{min-width:44px;text-align:center;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:1px;padding:0 2px}
+.focusbar .fc-bpm input{width:3.2em;background:transparent;border:1px solid transparent;border-radius:6px;color:#fff;font:inherit;text-align:center;padding:4px 2px;-moz-appearance:textfield;appearance:textfield}
+.focusbar .fc-bpm input::-webkit-outer-spin-button,.focusbar .fc-bpm input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.focusbar .fc-bpm input:hover{border-color:rgba(255,255,255,.3)}
+.focusbar .fc-bpm input:focus{outline:none;border-color:#f3d9a8;background:rgba(0,0,0,.25)}
 .focusbar .fc-tog{opacity:.5}
 .focusbar .fc-tog.on{opacity:1;background:rgba(255,255,255,.14)}
 .focusbar .fc-range{display:inline-block;max-width:9em;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;margin-left:4px}
