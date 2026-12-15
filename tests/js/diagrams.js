@@ -116,4 +116,23 @@ module.exports = function diagramTests(h) {
     ok(top >= 3 && top <= 6, '簡譜: diagrams start ≈4px below the band top, also with a Segno in the row', top);
     ok(2 - _.SPACING_DEFAULT.diagramGap - room <= 16 - 12 - 10, '簡譜: diagrams end above a raised direction (chordY − 12)');
   }
+
+  section('選和弦圖 panel (opts.hiddenChords): a chord switched off loses its diagram everywhere, keeps its name');
+  {
+    const hs = new Set(['G']);
+    const gc = by('G'), ec = by('Em7(C)');
+    ok(_.diagramItem(0, gc, dc, song, {}).v && _.diagramItem(0, gc, dc, song, { hiddenChords: new Set() }).v, 'nothing hidden: unchanged');
+    const hi = _.diagramItem(7, gc, dc, song, { hiddenChords: hs });
+    ok(hi.v === null && hi.alt === null && hi.key === 'G' && hi.x === 7, 'hidden chord: no voicing, key kept (still "the chord before" for G | G)', JSON.stringify(hi));
+    ok(_.diagramItem(0, ec, dc, song, { hiddenChords: hs }).v, 'other chords keep their diagram');
+    eq(_.planDiagrams([_.diagramItem(0, gc, dc, song, { hiddenChords: hs }), _.diagramItem(200, ec, dc, song, { hiddenChords: hs })], 30, 698, 4).map(p => p.i), [1], 'planDiagrams: only the visible chord is planned');
+    const all = new Set(R.diagramChords(song, {}).map(c => c.key));
+    eq(_.diagramRowExtra(ms, dc, song, { chordStyle: 'diagram', view: 'staff', hiddenChords: all }), 0, 'every chord of the row hidden: no diagram band (the row keeps its normal height)');
+    ok(_.diagramRowExtra(ms, dc, song, { chordStyle: 'diagram', view: 'staff', hiddenChords: hs }) > 0, 'some still visible: the band stays');
+    const keys = R.diagramChords(song, {}).map(c => c.key);
+    ok(keys[0] === 'G' && new Set(keys).size === keys.length, 'the panel lists distinct chords in order of appearance', keys.join(','));
+    const chips = _.chordBandBlock(song, dc, { chordBand: true, hiddenChords: hs }, 'staff')._chordBand.chips.map(c => c.key);
+    ok(chips.length === keys.length - 1 && !chips.includes('G'), '本首和弦圖: hidden chords leave the band', chips.join(','));
+    eq(_.chordBandBlock(song, dc, { chordBand: true, hiddenChords: all }, 'staff'), null, '本首和弦圖: all hidden → no band at all');
+  }
 };

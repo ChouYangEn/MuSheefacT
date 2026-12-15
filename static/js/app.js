@@ -13,7 +13,7 @@
   const NEW_SONG = 'mst: 2\ntitle: 新歌\nkey: C\ntime: 4/4\ntempo: 80\n\n[Verse]\n| [C] 1 2 3 4 | [G] 5 - - 0 |\nw: 一二三四 五\n';
   const EMBED = document.getElementById('mst-embedded');
 
-  const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', chordBand: false, fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'raise', jianpuDo: 'movable', pages: [], layouts: { version: 1, layouts: [] }, activeLayout: null, layoutsUnsaved: false, dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
+  const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', chordBand: false, hiddenChords: new Set(), fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'raise', jianpuDo: 'movable', pages: [], layouts: { version: 1, layouts: [] }, activeLayout: null, layoutsUnsaved: false, dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
   /* 純享 (focus) mode: full-screen practice, see the ---------- focus ---------- section */
   const FOCUS = { on: false, fs: false, fit: 'width', follow: true, followT: null, idleT: null, cue: null, boxes: null, top: false };
   const el = {
@@ -81,7 +81,7 @@
   /** the options the page is rendered with (renderNow and the layout tools' off-screen trial render use the same) */
   function renderOpts() {
     const pat = (state.view === 'chords' || state.view === 'arp') ? viewPattern() : (state.view === 'tab' || state.view === 'bass' || state.view === 'pianofull') ? null : (state.practice && state.patternOnScore ? currentPattern() : null);
-    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, chordBand: state.chordBand, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: 'source', layout: activePreset() || undefined, densities: densityValues(), chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined, diagramSize: CFG && CFG.render ? CFG.render.staff_diagram_size : undefined };
+    return { view: state.view, key: state.key || null, capo: state.capo, capoMode: state.capoMode, chordStyle: state.chordStyle, chordBand: state.chordBand, hiddenChords: state.hiddenChords, diagrams: state.fingerStyle === 'diagram', digits: state.fingerStyle === 'digits', fingers: state.fingers, showLyrics: state.lyrics, pattern: pat, staffScale: state.density, perLine: 'source', layout: activePreset() || undefined, densities: densityValues(), chartStyle: state.chartStyle, jianpuDo: state.jianpuDo, linePattern: linePatternFor, tieReach: CFG && CFG.render ? CFG.render.tie_reach : undefined, diagramSize: CFG && CFG.render ? CFG.render.staff_diagram_size : undefined };
   }
   /** the 密度 menu's fixed levels, roomy → tight (縮成一頁 searches them in this order) */
   function densityValues() { return Array.from($('#selDensity').options).map(o => +o.value).filter(v => v > 0).sort((a, b) => b - a); }
@@ -726,6 +726,7 @@
     const od = el.selChordStyle.querySelector('option[value="diagram"]');
     // 本首和弦圖: one diagram band on the first page; 五線譜 / 簡易和弦五線譜 / 簡譜 with chords in the song (the guitar views have diagrams already)
     $('#optChordBandWrap').style.display = (state.view === 'staff' || state.view === 'piano' || state.view === 'jianpu') && songHasChords(state.song) ? '' : 'none';
+    updateChordPick();
     if (od) { const dv = state.view === 'staff' || state.view === 'jianpu' || state.view === 'piano'; od.hidden = !dv; od.disabled = !dv; }
   }
   // 簡譜 digits are scale degrees of the key shown (1=do … 5=sol … 7=ti); they never change with transposition or capo.
@@ -763,6 +764,43 @@
   // 本首和弦圖 is remembered in this browser (localStorage 'mst.chordBand'); default off
   state.chordBand = lsGet('mst.chordBand') === '1'; el.optChordBand.checked = state.chordBand;
   el.optChordBand.addEventListener('change', () => { state.chordBand = el.optChordBand.checked; lsSet('mst.chordBand', state.chordBand ? '1' : '0'); renderNow(); });
+  /* 選和弦圖 panel: which chords get a guitar diagram. Session only (state.hiddenChords, keyed by the shape name shown on
+     the score, cleared when another song is opened, never stored); the chord names stay. Everything drawn — the screen,
+     PNG, PDF, the print — follows it. */
+  var CHORD_PICK_VIEWS = ['staff', 'piano', 'jianpu', 'chords', 'arp', 'tab'];
+  var cpSig = '';
+  function updateChordPick() {
+    const wrap = $('#menuChordPick');
+    const show = !!state.song && CHORD_PICK_VIEWS.includes(state.view) && songHasChords(state.song);
+    wrap.hidden = !show;
+    if (!show) { cpSig = ''; return; }
+    const list = R.diagramChords(state.song, renderOpts());
+    const hid = list.filter(c => state.hiddenChords.has(c.key)).length;
+    $('#btnChordPick').textContent = (hid ? `和弦圖 ${list.length - hid}/${list.length}` : '選和弦圖') + ' ▾';
+    const sig = list.map(c => c.key + '=' + c.label).join('|');
+    const box = $('#cpList');
+    if (sig !== cpSig) {           // rebuild only when the song's chords changed (keeps the panel steady while ticking boxes)
+      cpSig = sig; box.innerHTML = '';
+      list.forEach(c => {
+        const lab = document.createElement('label'); lab.className = 'cp-chip';
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.key = c.key;
+        lab.appendChild(cb); lab.appendChild(document.createTextNode(c.label)); box.appendChild(lab);
+      });
+    }
+    box.querySelectorAll('input').forEach(cb => { cb.checked = !state.hiddenChords.has(cb.dataset.key); cb.parentNode.classList.toggle('off', !cb.checked); });
+    const guitarViews = state.view === 'chords' || state.view === 'arp' || state.view === 'tab';   // those draw diagrams by 按法, the others by 和弦顯示 / 本首和弦圖
+    const diagOn = guitarViews ? state.fingerStyle === 'diagram' : (state.chordBand || state.chordStyle === 'diagram');
+    $('#cpNote').textContent = diagOn ? '只影響按法圖；和弦名稱照樣顯示。換歌或重開會還原成全部顯示。'
+      : '現在沒有畫按法圖：選「和弦名＋按法圖」或勾「本首和弦圖」之後，這裡的選擇才看得到。';
+  }
+  $('#menuChordPick .dd').addEventListener('click', e => e.stopPropagation());   // ticking a box keeps the panel open
+  $('#cpList').addEventListener('change', e => {
+    const cb = e.target.closest('input[data-key]'); if (!cb) return;
+    if (cb.checked) state.hiddenChords.delete(cb.dataset.key); else state.hiddenChords.add(cb.dataset.key);
+    renderNow();
+  });
+  $('#cpAll').addEventListener('click', () => { state.hiddenChords.clear(); renderNow(); });
+  $('#cpNone').addEventListener('click', () => { R.diagramChords(state.song, renderOpts()).forEach(c => state.hiddenChords.add(c.key)); renderNow(); });
   el.optLyrics.addEventListener('change', () => { state.lyrics = el.optLyrics.checked; renderNow(); });
   el.selZoom.addEventListener('change', () => { state.zoom = el.selZoom.value; applyZoom(); });
   // 密度: the display density of 原稿排版, or (a preset is active) that preset's density — an undoable preset change
@@ -810,7 +848,7 @@
   }
   /** open text in the editor; applies the file's v2 display hints (views, capo-mode, transpose-display) */
   function openSongText(text, view) {
-    el.editor.value = text; state.libId = null; state.verified = null; state.savedText = null; state.key = ''; state.capo = 0; el.selCapo.value = '0'; state.sourceImages = [];
+    el.editor.value = text; state.libId = null; state.verified = null; state.savedText = null; state.hiddenChords.clear(); state.key = ''; state.capo = 0; el.selCapo.value = '0'; state.sourceImages = [];
     setLayoutsFrom(null, null);
     resetSongUndo();
     let hint = null;

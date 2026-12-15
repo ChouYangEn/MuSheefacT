@@ -272,7 +272,7 @@
             ch._pos = { page: pageIdx, x: cx + H.PAGE.mx, y: pageY + H.PAGE.mt + labelRow + PIANO.chordY };
             lastChordRight = cx + H.chordText(over, cx, PIANO.chordY, label, { halo: true });
             dirOcc.push({ x0: cx, x1: lastChordRight, row: 0 });
-            if (diagRow) diagItems.push(H.diagramItem(cx, ch, dc, song));
+            if (diagRow) diagItems.push(H.diagramItem(cx, ch, dc, song, opts));
           });
           H.drawDirections(over, H.placeDirections(m.directions.map(d => d.kind === 'dynamic' ? Object.assign({}, d, { kind: 'text' }) : d), m._x, m._x + m._w, t => xOfTick(m, t), dirOcc, (d, ds) => ds.size, 'staff'), PIANO.chordY, 13);
           if (m.volta) {

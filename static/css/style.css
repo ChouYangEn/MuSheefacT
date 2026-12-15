@@ -120,6 +120,13 @@ textarea#editor{flex:1;border:none;resize:none;padding:10px 12px;font-family:var
 .dd button:hover{background:var(--panel-2)}
 .dd .dd-title{font-size:11px;color:var(--ink-soft);padding:6px 10px 2px}
 .dd hr{border:none;border-top:1px solid var(--line);margin:4px 0}
+.menu .dd.chord-pick{left:0;right:auto;min-width:260px;max-width:min(420px,92vw);padding:8px 10px}
+.chord-pick .cp-acts{display:flex;gap:6px;margin:4px 0 8px}
+.chord-pick .cp-acts button{width:auto;display:inline-block;padding:4px 10px;border:1px solid var(--line-strong)}
+.chord-pick .cp-list{display:flex;flex-wrap:wrap;gap:6px}
+.chord-pick .cp-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px 3px 6px;border:1px solid var(--line-strong);border-radius:999px;cursor:pointer;font-weight:700;user-select:none}
+.chord-pick .cp-chip.off{opacity:.5;text-decoration:line-through}
+.chord-pick .note{margin:8px 2px 0;font-size:12px}
 .modal-bg{position:fixed;inset:0;background:rgba(20,16,10,.5);display:none;align-items:center;justify-content:center;z-index:100;padding:12px}
 .modal-bg.open{display:flex}
 .modal{background:var(--panel);border-radius:14px;width:min(760px,100%);max-height:92vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
