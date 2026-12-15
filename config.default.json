@@ -117,6 +117,9 @@
     "section_names": ["前奏", "主歌", "導歌", "副歌", "橋段", "間奏", "尾奏", "Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Tag", "Outro"]
   },
   "export": {
+    "png": {
+      "scale": 6
+    },
     "midi": {
       "ppq": 480,
       "melody_channel": 0,

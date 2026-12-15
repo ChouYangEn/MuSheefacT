@@ -273,6 +273,7 @@ def public_subset(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
         "render": cfg.get("render", {}),
         "vendor": cfg.get("vendor", {}),
         "practice": cfg.get("practice", {}),
+        "export": {"png": cfg.get("export", {}).get("png", {})},
         "update": {"check": bool(cfg.get("update", {}).get("check", True)), "repo": cfg.get("update", {}).get("repo", "")},
         "ai": {"provider": ai.get("provider"), "model": ai.get("model", {}), "ocr": {"mode": ai.get("ocr", {}).get("mode"),
                                                                            "concurrency": ai.get("ocr", {}).get("concurrency", 2)}},

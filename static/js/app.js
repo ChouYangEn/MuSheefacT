@@ -931,24 +931,44 @@
   }
   function pageCanvas(svg, scale) { return S.rasterize(svg, scale, '#fff'); }
   function canvasToBlob(c) { return new Promise(r => c.toBlob(r, 'image/png')); }
+  const PNG_MAX_SIDE = 32000, PNG_MAX_PIXELS = 150e6;
+  const pngScale = () => { const v = +(CFG && CFG.export && CFG.export.png && CFG.export.png.scale); return v >= 1 && v <= 10 ? v : 6; };
+  /** SVG pages stacked into one PNG -> { blob, scale }. Browsers cap the canvas size (phones far lower than
+   *  desktops), so the scale starts within the limits above and steps down until the browser accepts it. */
+  async function renderPng(svgs) {
+    const size = (s, side) => parseFloat(s.getAttribute(side)) || s.viewBox.baseVal[side];
+    const w = Math.max(...svgs.map(s => size(s, 'width'))), h = svgs.reduce((a, s) => a + size(s, 'height'), 0);
+    let scale = Math.min(pngScale(), PNG_MAX_SIDE / h, PNG_MAX_SIDE / w, Math.sqrt(PNG_MAX_PIXELS / (w * h)));
+    for (; scale >= 0.5; scale *= 0.75) {
+      try {
+        const out = document.createElement('canvas'); out.width = Math.round(w * scale); out.height = Math.round(h * scale);
+        const ctx = out.getContext('2d'); let y = 0;
+        for (const s of svgs) { const c = pageCanvas(s, scale); ctx.drawImage(c, 0, y); y += c.height; c.width = c.height = 0; }
+        const blob = await canvasToBlob(out);
+        out.width = out.height = 0;
+        if (blob) return { blob, scale };
+      } catch (e) { console.warn(e); }
+    }
+    throw new Error('圖片太大，瀏覽器畫不出來');
+  }
+  async function savePng(svgs, filename) {
+    try {
+      const { blob, scale } = await renderPng(svgs);
+      const ok = await saveBlob(blob, filename);
+      if (ok && scale < pngScale() - 0.01) toast(`已下載 ${filename}（圖太大，解析度自動降為 ${scale.toFixed(1)} 倍）`, 4000);
+      return ok;
+    } catch (e) { toast('匯出失敗：' + e.message); return false; }
+  }
   async function exportPngPages() {
     if (!state.pages.length) return;
     const base = safeName(state.song.meta.title) + (state.key ? '_' + state.key : '') + '_' + state.view;
     for (let i = 0; i < state.pages.length; i++) {
-      const c = pageCanvas(state.pages[i], 3);
-      const blob = await canvasToBlob(c);
-      const ok = await saveBlob(blob, `${base}${state.pages.length > 1 ? '_p' + (i + 1) : ''}.png`, c.toDataURL('image/png'));
-      if (!ok) break;
+      if (!await savePng([state.pages[i]], `${base}${state.pages.length > 1 ? '_p' + (i + 1) : ''}.png`)) break;
     }
   }
   async function exportPngLong() {
     if (!state.pages.length) return;
-    const scale = 3;
-    const cs = state.pages.map(p => pageCanvas(p, scale));
-    const out = document.createElement('canvas'); out.width = cs[0].width; out.height = cs.reduce((a, c) => a + c.height, 0);
-    const ctx = out.getContext('2d'); let y = 0; cs.forEach(c => { ctx.drawImage(c, 0, y); y += c.height; });
-    const blob = await canvasToBlob(out);
-    await saveBlob(blob, safeName(state.song.meta.title) + '_' + state.view + '_long.png', out.toDataURL('image/png'));
+    await savePng(state.pages, safeName(state.song.meta.title) + '_' + state.view + '_long.png');
   }
   // tag strings are assembled at runtime so that this source never contains them literally
   const EMB_OPEN = '<scr' + 'ipt id="mst-embedded" type="text/plain">';
