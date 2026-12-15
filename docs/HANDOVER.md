@@ -371,6 +371,12 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 
 QA（headless Chromium，曲庫「你的创造」）：五線譜按法圖全部畫出；純享速度框輸入／滾輪／Esc；移調＋Capo＋保持原調音高＋套用到文字＋重開的譜頭與播放調；段落加入→改名→▶→移到→拿掉→Ctrl+Z；♩240 兩小節循環：預備拍→m1→m2→結尾 4 拍→預備拍→m1。無頭環境沒有聲音，節拍器聲沒有實際聽過。
 
+### 6.20 PNG 超高清與「選和弦圖」panel（2026-12-15，0.3.4，尚未 release）
+
+1. **PNG 匯出 6 倍**（`app.js renderPng / savePng`，`config export.png.scale`，預設 6；原本固定 3）：每頁 4764×6738（約 576 dpi）。瀏覽器的 canvas 有上限（單邊約 32k px，手機更小），所以倍率先壓在 `PNG_MAX_SIDE`／`PNG_MAX_PIXELS` 內，`toBlob` 還是回 null 就逐步降倍率，並用 toast 告知；多頁長圖因此頁數多時會自動降倍率。`public_subset` 現在多給網頁 `export.png`。PDF 沒動（仍是 2.5 倍 JPEG 0.92）。
+2. **選和弦圖 panel**（工具列「選和弦圖 ▾」，`app.js updateChordPick`；`render.js diagramHidden / diagramChords`，`opts.hiddenChords` ＝ 被關掉的 `dc.labelRaw` 名稱 Set）：勾掉的和弦不畫按法圖——行內按法圖、本首和弦圖、吉他譜（流水）、本曲和弦都跟著；和弦名稱照樣顯示。**只存在這個分頁的記憶體**（`state.hiddenChords`），不寫 localStorage／檔案，開另一首歌（`openSongText`）就清掉，所以沒有 migration。以「畫出來的指型名」為鍵：移調後同一個指型仍是隱藏的。整行／整段的和弦全關掉時不留按法圖的高度。
+3. 驗證：`tests/js/diagrams.js` 加了 panel 的單元測試；headless Edge 實測匯出尺寸（單頁 4764×6738、2 頁長圖 4764×13476、9 頁長圖自動降到 3.2 倍並提示）與 panel（勾掉 G、C → 18 → 7 張；全部隱藏 → 0；全部顯示 → 18；吉他譜同理；換歌還原）。
+
 ## 7. 下一步建議
 
 1. 用真實的掃描／照片樂譜跑 mst-ocr skill，以 `scripts/compare_mst.py` 計分；修渲染器的長音中和弦位置與密集圓滑線（§6.7）。
