@@ -365,7 +365,7 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 
 1. **按法圖每個和弦都畫**（`render.js planDiagrams`）：原本「同一行同一和弦只畫第一次、太近就跳過」讓一行只剩一張圖。現在只跳過緊接著重複的同一和弦（G | G）；太擠時按法圖保持順序往旁邊挪（≤14px），還不夠就整行縮小（30 → 20px，每次 2px），最小尺寸時任何放得下的挪動都接受；真的放不下才退回「每個和弦一次」再退回「跳過重疊的」。`data/chords.json` 加 `7b9` 可移動指型。
 2. **純享速度可直接輸入**：`#fcBpm` 改成數字框（Enter／離開套用、滾輪 ±1／Shift ±5、Esc 還原且不離開純享、輸入時控制列不自動隱藏）。
-3. **移調只剩一個規則**：拿掉「換指型／升音高」選單。**譜面調**（select、−／+）＝譜上顯示的調，譜和聲音一起動；**Capo**＝譜不變（和弦就是按的指型），聲音升高；實際聽到＝譜面調＋Capo（`app.js soundKeyName`）。Capo 選項寫「2（實際 E）」、旁邊膠囊「原調 D → 實際 E」、譜頭 `Key: D → E   Capo 2（按 D 指型）`（簡譜：`Capo 2：按 C 指型，實際音高 1=D（原調…）`）；「保持原調音高」把譜面調設成原調−Capo。播放中改 Capo 會從目前小節用新調接著播。開檔：`capo: N`＋`capo-mode: raise` → 譜面調＝key、Capo N；預設 shape → 譜面調＝key−N、Capo N（聽起來是 key）。「套用到文字」寫出譜面調的文字＋`capo: N`＋`capo-mode: raise`，重開一樣。`buildTimeline(opts.capoInKey)` 讓檔案自己的 raise capo 不會被加兩次（不影響 Python 比對）。renderer 的 `capoMode: 'shape'` 仍支援（舊呼叫、測試）。
+3. **移調只剩一個規則**：拿掉「換指型／升音高」選單。**譜面調**（select、−／+）＝譜上顯示的調，譜和聲音一起動；**Capo**＝譜不變（和弦就是按的指型），聲音升高；實際聽到＝譜面調＋Capo（`app.js soundKeyName`）。**0.3.5 起 shape 模式整個移除、「保持原調音高」按鈕拿掉，見 §6.21；本段以下關於 shape／保持原調音高的描述已過時。**Capo 選項寫「2（實際 E）」、旁邊膠囊「原調 D → 實際 E」、譜頭 `Key: D → E   Capo 2（按 D 指型）`（簡譜：`Capo 2：按 C 指型，實際音高 1=D（原調…）`）；「保持原調音高」把譜面調設成原調−Capo。播放中改 Capo 會從目前小節用新調接著播。開檔：`capo: N`＋`capo-mode: raise` → 譜面調＝key、Capo N；預設 shape → 譜面調＝key−N、Capo N（聽起來是 key）。「套用到文字」寫出譜面調的文字＋`capo: N`＋`capo-mode: raise`，重開一樣。`buildTimeline(opts.capoInKey)` 讓檔案自己的 raise capo 不會被加兩次（不影響 Python 比對）。renderer 的 `capoMode: 'shape'` 仍支援（舊呼叫、測試）。
 4. **段落標題可以加、改名、移動、拿掉**（`static/js/sections.js`，純函式；`tests/js/sections.js`）：點小節 →「🏷 從這裡開始新段落」（名稱框＋常用名稱，`config editor.section_names`），需要時用 `MstReflow.splitAt` 從那裡分行（歌詞、v2、tab、鎖定編號跟著走）再插 `[名稱]`；點譜上的段落標題 → 改名（`>>` 引用跟著改）、◀ ▶ 提早／延後一小節、「📍 移到…」再點任一小節、「✕ 拿掉標題」。每個結果重新解析，音符／歌詞／和弦（不分段落）和播放時間軸（`MstPractice.buildTimeline`）都要一樣，否則拒絕——段落開頭在播放器裡也是反覆起點，所以 `|: … :|` 中間、`×2`、`@key／@time`、被 `>>` 引用的段落不能這樣改（訊息會說）。標籤在所有視圖帶 `data-sec-ln`（`ctx.sectionSrc`）；`reflow.js` 重新被頁面載入。限制：移走後留下的小節自成一行（不自動併回）。另修：點選的文字在編輯框下面時，編輯框捲動會把譜上的工具列立刻關掉。
 5. **結尾留白＋重播預備拍**（`practice.js tailSecs / scheduleTail / countInFrom`）：範圍結束在歌曲結尾時，最後的和弦繼續響、節拍器多數 N 拍（無／4／8／16，預設 8＝`config practice.tail_beats`，記在 `mst.tailBeats`，湊整小節），游標停在最後一小節；循環時每次重播前打一小節預備拍（勾「預備拍」時），游標先回到開頭。不循環時也等留白結束才停（以前會切掉最後一個和弦）。
 
@@ -376,6 +376,12 @@ QA（headless Chromium，曲庫「你的创造」）：五線譜按法圖全部�
 1. **PNG 匯出 6 倍**（`app.js renderPng / savePng`，`config export.png.scale`，預設 6；原本固定 3）：每頁 4764×6738（約 576 dpi）。瀏覽器的 canvas 有上限（單邊約 32k px，手機更小），所以倍率先壓在 `PNG_MAX_SIDE`／`PNG_MAX_PIXELS` 內，`toBlob` 還是回 null 就逐步降倍率，並用 toast 告知；多頁長圖因此頁數多時會自動降倍率。`public_subset` 現在多給網頁 `export.png`。PDF 沒動（仍是 2.5 倍 JPEG 0.92）。
 2. **選和弦圖 panel**（工具列「選和弦圖 ▾」，`app.js updateChordPick`；`render.js diagramHidden / diagramChords`，`opts.hiddenChords` ＝ 被關掉的 `dc.labelRaw` 名稱 Set）：勾掉的和弦不畫按法圖——行內按法圖、本首和弦圖、吉他譜（流水）、本曲和弦都跟著；和弦名稱照樣顯示。**只存在這個分頁的記憶體**（`state.hiddenChords`），不寫 localStorage／檔案，開另一首歌（`openSongText`）就清掉，所以沒有 migration。以「畫出來的指型名」為鍵：移調後同一個指型仍是隱藏的。整行／整段的和弦全關掉時不留按法圖的高度。
 3. 驗證：`tests/js/diagrams.js` 加了 panel 的單元測試；headless Edge 實測匯出尺寸（單頁 4764×6738、2 頁長圖 4764×13476、9 頁長圖自動降到 3.2 倍並提示）與 panel（勾掉 G、C → 18 → 7 張；全部隱藏 → 0；全部顯示 → 18；吉他譜同理；換歌還原）。
+
+### 6.21 房子延伸到 :|、Capo 只剩一條規則（2026-12-18，0.3.5）
+
+1. **反覆房子**（`extend_voltas` / `extendVoltas`，兩個 parser 的 finalize）：`<1.>` 只寫在房子第一小節，沒有自己的 `:|` 時自動延伸到下一個 `:|`（遇到另一個房號、`|:`、`||`、`|]` 就不延伸）。補上的小節有 `voltaAuto`（serializer 不寫回）；和前一小節同房號且前一小節沒收尾的有 `voltaCont`（五線譜／簡譜／鋼琴／和弦譜畫成同一個房子，不再畫鉤和數字）。最後一房有多小節 → 每小節寫同一個 `<2.>`。
+2. **Capo 唯一規則**：譜上和弦＝寫的＝手按的；聽到＝譜面調＋capo。`capo-mode` 不再讀取（`render.js displayCtx` 的 raise 一律為真、`capoRaise`／`capo_raise` 不看 mode、parser 的 `capoMode` 固定 `'raise'`）；「保持原調音高」按鈕移除（它會改譜面調）。
+3. **Migration**：`migrate_capo_text`（`mst/parser.py`）／`P.migrateCapoText`：有 `capo-mode` 行就刪掉；值不是 raise（舊 shape）且有 capo N → 整份 `transpose_text(-N)`，聽起來不變。App 開檔時（`openSongText`，含瀏覽器曲庫）與 `export_html.prepare_text` 會套用；`mst validate` 對 `capo-mode` 給警告。測試：`tests/test_timeline_midi.py`、`tests/js/run.js`「endings + capo rule」。
 
 ## 7. 下一步建議
 
