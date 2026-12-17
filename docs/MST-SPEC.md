@@ -65,7 +65,7 @@ w: 清晨的風吹過窗前，
 | `mood` | 表情術語 | `mood: 充滿盼望地` |
 | `composer` / `lyricist` / `arranger` | 作曲／作詞／編曲 | |
 | `scripture` / `copyright` / `source` / `album` / `ccli` / `lang` | 經文、版權、來源、專輯、CCLI、歌詞語言 | |
-| `capo` | 原譜標示的 Capo 格數 | `capo: 2` |
+| `capo` | Capo 格數。**唯一規則**：`key:` 與和弦＝譜上寫的、手按的；聽到的聲音＝key＋capo（例 `key: C` `capo: 2` → 按 C 指型，聽起來 D） | `capo: 2` |
 | `chord` | 自訂指法（可多行）：`名稱 = 六弦格數(低→高, x=不彈) [f=指法] [b=起始格]` | `chord: Bm7 = x24232 f=x13121` |
 | `strum` | 刷法：`D`下 `U`上 `B`根音 `b`第二低音 `X`切音 `-`不彈；8 格=8 beat、16 格=16 beat | `strum: B-DU-UDU` |
 | `arp` | 分散指法：`T`拇指根音 `t`第二低音 `1 2 3`=第 3、2、1 弦 `P`=T+3 同時 `-`不撥 | `arp: T1213121` |
@@ -79,7 +79,7 @@ w: 清晨的風吹過窗前，
 | `views` | 建議的預設譜型清單（第一個是開檔預設）。值：`staff` `jianpu` `chart` `arp` `piano` `tab` `pianofull` `bass` | `views: staff, jianpu` |
 | `instrument` | 預設撥弦樂器：`guitar`（預設）`ukulele` `bass` | `instrument: ukulele` |
 | `tuning` | 弦的音名，低→高；決定 TAB 弦數與 `chord:` 指法的弦數 | `tuning: D A D G A D`、`tuning: G4 C4 E4 A4` |
-| `capo-mode` | Capo 語意：`shape`（換指型，音高不變；預設）或 `raise`（指型不變，整首升高） | `capo-mode: raise` |
+| `capo-mode` | **已停用**（不再讀取）。舊檔的 `capo-mode: shape` 在 App 開啟時自動轉換：整份往下移 capo 格、刪掉這行，聽起來不變 | — |
 | `swing` | 播放用：八分音符搖擺比例 0–1（0.5 = 直） | `swing: 0.67` |
 | `transpose-display` | 顯示用預設移調（半音數；不改檔案內容） | `transpose-display: -2` |
 | `tags` | 逗號分隔標籤（曲庫搜尋） | `tags: 敬拜, 慢歌` |
@@ -146,7 +146,7 @@ w: 清晨的風吹過窗前，
 | `[G]` `[A/C#]` `[Em7(C)]` `[N.C.]` | 和弦，放在它落下的音前面。`(C)` = 原譜另一版本的替代寫法。`N.C.` 無和弦 |
 | `[(G)]` **(v2)** | 可省略的和弦（括號顯示；播放時照彈） |
 | `<Fine>` `<D.S.>` `<D.C.>` `<D.S. al Fine>` `<D.S. al Coda>` `<To Coda>` `<Coda>` `<Segno>` `<To Chorus>` `<rit.>` `<a tempo>` | 指示文字。播放器認得前 9 個（結構記號），其餘只顯示 |
-| `<1.>` `<2.>` `<1.2.>` | 反覆房號，放該小節第一個音前 |
+| `<1.>` `<2.>` `<1.2.>` | 反覆房號，放在房子第一小節的第一個音前。**沒寫 `:|` 的房子自動延伸到下一個 `:|`**（第一房通常有好幾小節，只寫一次）；最後一房若有多小節，在每小節都寫同一個 `<2.>`，會畫成一個房子 |
 | `<2/4>` `<3/4>` `<6/8>` | 中途換拍號 |
 | `<8va>` `<8vb>` … `<loco>` | 八度線；音符寫**實際發聲**音高 |
 | `<p>` `<mp>` `<mf>` `<f>` `<ff>` `<cresc>` `<dim>` **(v2)** | 力度；顯示＋播放力度 |
@@ -275,7 +275,7 @@ Note {kind:'note'|'rest'|'slash'|'x', degree, acc, oct, head, ext, dots, undersc
 - 每一行輸出都在行尾加 `# @src image=<第幾張> line=<第幾行>`；不確定處照舊用 `# ? 原因`（兩者可並存：`# ? 原因 @src image=1 line=2`）。
 - 第一行輸出 `mst: 2`。
 - 看到明寫 TAB → 用 `tab:` 行；看到鋼琴左手 → `lh:`；看到和聲聲部 → `v2:`。看不到就不要編。
-- 吉他譜頂部有 Capo 標示 → `capo:`；有「原調 X 調／彈 Y 調」字樣 → `key:` 寫**實際音高調**、`capo:` 寫格數、`capo-mode: shape`。
+- 吉他譜頂部有 Capo 標示 → `capo:`。`key:` 與和弦**照譜上寫的（手按的指型）**，聲音自動＝key＋capo；不要寫 `capo-mode`。
 - 每小節拍數加總必須等於拍號（弱起首尾小節除外）；輸出前自我檢查一次並修正，不要留下拍數錯誤讓人工收。
 
 寫譜／修譜（AI 由 CLI 呼叫）：只回傳 ```mst 圍欄內的完整檔案；保留所有 `# ✓` 鎖定行原文不動；對修改過的行加 `# @ai` 註解。

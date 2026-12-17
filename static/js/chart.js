@@ -100,7 +100,7 @@
         if (d.kind === 'breath') S.text(g, inf.xOf(d.tick) - 4, rowTop - 2, ds.text, { size: 13, weight: 'bold', family: S.FONT_SERIF });
       });
       H.drawDirections(g, H.placeDirections(m.directions.map(d => d.kind === 'dynamic' ? Object.assign({}, d, { kind: 'text' }) : d), x0, x1, inf.xOf, dirOcc, (d, ds) => ds.size, 'chart'), chordY, 12);
-      if (m.volta) { const y = rowTop - 12; S.line(g, x0 + 2, y, x0 + 2, y + 8); S.line(g, x0 + 2, y, x1 - 2, y); if (m.barEnd === ':|' || m.barEnd === '||') S.line(g, x1 - 2, y, x1 - 2, y + 8); S.text(g, x0 + 6, y + 7, m.volta, { size: 10, weight: 'bold' }); }
+      if (m.volta) { const y = rowTop - 12; if (!m.voltaCont) S.line(g, x0 + 2, y, x0 + 2, y + 8); S.line(g, m.voltaCont ? x0 : x0 + 2, y, x1 - 2, y); if (m.barEnd === ':|' || m.barEnd === '||') S.line(g, x1 - 2, y, x1 - 2, y + 8); if (!m.voltaCont) S.text(g, x0 + 6, y + 7, m.volta, { size: 10, weight: 'bold' }); }
       // lyrics on their beats; underline where a chord lands (the familiar chord-chart cue)
       m.notes.forEach(n => {
         const nx = inf.xOf(n.tick);

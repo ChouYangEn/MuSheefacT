@@ -278,9 +278,9 @@
           if (m.volta) {
             const y = topY - 12;
             const x0 = m._x + (mi === 0 ? m._stave.getNoteStartX() * k - m._x - 10 : 2), x1 = m._x + m._w - 2;
-            S.line(over, x0, y, x0, y + 10); S.line(over, x0, y, x1, y);
+            if (!m.voltaCont) S.line(over, x0, y, x0, y + 10); S.line(over, m.voltaCont && mi > 0 ? m._x : x0, y, x1, y);
             if (m.barEnd === ':|' || m.barEnd === '||' || m.barEnd === '|]') S.line(over, x1, y, x1, y + 10);
-            S.text(over, x0 + 4, y + 9, m.volta, { size: 10, weight: 'bold' });
+            if (!m.voltaCont) S.text(over, x0 + 4, y + 9, m.volta, { size: 10, weight: 'bold' });
           }
           m._box = { page: pageIdx, x0: m._x + H.PAGE.mx, x1: m._x + m._w + H.PAGE.mx, top: pageY + H.PAGE.mt + labelRow + 2, bottom: pageY + H.PAGE.mt + h - 2, view: 'piano' };
           // lyrics: under the melody note itself when the melody is drawn, else by tick

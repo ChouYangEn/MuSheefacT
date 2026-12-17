@@ -173,7 +173,7 @@ section('MST v2 features');
     eq(s.format, 2, 'mst: 2 → format 2');
     eq(s.views, ['staff', 'chords'], 'views (chart → chords alias)');
     eq(s.tuning, ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'], 'tuning');
-    eq([s.capoMode, s.swing, s.tags, s.meta.id], ['shape', 0.5, ['民謠', '慢歌'], 'morning-path-v2'], 'capo-mode / swing / tags / id');
+    eq([s.capoMode, s.swing, s.tags, s.meta.id], ['raise', 0.5, ['民謠', '慢歌'], 'morning-path-v2'], 'capo-mode / swing / tags / id');
     eq(s.meta.chords['@uke'].G.frets, '0232', 'chord: … @uke');
     eq(s.sections.map(x => x.name), ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], 'sections');
     eq(s.sections[0].attrs, { view: 'arp' }, 'section @view');
@@ -222,7 +222,17 @@ section('MST v2 features');
 }
 
 /* ---------------- practice timeline (refs, repeats, tempo map) ---------------- */
-section('practice timeline');
+section('endings + capo rule');
+  {
+    const s = P.parse("time: 4/4\n[A]\n|: 1 1 1 1 | <1.> 2 2 2 2 | 3 3 3 3 | 4 4 4 4 :| <2.> 5 5 5 5 | <2.> 6 6 6 6 | 7 7 7 7 |]\n");
+    const ms = s.sections[0].lines[0].measures;
+    eq(ms.map(m => m.volta || null), [null, '1.', '1.', '1.', '2.', '2.', null], 'first ending runs to its :|');
+    eq(ms.map(m => !!m.voltaCont), [false, false, true, true, false, true, false], 'continuation measures draw one bracket');
+    const mc = P.migrateCapoText('key: E\ncapo: 2\ncapo-mode: shape\n| [E] 1 - [B7] 5 - |\n');
+    ok(mc.changed && /key: D/.test(mc.text) && /\[D\]/.test(mc.text) && /\[A7\]/.test(mc.text) && !/capo-mode/.test(mc.text), 'old capo-mode: shape → written in the shape key', mc.text);
+    eq(P.migrateCapoText(mc.text).changed, false, 'capo migration is idempotent');
+  }
+  section('practice timeline');
 try {
   const G2 = loadModules(['theory.js', 'parser.js', 'patterns.js', 'chords.js', 'practice.js']);
   G2.MstTheory.load(readJson('theory')); G2.MstPatterns.load(readJson('patterns')); G2.MstChords.load(readJson('chords'));

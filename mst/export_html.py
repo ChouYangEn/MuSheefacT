@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config, datafiles
-from .parser import parse, transpose_text
+from .parser import migrate_capo_text, parse, transpose_text
 from .serializer import set_header
 
 SCRIPT_END = "</scr" + "ipt>"
@@ -38,6 +38,7 @@ def check_key(key: str | None) -> str | None:
 
 
 def prepare_text(text: str, key: str | None = None, capo: int | None = None) -> str:
+    text = migrate_capo_text(text)[0]
     if key:
         from . import theory as T
         semis = T.key_distance(parse(text)["key"], T.parse_key(check_key(key)))

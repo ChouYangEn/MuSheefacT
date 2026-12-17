@@ -450,7 +450,7 @@
     song.instrument = (song.meta.instrument || 'guitar').toLowerCase();
     if (song.instrument === 'uke') song.instrument = 'ukulele';
     song.tuning = song.meta.tuning && song.meta.tuning.length ? song.meta.tuning.slice() : null;
-    song.capoMode = song.meta['capo-mode'] === 'raise' ? 'raise' : 'shape';
+    song.capoMode = 'raise'; // one capo rule: the chords on the score are what you press, you hear key + capo
     song.swing = song.meta.swing != null ? song.meta.swing : null;
     song.tags = (song.meta.tags || []).slice();
     song.transposeDisplay = song.meta['transpose-display'] || 0;
@@ -751,7 +751,28 @@
         else if (line.v2) assignLyrics(line.v2, warn);
       }
     }
+    extendVoltas(allMs);
     song.measureTicks = measureTicks(song.time);
+  }
+
+  /** An ending bracket written once (<1.> on its first measure) covers every measure up to its :| — the filled-in
+   *  measures get volta + voltaAuto (not written back). voltaCont: the previous measure carries the same, still-open
+   *  ending → one bracket (no new hook or number); so a last ending written <2.> on two measures draws as one. */
+  function extendVoltas(ms) {
+    const REP = [':|', ':|:'], HARD = ['||', '|]'];
+    ms.forEach((m, i) => {
+      if (!m.volta || m.voltaAuto || REP.includes(m.barEnd) || HARD.includes(m.barEnd)) return;
+      for (let j = i + 1; j < ms.length; j++) {
+        const n = ms[j];
+        if (n.volta || n.barStart === '|:') break;
+        if (REP.includes(n.barEnd)) { for (let k = i + 1; k <= j; k++) { ms[k].volta = m.volta; ms[k].voltaAuto = true; } break; }
+        if (HARD.includes(n.barEnd)) break;
+      }
+    });
+    for (let i = 1; i < ms.length; i++) {
+      const a = ms[i - 1], b = ms[i];
+      if (b.volta && a.volta === b.volta && !REP.includes(a.barEnd) && !HARD.includes(a.barEnd)) b.voltaCont = true;
+    }
   }
 
   function fmtBeats(ticks) { const b = ticks / Q; return Number.isInteger(b) ? String(b) : b.toFixed(2).replace(/0+$/, ''); }
@@ -776,6 +797,21 @@
   }
 
   /** Transpose the .mst text itself (key: line and all [chords]) */
+  /** Old `capo-mode: shape` → the one capo rule (the chords on the score are what you press; you hear key + capo).
+   *  A shape file wrote key / chords in the sounding key and showed them capo lower; the same music is now written
+   *  in the shape key (text transposed down by the capo), so it still sounds the same. Any capo-mode line is dropped
+   *  (no longer read). Mirrors mst/parser.py migrate_capo_text. → {text, changed} */
+  function migrateCapoText(text) {
+    const re = /^\s*capo-mode\s*:\s*(\S*)\s*(?:\n|$)/m;
+    const mm = re.exec(text || '');
+    if (!mm) return { text, changed: false };
+    let out = text.replace(new RegExp(re.source, 'gm'), '');
+    const cm = /^\s*capo\s*:\s*(\d+)\s*$/m.exec(out);
+    const n = cm ? parseInt(cm[1], 10) : 0;
+    if (mm[1].trim().toLowerCase() !== 'raise' && n) out = transposeText(out, -n);
+    return { text: out, changed: true };
+  }
+
   function transposeText(text, semis) {
     const km = /^(\s*key\s*:\s*)(\S+)/m.exec(text);
     const key = T.parseKey(km ? km[2] : 'C');
@@ -800,6 +836,6 @@
   /** `[Chorus x2 @key=E]` alone on a line (a trailing `# comment` is ignored) — same rule as the parser */
   function isSectionHeader(line) { return /^\s*\[[^\[\]|]+\]\s*$/.test(splitComment(line).body); }
 
-  global.MstParser = { parse, splitLyrics, tokenizeMelody, splitComment, transposeText, isSectionHeader, Q, measureTicks, parseTime, headTicks, parseSectionHead, chordTokenInfo, parseStacked, parseTabLine, classifyDirection, commentTags };
+  global.MstParser = { parse, splitLyrics, tokenizeMelody, splitComment, transposeText, migrateCapoText, isSectionHeader, Q, measureTicks, parseTime, headTicks, parseSectionHead, chordTokenInfo, parseStacked, parseTabLine, classifyDirection, commentTags };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.MstParser;

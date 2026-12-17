@@ -1193,7 +1193,37 @@ def finalize(song: Song, warn: Warn) -> None:
         assign_lyrics(line, warn)
         for v in line.get("voices", {}).values():
             assign_lyrics(v, warn)
+    extend_voltas(all_ms)
     song["measureTicks"] = measure_ticks(song["time"])
+
+
+_REPEAT_ENDS = (":|", ":|:")
+_HARD_ENDS = ("||", "|]")
+
+
+def extend_voltas(ms: list) -> None:
+    """An ending bracket written once (``<1.>`` on its first measure) covers every measure up to its ``:|``.
+
+    The filled-in measures get ``volta`` + ``voltaAuto`` (the serializer does not write them back). A measure whose
+    previous measure carries the same, still-open ending gets ``voltaCont`` (one bracket: no new hook or number), so
+    a last ending written ``<2.>`` on two measures draws as one bracket."""
+    for i, m in enumerate(ms):
+        if not m.get("volta") or m.get("voltaAuto") or m.get("barEnd") in _REPEAT_ENDS + _HARD_ENDS:
+            continue
+        for j in range(i + 1, len(ms)):
+            n = ms[j]
+            if n.get("volta") or n.get("barStart") == "|:":
+                break
+            if n.get("barEnd") in _REPEAT_ENDS:
+                for k in range(i + 1, j + 1):
+                    ms[k]["volta"], ms[k]["voltaAuto"] = m["volta"], True
+                break
+            if n.get("barEnd") in _HARD_ENDS:
+                break
+    for i in range(1, len(ms)):
+        a, b = ms[i - 1], ms[i]
+        if b.get("volta") and a.get("volta") == b["volta"] and a.get("barEnd") not in _REPEAT_ENDS + _HARD_ENDS:
+            b["voltaCont"] = True
 
 
 def fmt_beats(ticks: float) -> str:
@@ -1259,6 +1289,27 @@ _SEC_KEY_RE = re.compile(r"(@key=)([^\s\]]+)")
 def is_section_header(line: str) -> bool:
     """``[Chorus x2 @key=E]`` alone on a line (a trailing ``# comment`` is ignored)."""
     return bool(SECTION_LINE_RE.match(split_comment(line)["body"]))
+
+
+_CAPO_LINE = re.compile(r"^\s*capo\s*:\s*(\d+)\s*$", re.M)
+_CAPO_MODE_LINE = re.compile(r"^\s*capo-mode\s*:\s*(\S*)\s*(?:\n|$)", re.M)
+
+
+def migrate_capo_text(text: str) -> tuple[str, bool]:
+    """Old ``capo-mode: shape`` → the one capo rule (the chords on the score are what you press; you hear key + capo).
+
+    A shape file wrote ``key:`` / chords in the sounding key and showed them ``capo`` lower; the same music is now
+    written in the shape key (text transposed down by the capo), so it still sounds the same. Any ``capo-mode`` line
+    is dropped (the header is no longer read). Returns (text, changed)."""
+    mm = _CAPO_MODE_LINE.search(text or "")
+    if not mm:
+        return text, False
+    out = _CAPO_MODE_LINE.sub("", text)
+    cm = _CAPO_LINE.search(out)
+    n = int(cm.group(1)) if cm else 0
+    if mm.group(1).strip().lower() != "raise" and n:
+        out = transpose_text(out, -n)
+    return out, True
 
 
 def transpose_text(text: str, semis: int) -> str:

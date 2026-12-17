@@ -76,7 +76,7 @@ def _measure_elements(mm: dict[str, Any]) -> list[dict[str, Any]]:
         pos = (src["a"] + pos_adj) if isinstance(src, dict) and src.get("a") is not None else None
         els.append({"text": text, "pos": pos, "tick": tick, "rank": rank})
 
-    if mm.get("volta"):
+    if mm.get("volta") and not mm.get("voltaAuto"):
         add(f"<{mm['volta']}>", mm.get("voltaSrc"), 0, -3)
     for mk in mm.get("marks") or []:
         add(f"<{mk['text']}>", mk.get("src"), mk.get("tick", 0), -2)

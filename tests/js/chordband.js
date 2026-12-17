@@ -40,7 +40,7 @@ module.exports = function chordBandTests(h) {
     const up = _.collectBandChords(song, dcOf({ key: 'A' })).map(c => c.key);
     ok(up[0] === 'A', 'transposed to A: first chord shown is A', up.join(' '));
     const cp = _.collectBandChords(song, dcOf({ capo: 2, capoMode: 'shape' })).map(c => c.key);
-    ok(cp[0] === 'F' || cp[0] === 'F' + '', 'capo 2 (shape mode): shapes are shown, G → F', cp.join(' '));
+    ok(cp[0] === 'G', 'capo 2: the chords stay as written (G), whatever capoMode says', cp.join(' '));
     const cl = P.parse('key: C\ntime: 4/4\n\n[A]\n[C]hello [G]world [C]again\n');
     const cc = _.collectBandChords(cl, R.displayCtx(cl, {}));
     eq(cc.map(c => c.key), ['C', 'G'], 'chord-over-lyric lines are collected too');

@@ -41,7 +41,8 @@ module.exports = function diagramTests(h) {
     // capo 2 (換指型): the shape the guitar views draw (G → F shape); 實際音高 keeps the written chord
     const shape = R.displayCtx(song, { capo: 2, capoMode: 'shape' }), raise = R.displayCtx(song, { capo: 2, capoMode: 'raise' });
     eq(fr(_.chordDiagramVoicing(by('G').parsed, shape, song).v), fr(C.voicing(shape.labelRaw(by('G').parsed))), 'capo 2 換指型: same voicing as the guitar views');
-    eq(shape.labelRaw(by('G').parsed), 'F', 'capo 2 換指型: G is played as an F shape');
+    eq(shape.labelRaw(by('G').parsed), 'G', 'capo 2: G stays G (no shape mode any more)');
+    eq(shape.soundKey.name, 'A', 'capo 2 on G: you hear A');
     eq(fr(_.chordDiagramVoicing(by('G').parsed, raise, song).v), fr(C.voicing('G')), 'capo 2 實際音高: the written G');
     const up = R.displayCtx(song, { key: 'A' });
     eq(fr(_.chordDiagramVoicing(by('G').parsed, up, song).v), fr(C.voicing('A')), 'transposed to A: G → A diagram');

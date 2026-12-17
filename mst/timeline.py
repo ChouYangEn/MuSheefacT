@@ -173,7 +173,7 @@ def build_timeline(song: Song, key: str | None = None, repeats: bool = True, str
     """Timeline: played measures with absolute ticks, melody notes, chord events, beats, pattern slots.
 
     Per section: melody degrees follow the section ``@key`` (moved with the playback key),
-    ``capo-mode: raise`` adds the capo (section ``@capo`` or header) to every pitch, and
+    the capo (section ``@capo`` or header) is added to every pitch, and
     ``swing`` (section ``@swing`` or header) delays off-beat eighths.
     """
     k = T.parse_key(key) if key else song["key"]
@@ -277,9 +277,8 @@ def _played_measure(m: dict[str, Any], o: dict[str, int], tick: int, carry: Any,
 
 
 def capo_raise(song: Song, si: int) -> int:
-    """Semitones ``capo-mode: raise`` adds to playback (section ``@capo`` overrides the header ``capo``)."""
-    if str(song["meta"].get("capo-mode") or "").strip().lower() != "raise":
-        return 0
+    """Semitones a capo adds to playback: the chords are what you press, you hear them ``capo`` higher
+    (section ``@capo`` overrides the header ``capo``)."""
     c = (song["sections"][si].get("attrs") or {}).get("capo") if 0 <= si < len(song["sections"]) else None
     return c if isinstance(c, int) else int(song["meta"].get("capo") or 0)
 

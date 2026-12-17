@@ -63,16 +63,14 @@
   function shownKeyName() { return state.key || (state.song ? state.song.key.name : 'C'); }
   /** capo options say what each fret sounds like; the chip says what you hear; 保持原調音高 when a capo moved it */
   function syncKeyUi() {
-    const info = $('#keyInfo'), keep = $('#btnKeepPitch');
-    if (!state.song) { info.textContent = ''; keep.hidden = true; return; }
+    const info = $('#keyInfo');
+    if (!state.song) { info.textContent = ''; return; }
     const shown = T.parseKey(shownKeyName()), orig = state.song.key.name;
     Array.from(el.selCapo.options).forEach(o => { const c = +o.value; o.textContent = c ? `${c}（實際 ${T.prettyChordName(T.transposeKey(shown, c).name)}）` : '無'; });
     el.selCapo.value = String(state.capo);
     const snd = soundKeyName(), changed = snd !== orig;
     info.textContent = changed ? `原調 ${T.prettyChordName(orig)} → 實際 ${T.prettyChordName(snd)}` : `實際 ${T.prettyChordName(snd)}（原調）`;
     info.classList.toggle('changed', changed);
-    keep.hidden = !(state.capo && changed);
-    if (!keep.hidden) keep.textContent = `保持原調音高（按 ${T.prettyChordName(T.transposeKey(state.song.key, -state.capo).name)} 指型）`;
   }
 
   /* ---------- parse + render ---------- */
@@ -743,13 +741,6 @@
     fillKeySelect(); renderNow(); hintJianpuDo();
   }
   el.selCapo.addEventListener('change', () => { state.capo = +el.selCapo.value; syncKeyUi(); renderNow(); hintJianpuDo(); if (PR.player.running) restartForKey(); });
-  // 保持原調音高: keep the capo, move 譜面調 down by it, so the song sounds in its original key again (E, capo 2 → D shapes)
-  $('#btnKeepPitch').addEventListener('click', () => {
-    if (!state.song || !state.capo) return;
-    const nk = T.transposeKey(state.song.key, -state.capo).name;
-    state.key = nk === state.song.key.name ? '' : nk;
-    fillKeySelect(); renderNow(); if (PR.player.running) restartForKey();
-  });
   /** the sound key changed while playing: carry on from the current measure in the new key */
   function restartForKey() {
     const c = PR.currentTick(); const t = c && !c.countIn ? c.tick : null;
@@ -818,10 +809,10 @@
     const capo = state.capo, fileCapo = state.song.meta.capo || 0;
     if (!semis && capo === fileCapo) { toast('目前沒有移調或 Capo，文字不需要變更'); return; }
     state.dirtyApply = el.editor.value;
-    // the text becomes the score as shown: key + chords in 譜面調; a capo is kept as `capo: N` + `capo-mode: raise`
+    // the text becomes the score as shown: key + chords in 譜面調; a capo is kept as `capo: N` (you hear 譜面調 + N)
     let txt = semis ? P.transposeText(el.editor.value, semis) : el.editor.value;
     txt = txt.replace(/^capo-mode\s*:.*\r?\n?/m, '').replace(/^capo\s*:.*\r?\n?/m, '');
-    if (capo) txt = txt.replace(/^(\s*key\s*:.*)$/m, `$1\ncapo: ${capo}\ncapo-mode: raise`);
+    if (capo) txt = txt.replace(/^(\s*key\s*:.*)$/m, `$1\ncapo: ${capo}`);
     toast(capo ? `已寫入：key ${T.prettyChordName(shownKeyName())}（和弦照這個調按）、capo: ${capo}，聽起來 ${T.prettyChordName(soundKeyName())}` : `已把移調寫進文字：key ${T.prettyChordName(shownKeyName())}`, 3500);
     el.editor.value = txt;
     state.key = ''; el.selCapo.value = String(capo);
@@ -846,8 +837,9 @@
     if (window.MstEdit && window.MstEdit.resetUndo) window.MstEdit.resetUndo();
     if (state.chordOverride) { state.chordOverride = null; if (PR.player.running) PR.stop(); }
   }
-  /** open text in the editor; applies the file's v2 display hints (views, capo-mode, transpose-display) */
+  /** open text in the editor; applies the file's v2 display hints (views, capo, transpose-display); an old capo-mode: shape text is converted first */
   function openSongText(text, view) {
+    { const mc = P.migrateCapoText(text); if (mc.changed) { text = mc.text; toast('舊的 capo-mode 已轉成新規則：和弦照譜顯示、聲音 = 譜面調 + Capo（記得存檔）', 4000); } }
     el.editor.value = text; state.libId = null; state.verified = null; state.savedText = null; state.hiddenChords.clear(); state.key = ''; state.capo = 0; el.selCapo.value = '0'; state.sourceImages = [];
     setLayoutsFrom(null, null);
     resetSongUndo();
@@ -855,13 +847,9 @@
     try { hint = P.parse(text); } catch (e) { hint = null; }
     if (hint) {
       if (hint.transposeDisplay) state.key = T.transposeKey(hint.key, hint.transposeDisplay).name;
-      // `capo: N` in the file: raise → the chords are the shapes (譜面調 = key) and it sounds N higher; shape (default) →
-      // key is the sounding key, so 譜面調 = key − N (the shapes) and with the capo it sounds in key
+      // `capo: N` in the file: the chords are what you press (譜面調 = key), it sounds N higher
       const fc = hint.meta.capo || 0;
-      if (fc > 0 && fc <= 9) {
-        state.capo = fc;
-        if (hint.capoMode !== 'raise') { const nk = T.transposeKey(state.key ? T.parseKey(state.key) : hint.key, -fc).name; state.key = nk === hint.key.name ? '' : nk; }
-      }
+      if (fc > 0 && fc <= 9) state.capo = fc;
       if (!view && hint.views && hint.views.length) view = hint.views[0];
       state.song = hint;
     }

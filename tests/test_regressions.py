@@ -151,8 +151,8 @@ def test_section_key_capo_raise_swing_playback():
     assert _midis("key: C\n\n[A]\n| 1 - - - |\n\n[B @key=E]\n| 1 - - - |\n", key="D") == [62, 66]
     tl = build_timeline(parse("key: C\ncapo: 2\ncapo-mode: raise\n| [C] 1 - - - |\n"))
     assert tl["played"][0]["notes"][0]["midi"] == 62 and tl["played"][0]["chords"][0]["name"] == "D"
-    tl = build_timeline(parse("key: C\ncapo: 2\n| [C] 1 - - - |\n"))  # shape mode: pitch unchanged
-    assert tl["played"][0]["notes"][0]["midi"] == 60 and tl["played"][0]["chords"][0]["name"] == "C"
+    tl = build_timeline(parse("key: C\ncapo: 2\n| [C] 1 - - - |\n"))  # one rule: no capo-mode needed, it sounds 2 higher
+    assert tl["played"][0]["notes"][0]["midi"] == 62 and tl["played"][0]["chords"][0]["name"] == "D"
     tl = build_timeline(parse("key: C\nswing: 0.75\n| 1_ 2_ 3 4_ 5_ 6 |\n"))
     assert [(n["tick"], n["dur"]) for n in tl["played"][0]["notes"]] == [(0, 36), (36, 12), (48, 48), (96, 36), (132, 12), (144, 48)]
     tl = build_timeline(parse("key: C\nswing: 0.75\n\n[A @swing=0.5]\n| 1_ 2_ 3 4 5 |\n"))

@@ -16,7 +16,7 @@
     const toKey = opts.key ? (secKey ? T.transposeKey(secKey, T.keyDistance(song.key, T.parseKey(opts.key))) : T.parseKey(opts.key)) : fromKey;
     const semis = T.keyDistance(fromKey, toKey);
     const capo = opts.capo || 0;
-    const raise = !!(capo && opts.capoMode === 'raise'); // capo raises the pitch: written chords/notes stay, sound goes up
+    const raise = !!capo; // the one capo rule: written chords/notes stay (what you press), the sound goes up by the capo
     const shapeKey = capo && !raise ? T.transposeKey(toKey, -capo) : toKey;
     const soundKey = raise ? T.transposeKey(toKey, capo) : toKey;
     // jianpu digit basis: 'movable' 首調 (relative to the displayed key, digits as written) | 'fixedC' 固定調 1=C | 'fixedOrig' 1=原調
@@ -1060,9 +1060,9 @@
           if (m.volta) {
             const y = staveY - 14;
             const x0 = m._x + (mi === 0 ? m._stave.getNoteStartX() * k - m._x - 10 : 2), x1 = m._x + m._w - 2;
-            S.line(over, x0, y, x0, y + 10); S.line(over, x0, y, x1, y);
+            if (!m.voltaCont) S.line(over, x0, y, x0, y + 10); S.line(over, m.voltaCont && mi > 0 ? m._x : x0, y, x1, y);
             if (m.barEnd === ':|' || m.barEnd === '||' || m.barEnd === '|]') S.line(over, x1, y, x1, y + 10);
-            S.text(over, x0 + 4, y + 9, m.volta, { size: 10, weight: 'bold' });
+            if (!m.voltaCont) S.text(over, x0 + 4, y + 9, m.volta, { size: 10, weight: 'bold' });
           }
           if (patRow) drawPatternRow(over, [m], lyricY - patRow - 2, opts.pattern, (mm, t) => xOfTick(mm, t) + 5.5 * k, song);
           m._box = { page: pageIdx, x0: m._x + PAGE.mx + (mi === 0 ? 0 : 0), x1: m._x + m._w + PAGE.mx, top: pageY + PAGE.mt + top + 2, bottom: pageY + PAGE.mt + h - 2, view: 'staff' }; // below the diagram band: the margin marks (✓) keep their place above the chord names
@@ -1359,9 +1359,9 @@
           });
           if (m.volta) {
             const y = base - 26;
-            S.line(g, x0 + 2, y, x0 + 2, y + 9); S.line(g, x0 + 2, y, x1 - 2, y);
+            if (!m.voltaCont) S.line(g, x0 + 2, y, x0 + 2, y + 9); S.line(g, m.voltaCont ? x0 : x0 + 2, y, x1 - 2, y);
             if (m.barEnd === ':|' || m.barEnd === '||') S.line(g, x1 - 2, y, x1 - 2, y + 9);
-            S.text(g, x0 + 6, y + 8, m.volta, { size: 10, weight: 'bold' });
+            if (!m.voltaCont) S.text(g, x0 + 6, y + 8, m.volta, { size: 10, weight: 'bold' });
           }
           if (patRow) drawPatternRow(g, [m], lyricY0 - patRow - 1, opts.pattern, jxOfTick, song);
           // lyrics

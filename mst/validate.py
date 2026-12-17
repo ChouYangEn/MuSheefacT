@@ -133,8 +133,9 @@ def check_header(song: Song) -> list[dict[str, Any]]:
         out.append(_issue(1, "warning", "key_invalid", f"key: {key_raw} 看不懂，當作 C"))
     if meta.get("time") and not re.match(r"^\s*\d+\s*/\s*\d+\s*$", meta["time"]):
         out.append(_issue(1, "warning", "time_invalid", f"time: {meta['time']} 看不懂，當作 4/4"))
-    if meta.get("capo-mode") and meta["capo-mode"] not in ("shape", "raise"):
-        out.append(_issue(1, "warning", "capo_mode", f"capo-mode 只能是 shape 或 raise：{meta['capo-mode']}"))
+    if meta.get("capo-mode"):
+        out.append(_issue(1, "warning", "capo_mode", "capo-mode 已停用：和弦照譜寫、聲音 = key + capo；"
+                          "舊的 capo-mode: shape 檔在 App 開啟時會自動轉換（或刪掉這行並把譜移到指型的調）"))
     for v in meta.get("views") or []:
         if v not in VIEWS:
             out.append(_issue(1, "warning", "view_unknown", f"views: 不認得的譜型「{v}」"))

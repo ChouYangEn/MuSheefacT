@@ -148,9 +148,8 @@
     return [midiOf(n, key)];
   }
 
-  /** Semitones `capo-mode: raise` adds to playback (section @capo overrides the header capo) */
+  /** Semitones a capo adds to playback: the chords are what you press, you hear them capo higher (section @capo overrides the header capo) */
   function capoRaise(song, si) {
-    if (String(song.meta['capo-mode'] || '').trim().toLowerCase() !== 'raise') return 0;
     const sec = song.sections[si];
     const c = sec && sec.attrs ? sec.attrs.capo : null;
     return Number.isInteger(c) ? c : (parseInt(song.meta.capo, 10) || 0);
