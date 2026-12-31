@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MuSheefacT 說明首頁</title>
+<title>MuSheefacT 完整介紹</title>
 <meta name="claude:search" content="MuSheefacT 樂譜工作台的使用說明：用真實的介面截圖一步步介紹開始畫面、讀圖佇列（圖片轉 .mst）、驗證、練習、移調與 Capo、和弦替代、曲庫與匯出，最後附 MST 格式速查、CLI 指令與架構。外觀是左側目錄、右側長頁的手冊風格，截圖上有編號標記、點圖可放大。別名：使用手冊、操作教學、mst 格式說明。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -118,6 +118,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
     <li class="grp">檢查與練習</li>
     <li><a href="#verify">驗證</a></li>
     <li><a href="#capo">移調與 Capo</a></li>
+    <li><a href="#edit-key">用熟悉的調改和弦</a></li>
     <li><a href="#new033">0.3.3 新功能</a></li>
     <li><a href="#practice">練習</a></li>
     <li><a href="#subst">和弦替代</a></li>
@@ -134,7 +135,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 <main>
   <h1>把一張譜拍下來，變成一份能移調、能播放、能印好幾種版本的文字。</h1>
   <p class="lede">MuSheefacT 是在你自己電腦上執行的樂譜工作台。核心是 <b>MST</b> 純文字格式：同一份 <code>.mst</code> 可以畫成五線譜、簡譜、吉他和弦譜、分散和弦 TAB 等譜型，也可以交給 AI 從圖片讀出來，再由你逐小節確認。這一頁用真實的介面截圖說明每個地方怎麼用；截圖上的編號對應下面的說明，點圖可以放大。</p>
-  <p class="note"><b>適用版本：多數截圖是 0.3.0 的畫面；「移調與 Capo」已更新到 0.3.3。</b>0.3.1～0.3.2 新增的功能還沒寫進這份手冊，更新中：和弦按法圖（五線譜、簡譜、簡易和弦五線譜）、「本首和弦圖」、Coda／Segno 記號，以及排版方案、歌曲包 <code>.mstz</code>、純享模式的詳細畫面說明。這些功能在<a href="https://github.com/ChouYangEn/MuSheefacT/releases/latest">最新版的更新說明</a>裡有簡介。Windows 也可以直接下載安裝檔，不必用下面的 <code>run.bat</code>，詳見<a href="https://claude.ai/artifact/UavQG1rokdGtBg6VzcZRQ5">介紹頁</a>。</p>
+  <p class="note"><b>適用版本：多數截圖是 0.3.0 的畫面；「移調與 Capo」的說明已更新到 0.3.6。</b>0.3.1～0.3.2 新增的功能還沒寫進這份手冊，更新中：和弦按法圖（五線譜、簡譜、簡易和弦五線譜）、「本首和弦圖」、Coda／Segno 記號，以及排版方案、歌曲包 <code>.mstz</code>、純享模式的詳細畫面說明。這些功能在<a href="https://github.com/ChouYangEn/MuSheefacT/releases/latest">最新版的更新說明</a>裡有簡介。Windows 也可以直接<a href="https://github.com/ChouYangEn/MuSheefacT/releases/latest/download/MuSheefacT-Setup.exe">下載安裝檔</a>，不必用下面的 <code>run.bat</code>，詳見<a href="https://claude.ai/artifact/UavQG1rokdGtBg6VzcZRQ5">介紹頁</a>。</p>
   <p class="note">怎麼啟動：雙擊專案裡的 <code>run.bat</code>（第一次會自動建立環境），瀏覽器會打開 <code>http://127.0.0.1:5002</code>。截圖裡的歌是原創示範曲，讀圖佇列裡的頁面是示意圖。</p>
 
   <h2 id="quick">快速上手：從圖片到能練習的譜</h2>
@@ -202,6 +203,7 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 
   <h2 id="queue">讀圖佇列：一次放很多首、很多頁</h2>
   <p>從開始畫面或「匯入 → 讀圖」打開。把圖片拖進來，它會依檔名分組：「歌名 1.png、歌名 2.png」或「song_p1、song_p2」算同一首並照頁碼排好；沒有頁碼的每張各自一首。</p>
+  <p class="note"><b>第一次讀圖前：</b>安裝 <a href="https://claude.com/claude-code">Claude Code</a>，開一次 <code>claude</code> 用自己的帳號登入，再重開 MuSheefacT。讀圖元件（ClaudeLogin）從 0.3.6 起已經包在 Windows 安裝檔裡，不用另外裝；從原始碼執行的話，還要裝 <code>requirements-ai.txt</code>。</p>
   <figure class="shot"><div class="frame"><div class="pic"><button class="zoom" type="button"><img src="img/queue.jpg" alt="讀圖佇列：上方拖放區，下面每首歌一張卡片，卡片裡有編號頁面縮圖與按鈕，底部是辨識設定與開始辨識" width="1200" height="1035" loading="lazy"></button>
     <span class="mk" style="left:2.4%;top:10.5%">1</span><span class="mk" style="left:7.2%;top:27.8%">2</span><span class="mk" style="left:7.6%;top:52%">3</span><span class="mk" style="left:23.6%;top:52%">4</span><span class="mk" style="left:81%;top:27.8%">5</span><span class="mk" style="left:2%;top:83.3%">6</span><span class="mk" style="left:2%;top:97.4%">7</span><span class="mk" style="left:89.4%;top:4%">8</span></div></div>
     <figcaption>六張圖分成三首：兩頁、三頁和一頁。頁面縮圖是示意圖。</figcaption></figure>
@@ -265,14 +267,22 @@ footer{margin-top:60px;padding-top:14px;border-top:1px solid var(--rule);color:v
 
   <h2 id="capo">移調與 Capo</h2>
   <p>旋律用首調級數記，所以換調只是改一個設定。工具列只要決定兩件事：<b>譜要顯示什麼調</b>、<b>Capo 夾第幾格</b>。</p>
-  <figure class="shot"><div class="frame"><div class="pic"><button class="zoom" type="button"><img src="img/capo.jpg" alt="譜面調選 A、Capo 夾 2：工具列標示原調 G → 實際 B，譜頭寫 Key: G → B Capo 2（按 A 指型）" width="1820" height="507" loading="lazy"></button></div></div></figure>
+  <figure class="shot"><div class="frame"><div class="pic"><button class="zoom" type="button"><img src="img/capo.jpg" alt="譜面調選 A、Capo 夾 2：工具列標示原調 G → 實際 B，譜頭寫 Key: G → B Capo 2（按 A 指型）" width="1820" height="507" loading="lazy"></button></div></div>
+    <figcaption>截圖是 0.3.3 的畫面；裡面 Capo 右邊的「保持原調音高」按鈕現在已經沒有了。</figcaption></figure>
   <ul>
     <li><b>譜面調</b>（旁邊的 −／＋ 一次半音）：譜和聲音一起移。</li>
-    <li><b>Capo</b>：譜上的指型不變，聲音自動升高；選單直接寫出實際音高（例如「2（實際 B）」）。</li>
+    <li><b>Capo</b>：譜上寫什麼和弦就按什麼，聽到的調＝譜面調＋Capo；選單直接寫出實際音高（例如譜面調 A 夾 2，是「2（實際 B）」）。</li>
     <li>聲音和原調不同時，工具列和譜頭都會寫出「原調 → 實際調」，印出來也看得懂。</li>
-    <li><b>保持原調音高</b>：想夾 Capo 但唱原來的調，按一下就換成對應的指型（例如 G 調夾 2，改按 F 指型）。</li>
   </ul>
   <p>移調只影響畫面；確定要改，按工具列的「套用到文字」，會改寫左邊文字（可以復原）。</p>
+  <h3 id="edit-key">用熟悉的調改和弦</h3>
+  <p>譜是 A 調、你只熟 C 調，也可以照 C 調來改和弦：</p>
+  <ul>
+    <li>把<b>譜面調</b>切到 C，點譜上的和弦，編輯框就用 C 調顯示，也照 C 調輸入。</li>
+    <li>框旁邊會即時寫出換回原稿的調是什麼，例如打 <code>Am7</code>，顯示「＝原稿 A 調 F♯m7」。按「套用」存進文字的是原稿的調。</li>
+    <li>改完把譜面調切回 A，就看到換好的和弦；切到其他調也一樣跟著換。</li>
+  </ul>
+  <p>左邊的文字和「和弦替代」視窗仍然用原稿的調。</p>
 
   <h2 id="new033">0.3.3 的其他新功能</h2>
   <ul>

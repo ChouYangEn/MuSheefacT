@@ -447,6 +447,7 @@ footer a { color: var(--muted); }
       <p>移調、換譜型、播放練習、匯出，全部從同一份文字來。</p>
       <ul>
         <li><span><b>移調、Capo</b>（改譜面調，譜和聲音一起移；夾 Capo 聲音自動升高）、和弦名／羅馬級數／數字級數、每行幾小節。</span></li>
+        <li><span><b>用你熟的調改和弦</b>：譜面調切到 C，點和弦照 C 調輸入，旁邊即時顯示換回原調是什麼；切回原調就看到換好的和弦。</span></li>
         <li><span><b>練習播放</b>：節拍器、刷法或分散和弦伴奏、循環段落、預備拍、結尾留白；<b>和弦替代</b>與過渡和弦先試聽再套用。</span></li>
         <li><span><b>段落標籤</b>直接在譜上加、改名、搬位置或拿掉，方便跟主領對流程。</span></li>
         <li><span><b>匯出</b> PNG、PDF、單檔 HTML、<code>.mst</code>、WAV；MIDI 由 CLI 或 API 產生。</span></li>
@@ -555,6 +556,7 @@ footer a { color: var(--muted); }
       <a class="btn primary" href="https://github.com/ChouYangEn/MuSheefacT/releases/latest/download/MuSheefacT-Setup.exe">下載 Windows 安裝檔</a>
     </div>
     <p class="note" style="margin-top:10px">安裝檔沒有數位簽章，Windows 可能跳出 SmartScreen：按「其他資訊」→「仍要執行」。已經裝過舊版的話，直接執行新安裝檔就會在同一個位置更新，曲庫不會動。按上面的按鈕會直接下載最新版；各版本的更新說明和 SHA-256 在<a href="https://github.com/ChouYangEn/MuSheefacT/releases/latest">下載頁</a>。</p>
+    <p class="note" style="margin-top:10px"><b>要讀圖的話</b>：讀圖元件（ClaudeLogin）已經包在安裝檔裡，只要再安裝 <a href="https://claude.com/claude-code">Claude Code</a>，開一次 <code>claude</code> 用自己的帳號登入，重開 MuSheefacT 就能用。</p>
   </div>
   <p class="sub" style="margin:0 0 14px"><b>從原始碼執行：</b></p>
   <ol class="inst">
@@ -595,7 +597,7 @@ python app.py</pre></div>
         <p>終端機印出下面這一行，瀏覽器也自動打開 <code>http://127.0.0.1:5002</code>，就是裝好了。瀏覽器沒開的話，自己貼上網址。要換連接埠用 <code>python app.py --port 5003</code>；關掉伺服器按 <code>Ctrl</code>＋<code>C</code>。</p>
         <div class="cmds">
           <div class="cmd"><div class="cmd-bar"><span>你會看到</span></div>
-<pre>MuSheefacT 0.3.3 → http://127.0.0.1:5002/  （Ctrl+C 結束）</pre></div>
+<pre>MuSheefacT 0.3.6 → http://127.0.0.1:5002/  （Ctrl+C 結束）</pre></div>
         </div>
       </div>
     </li>
@@ -603,7 +605,7 @@ python app.py</pre></div>
       <span class="nh" aria-hidden="true"><i></i><b>4</b></span>
       <div>
         <h3>接上 AI <span class="tag">只有讀圖需要</span></h3>
-        <p>開啟 <code>.mst</code>、手寫、移調、練習、匯出都不需要 AI，可以跳過這一步。預設的 provider 是 <code>claude_login</code>，用你自己的 Claude 登入，不需要另外申請 API key：先安裝 Claude Code 並執行一次 <code>claude</code> 登入，再裝 <code>requirements-ai.txt</code> 裡的套件。</p>
+        <p>開啟 <code>.mst</code>、手寫、移調、練習、匯出都不需要 AI，可以跳過這一步。預設的 provider 是 <code>claude_login</code>，用你自己的 Claude 登入，不需要另外申請 API key：先安裝 Claude Code 並執行一次 <code>claude</code> 登入，再裝 <code>requirements-ai.txt</code> 裡的套件（用安裝檔裝的版本已經內附，只要登入）。</p>
         <div class="cmds">
           <div class="cmd"><div class="cmd-bar"><span>Windows</span><button class="copy" type="button">複製</button></div>
 <pre>.venv\Scripts\pip install -r requirements-ai.txt</pre></div>
@@ -781,7 +783,7 @@ error 0 / warning 0 / info 0
   <div class="rights">
     <div>
       <h3>讀圖需要什麼</h3>
-      <p>需要<b>你自己</b>的 Claude 帳號：安裝 <a href="https://claude.com/claude-code">Claude Code</a> 並登入，帳號與額度都是你自己的，請不要把帳號交給別人。讀圖<b>會消耗你的 Claude 額度</b>，預設用最強的模型，一張圖就可能花不少；單次預算上限預設 0.5 美元（<code>max_budget_usd</code>），想省就在讀圖視窗改選便宜的模型。樂譜圖片會送到 Anthropic 處理；不想上傳就手寫或貼 <code>.mst</code>，其他功能都在本機。</p>
+      <p>需要<b>你自己</b>的 Claude 帳號：安裝 <a href="https://claude.com/claude-code">Claude Code</a> 並登入一次就好（安裝檔已內附讀圖元件；從原始碼執行要再裝 <code>requirements-ai.txt</code>），帳號與額度都是你自己的，請不要把帳號交給別人。讀圖<b>會消耗你的 Claude 額度</b>，預設用最強的模型，一張圖就可能花不少；單次預算上限預設 0.5 美元（<code>max_budget_usd</code>），想省就在讀圖視窗改選便宜的模型。樂譜圖片會送到 Anthropic 處理；不想上傳就手寫或貼 <code>.mst</code>，其他功能都在本機。</p>
     </div>
     <div class="plain">
       <h3>資料放哪裡、怎麼備份</h3>
