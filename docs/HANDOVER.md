@@ -383,6 +383,14 @@ QA（headless Chromium，曲庫「你的创造」）：五線譜按法圖全部�
 2. **Capo 唯一規則**：譜上和弦＝寫的＝手按的；聽到＝譜面調＋capo。`capo-mode` 不再讀取（`render.js displayCtx` 的 raise 一律為真、`capoRaise`／`capo_raise` 不看 mode、parser 的 `capoMode` 固定 `'raise'`）；「保持原調音高」按鈕移除（它會改譜面調）。
 3. **Migration**：`migrate_capo_text`（`mst/parser.py`）／`P.migrateCapoText`：有 `capo-mode` 行就刪掉；值不是 raise（舊 shape）且有 capo N → 整份 `transpose_text(-N)`，聽起來不變。App 開檔時（`openSongText`，含瀏覽器曲庫）與 `export_html.prepare_text` 會套用；`mst validate` 對 `capo-mode` 給警告。測試：`tests/test_timeline_midi.py`、`tests/js/run.js`「endings + capo rule」。
 
+### 6.22 用熟悉的調編輯和弦（2026-12-31，尚未 release）
+
+- 「譜面調」切到哪個調，譜上點和弦的編輯框就用那個調顯示和輸入（`edit.js chordKeys / setShownChord`），寫回文字時換成原稿的調（`theory.js rekeyChordName`）；框旁即時顯示「＝原稿 A 調 F♯m7」。原稿的 `key:` 與格式都沒變，所以沒有 migration。以前編輯框一律用原稿的調，切調後打進去的和弦會存錯。
+- `@key` 段落用自己的調換算（同 `render.js displayCtx`）；看不懂的和弦（如 `am7`）拒絕寫入；沒改就按套用不重寫拼法。加和弦鈕 `[C]` 的預設和弦改成該調主和弦。
+- 限制：左邊文字編輯器與「和弦替代」面板仍是原稿的調；調外和弦換調再換回，同音異名可能變（C 調打 G#dim，回 C 調顯示 A♭dim）。
+- 測試：`tests/js/frontend.js`「rekeyChordName」；headless Edge 實測 A 調（含 `@key=B` 段落、吉他譜行）切 C 調改／加和弦再切回。
+- 安裝版讀圖 503「claude_login 目前無法使用」：`%LOCALAPPDATA%\MuSheefacT\config.local.json` 設 `ai.providers.claude_login.path` 指向本機 ClaudeLogin 即可（或照 packaging.md 裝進 `ai-packages`），重開程式生效。
+
 ## 7. 下一步建議
 
 1. 用真實的掃描／照片樂譜跑 mst-ocr skill，以 `scripts/compare_mst.py` 計分；修渲染器的長音中和弦位置與密集圓滑線（§6.7）。

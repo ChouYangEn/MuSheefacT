@@ -232,6 +232,17 @@ module.exports = async function frontendTests(h) {
     eq(M.run(null).ran.length, 0, 'migrate: no localStorage → nothing, no throw');
   }
 
+  /* ---------------- chords typed in another key are stored in the file's key ---------------- */
+  section('frontend: rekeyChordName (edit chords in the key you know)');
+  {
+    const T = load(['theory.js']).MstTheory, k = T.parseKey, re = (s, a, b) => T.rekeyChordName(s, k(a), k(b));
+    eq(['C', 'Am7', 'F', 'G/B', 'Bb', 'Eb', 'Dm7/G', '(G)', 'C(Am)'].map(s => re(s, 'C', 'A')), ['A', 'F#m7', 'D', 'E/G#', 'G', 'C', 'Bm7/E', '(E)', 'A(F#m)'], 'typed in C → stored in A');
+    eq(['A', 'F#m7', 'D', 'E/G#', 'G', 'C', 'Bm7/E', '(E)', 'A(F#m)'].map(s => re(s, 'A', 'C')), ['C', 'Am7', 'F', 'G/B', 'Bb', 'Eb', 'Dm7/G', '(G)', 'C(Am)'], 'stored in A → shown in C');
+    eq([re('Am', 'Am', 'F#m'), re('E7', 'Am', 'F#m')], ['F#m', 'C#7'], 'minor keys');
+    eq([re('N.C.', 'C', 'A'), re('', 'C', 'A'), re(' A# ', 'A', 'A')], ['N.C.', '', 'A#'], 'N.C. / delete / same key: unchanged');
+    eq([re('am7', 'C', 'A'), re('hello', 'C', 'A')], [null, null], 'unreadable: refused, never stored untransposed');
+  }
+
   /* ---------------- old standalone export still opens ---------------- */
   section('frontend: old standalone .html export');
   {

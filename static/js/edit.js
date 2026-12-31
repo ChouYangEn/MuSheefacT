@@ -705,7 +705,7 @@
   }
   function addChordAt(o) {
     const n = o.n; if (!n.src) return;
-    applyEdits([{ ln: o.line.src, a: n.src.a, b: n.src.a, str: '[C] ' }]);
+    applyEdits([{ ln: o.line.src, a: n.src.a, b: n.src.a, str: '[' + chordKeys(o.line).file.name + '] ' }]); // the key's own chord, ready to be overtyped
     const m = findNote(sel.key); if (!m) return;
     const ci = m.m.chords.findIndex(c => c.tick === m.n.tick);
     if (ci >= 0) select('chord', { ln: o.line.src, mi: sel.key.mi, ci }, { line: m.line, m: m.m, ch: m.m.chords[ci] });
@@ -869,6 +869,20 @@
 
   /* ---------------- chord editing ---------------- */
   function chordSrc(o, k) { return k === 'seg' ? o.seg.src : o.ch.src; }
+  /** the key a line's chords are written in (file) and the key the score shows them in (譜面調; an @key section moves along).
+   *  Chords are shown and typed in `shown`, and always stored in `file` — so any 譜面調 can be used to edit. */
+  function chordKeys(line) {
+    const st = ctx.getState ? ctx.getState() : {};
+    const dc = R.displayCtx(song, { key: st.key || null, capo: st.capo || 0 }, song.sections.find(s => s.lines.includes(line)));
+    return { file: dc.fromKey, shown: dc.toKey, moved: dc.semis !== 0 };
+  }
+  /** store a chord typed in the key the score shows */
+  function setShownChord(o, k, name, keys, curShown) {
+    if (name.trim() === curShown) { hideBar(); return; } // unchanged: keep the file's own spelling
+    const stored = T.rekeyChordName(name, keys.shown, keys.file);
+    if (stored == null) { ctx.toast(`看不懂「${name.trim()}」，沒有寫入（例 G、Am7、D/F#，字母要大寫）`); return; }
+    setChord(o, k, stored);
+  }
   function setChord(o, k, name) {
     const src = chordSrc(o, k); if (!src) return;
     name = name.trim();
@@ -894,15 +908,22 @@
     for (let mi = 0; mi < line.measures.length; mi++) { const mm = line.measures[mi]; const ci = mm.chords.findIndex(c => c.name === ch.name && c.src && Math.abs(c.src.a - (target.src.a + (dir < 0 ? 0 : -text.length))) < 4); if (ci >= 0) { select('chord', { ln: line.src, mi, ci }, { line, m: mm, ch: mm.chords[ci] }, true); return; } }
   }
   function fillChordBar(o, k) {
-    const cur = k === 'seg' ? o.seg.chord : o.ch.name;
-    bar.appendChild(label('和弦'));
+    const keys = chordKeys(o.line), raw = k === 'seg' ? o.seg.chord : o.ch.name;
+    const cur = T.rekeyChordName(raw, keys.file, keys.shown) || raw; // as the score shows it
+    const put = name => setShownChord(o, k, name, keys, cur);
+    bar.appendChild(label(keys.moved ? `和弦（${T.prettyChordName(keys.shown.name)} 調）` : '和弦'));
     const inp = document.createElement('input'); inp.type = 'text'; inp.value = cur; inp.dataset.autofocus = '1'; inp.className = 'ei'; inp.placeholder = '例 G, Am7, D/F#';
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setChord(o, k, inp.value); } if (e.key === 'Escape') hideBar(); e.stopPropagation(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); put(inp.value); } if (e.key === 'Escape') hideBar(); e.stopPropagation(); });
     bar.appendChild(inp);
+    if (keys.moved) { // live: what this becomes in the file's own key
+      const own = label(''); own.dataset.ownKey = '1';
+      const show = () => { const v = T.rekeyChordName(inp.value, keys.shown, keys.file); own.textContent = `＝原稿 ${T.prettyChordName(keys.file.name)} 調 ${v == null ? '？' : T.prettyChordName(v) || '（刪除）'}`; };
+      inp.addEventListener('input', show); show(); bar.appendChild(own);
+    }
     const st = ctx.getState ? ctx.getState() : {};
-    const alts = (global.MstSubst && song) ? global.MstSubst.alternatives(T.parseChord(cur), song.key) : [];
-    if (alts.length) { const sl = document.createElement('select'); sl.className = 'ei'; const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '更好聽的替代…'; sl.appendChild(o0); alts.forEach(a => { const op = document.createElement('option'); op.value = a.name; op.textContent = `${T.prettyChordName(a.name)} — ${a.why}`; sl.appendChild(op); }); sl.addEventListener('change', () => { if (sl.value) setChord(o, k, sl.value); }); bar.appendChild(sl); }
-    const g = group(btn('套用', 'Enter', () => setChord(o, k, inp.value)));
+    const alts = (global.MstSubst && song) ? global.MstSubst.alternatives(T.parseChord(cur), keys.shown) : [];
+    if (alts.length) { const sl = document.createElement('select'); sl.className = 'ei'; const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '更好聽的替代…'; sl.appendChild(o0); alts.forEach(a => { const op = document.createElement('option'); op.value = a.name; op.textContent = `${T.prettyChordName(a.name)} — ${a.why}`; sl.appendChild(op); }); sl.addEventListener('change', () => { if (sl.value) put(sl.value); }); bar.appendChild(sl); }
+    const g = group(btn('套用', 'Enter', () => put(inp.value)));
     if (k === 'chord') { g.appendChild(btn('◀', '移到前一個音', () => moveChord(o, -1))); g.appendChild(btn('▶', '移到後一個音', () => moveChord(o, 1))); }
     g.appendChild(btn('♪', '試聽這個和弦', () => { if (global.MstAudio) { const A = global.MstAudio; A.unlock(); const v = global.MstChords.voicing(T.chordToString(T.parseChord(inp.value || cur))); if (v) { const fr = v.frets.map(f => f < 0 ? null : f + (st.capo || 0)); A.playStrum('D', fr, A.now() + 0.05, true); } } }));
     g.appendChild(btn('✕', '刪除和弦', () => setChord(o, k, ''), 'danger'));

@@ -216,6 +216,18 @@
     return parseKey(name + (key.mode === 'minor' ? 'm' : ''));
   }
 
+  /** A chord name typed or shown in `fromKey`, rewritten for `toKey` (letter-preserving spelling; `(G)` stays optional).
+   *  N.C. / empty and equal keys come back unchanged; null = not readable as a chord, so it cannot be moved. */
+  function rekeyChordName(name, fromKey, toKey) {
+    const s = (name || '').trim(), semis = keyDistance(fromKey, toKey);
+    if (!s || !semis) return s;
+    const om = /^\((.*)\)$/.exec(s), c = parseChord(om ? om[1] : s);
+    if (c.nc) return s;
+    if (c.unparsed || !c.root || (c.alt && c.alt.unparsed)) return null;
+    const out = chordToString(transposeChord(c, semis, toKey, fromKey));
+    return om ? '(' + out + ')' : out;
+  }
+
   /** Semitone distance between keys (a → b), in -6..5 for display but used mod 12 */
   function keyDistance(a, b) { return mod(b.pc - a.pc, 12); }
 
@@ -243,7 +255,7 @@
 
   /** MIDI number of a degree pitch (convenience for stacked notes / players) */
   function degreeMidi(key, degree, acc, oct) { return degreeToPitch(key, degree, acc, oct).midi; }
-  const api = { load, get loaded() { return loaded; }, parseKey, degreeToPitch, degreeMidi, pitchToDegree, parseChord, chordToString, transposeChord, chordToNumeral, prettyChordName, transposeKey, keyDistance, pcToName, mod, KEY_SIG_SHARPS, LETTERS, SHARP_NAMES, FLAT_NAMES, CHORD_INTERVALS, QUALITY_ALIASES, TRANSPOSE_KEY_NAMES, normalizeQuality, chordTones, accValue, accString };
+  const api = { load, get loaded() { return loaded; }, parseKey, degreeToPitch, degreeMidi, pitchToDegree, parseChord, chordToString, transposeChord, chordToNumeral, prettyChordName, transposeKey, rekeyChordName, keyDistance, pcToName, mod, KEY_SIG_SHARPS, LETTERS, SHARP_NAMES, FLAT_NAMES, CHORD_INTERVALS, QUALITY_ALIASES, TRANSPOSE_KEY_NAMES, normalizeQuality, chordTones, accValue, accString };
   global.MstTheory = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.MstTheory;
