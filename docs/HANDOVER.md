@@ -250,7 +250,7 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 
 - **點小節**＝從那小節播（停止中會照「預備拍」數拍；播放中直接跳過去）；小節不在目前「範圍」內就改成全曲並提示。重複段落挑正在播的那一遍或下一遍。命中用 render 留下的 `m._box`，只有和弦的行（chordlyric）用 `PR.locate` 的和弦位置推出格子（`focusBoxes`）。
 - **跟隨**：播放中目前那一行維持在畫面上方 1/5 左右（整頁模式改成翻頁）；手動捲動（滾輪、觸控拖曳、拉捲軸、↑↓/PgUp/PgDn）暫停跟隨，4 秒沒動或再按播放就恢復。目前小節加淡橘色底（`.mst-cursor-bar`，只在純享畫）。
-- **按鍵**（只在純享內、capture 階段攔下，不影響其他模式）：空白鍵 播放／停止、←/→ 上／下一小節（停止時移動起點標記，空白鍵從那裡開始）、↑/↓/PgUp/PgDn 捲動、+/− 速度 ±5、L 循環、M 節拍器、P 寬度／整頁、Esc 或 F 離開；瀏覽器自己退出全螢幕也會離開純享。
+- **按鍵**（只在純享內、capture 階段攔下，不影響其他模式）：空白鍵 播放／停止、←/→ 上／下一小節（停止時移動起點標記，空白鍵從那裡開始）、↑/↓/PgUp/PgDn 捲動、+/− 速度 ±5、L 循環、M 節拍器、P 寬度／整頁、H 左右兩欄（§6.23）、Esc 或 F 離開；瀏覽器自己退出全螢幕也會離開純享。
 - 不能編輯（練習模式本來就不掛點選層）；程式全在 `static/js/app.js` 的「純享」一段（`enterFocus`／`exitFocus`、`MstApp.focus` 供測試讀狀態），樣式在 `style.css` 最後。`startPlayback(fromTick, { countIn })` 多了一個選用參數。
 - 驗過（無頭 Chromium，Amazing Grace／晨光小路／葡萄園）：進出全螢幕、自動隱藏、點小節的起點 tick、播放中跳、跟隨捲動與手動暫停、所有按鍵、離開後設定不變、390px 手機（觸控點小節、點空白切換控制列）、編輯模式點譜照舊開工具列。
 
@@ -405,3 +405,19 @@ QA（headless Chromium，曲庫「你的创造」）：五線譜按法圖全部�
 - 每個邏輯單位一個 commit，訊息格式 `feat(parser): ...` / `docs: ...` / `chore: ...`，結尾 `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`。
 - `config.local.json`、`.venv/`、`.cache/`、`data/library/`、`static/vendor/*.js`、`packaging/_build/`、`packaging/dist/` 不進版控（曲庫預設已不在 repo 裡，見 §6.10；安裝包見 §6.11）。
 - 跨邊界變更（資料格式、API、CLI、設定鍵）先改 `docs/PLAN.md` 再改程式。
+
+### 6.23 換調段落也能接行、純享左右兩欄（2026-12-31，0.3.7）
+
+**接行（`render.js joinFlow`）**
+- 五線譜與簡譜不再因為 `@key` 換調或歌詞段數不同而固定換行（原因 `key` 移除；`rows` 只剩其他視圖）。固定換行只剩：和弦歌詞、說明文字、`>>`、多聲部／TAB／鋼琴譜、`wt:` 之後、歌詞溢出之後。
+- 一行裡可以有好幾個調：`ctx.dcOf(m)` 給每小節自己段落的 `displayCtx`；五線譜在換調的小節畫新調號（含還原記號，`keyChangeSigns`），寬度由 `staffHeadPx` 算，排版判斷和實際繪圖用同一個函式。接在換調段落後面、回到原調的段落，標題補「(Key X)」（簡譜沒有調號可看）。
+- 歌詞列數 `rowVerses`＝這一行裡最多的；`n._lyricPos` 只有自己那行的段數，編輯不會寫到不存在的歌詞行。
+- 已存的方案：有 `breaks` 的（介面建立的都把每一行開頭存下來）行完全不變；只有 `fit`、沒有 `breaks` 的（自動縮成一頁）每次重排，所以會接得更滿。資料格式沒變，不用 migration。
+- 「縮成一頁」裡從新段落開始的行，上方也留段落間距（原本只有排版方案有），兩者才會排出同樣的高度。
+- 測試：`tests/js/keyjoin.js`、`tests/js/onepage.js`。
+
+**純享左右兩欄（◫／H）**
+- `MstLayouts.spreadColumns`（純函式）：找最少面數，使縮放 ≥ 半個螢幕寬的 72%；欄高盡量平均；只在系統（行）之間切。`placeBlocks` 回傳 `pages.blocks`（每塊的頁、y、高、`<g>`）。
+- `app.js buildSpread`：每段連續的塊複製成一個 SVG，`viewBox` 用原頁座標，所以游標、小節底色、點擊（`pagePoint`）不用換算。原本的頁面只是藏起來，離開純享或關掉就恢復。
+- 翻面：‹ ›、滾輪、↑↓、PgUp/PgDn、左右滑；播放或 ←/→ 走到別面會自動翻，手動翻過 4 秒後才再跟隨。
+- 記在 localStorage `mst.focusSpread`（`'1'`／`'0'`，沒有＝關），新的選用鍵，不用 migration。

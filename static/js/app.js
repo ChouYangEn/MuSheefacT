@@ -15,7 +15,7 @@
 
   const state = { text: '', song: null, view: 'staff', key: '', capo: 0, chordStyle: 'name', chordBand: false, hiddenChords: new Set(), fingerStyle: 'diagram', fingers: false, lyrics: true, zoom: 'fit', density: 'auto', perLine: 'source', chartStyle: 'beats', capoMode: 'raise', jianpuDo: 'movable', pages: [], layouts: { version: 1, layouts: [] }, activeLayout: null, layoutsUnsaved: false, dirtyApply: null, libId: null, practice: false, pattern: '', patternOnScore: true, substUndo: [], mode: 'edit', sourceImages: [], verified: null, savedText: null };
   /* 純享 (focus) mode: full-screen practice, see the ---------- focus ---------- section */
-  const FOCUS = { on: false, fs: false, fit: 'width', follow: true, followT: null, idleT: null, cue: null, boxes: null, top: false };
+  const FOCUS = { on: false, fs: false, fit: 'width', follow: true, followT: null, idleT: null, cue: null, boxes: null, top: false, spread: false, sp: null };
   const el = {
     paneEditor: $('#paneEditor'), editor: $('#editor'), pages: $('#pages'), warnings: $('#warnings'), status: $('#status'), info: $('#editorInfo'),
     selKey: $('#selKey'), selCapo: $('#selCapo'), selChordStyle: $('#selChordStyle'), selZoom: $('#selZoom'),
@@ -681,6 +681,7 @@
     if (window.innerWidth <= 860) showMobile('editor');
   }
   function applyZoom() {
+    if (FOCUS.on && FOCUS.spread) { buildSpread(); return; }
     const z = state.zoom;
     const paneW = el.panePreview.clientWidth;
     const pcs = FOCUS.on ? getComputedStyle(el.panePreview) : null;
@@ -1512,7 +1513,7 @@
     else if (cur.tail) note = '結尾 ' + (cur.loop ? '・準備從頭再來' : '') + ' ' + '▮'.repeat(Math.max(1, Math.ceil((1 - (cur.frac || 0)) * 8)));
     const loc = PR.locate(cur.tl || PR.player.tl, cur.tick);
     if (!loc) return;
-    const svg = state.pages[loc.page]; if (!svg) return;
+    const svg = spreadOn() ? spreadSlice(loc.page, loc.sysTop) : state.pages[loc.page]; if (!svg) return;
     if (!cursorEls.length || cursorEls[0].ownerSVGElement !== svg) {
       clearCursor();
       const bar = S.el('rect', { x: 0, y: 0, width: 0, height: 0, class: 'mst-cursor-bar' }, svg);
@@ -1533,6 +1534,7 @@
   // 結尾留白: remembered in this browser (localStorage 'mst.tailBeats'); default config practice.tail_beats (8)
   $('#selTail').addEventListener('change', e => { lsSet('mst.tailBeats', e.target.value); if (PR.player.running) PR.player.tailBeats = +e.target.value || 0; });
   function scrollToSystem(svg, loc) {
+    if (spreadOn()) { if (FOCUS.follow) spreadShow(+svg.dataset.spread); return; } // 左右兩欄: turn to the playing system
     const pane = el.panePreview;
     const scale = parseFloat((el.pages.style.transform.match(/scale\(([\d.]+)\)/) || [0, 1])[1]) || 1;
     const top = svg.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop + loc.sysTop * scale;
@@ -1555,7 +1557,7 @@
      Only the score + a slim auto-hiding control strip. Uses the 練習 bar's settings (tempo, range, loop, count-in,
      metronome, sounds, pattern) as they are; clicking a measure plays from there; the cursor's system is kept in the
      upper-middle unless the player scrolls by hand. */
-  const fx = { bar: $('#focusBar'), play: $('#fcPlay'), bpm: $('#fcBpm'), loop: $('#fcLoop'), range: $('#fcRange'), metro: $('#fcMetro'), fit: $('#fcFit'), note: $('#fcNote') };
+  const fx = { bar: $('#focusBar'), play: $('#fcPlay'), bpm: $('#fcBpm'), loop: $('#fcLoop'), range: $('#fcRange'), metro: $('#fcMetro'), fit: $('#fcFit'), spread: $('#fcSpread'), pager: $('#fcPager'), pg: $('#fcPg'), note: $('#fcNote') };
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
   /** re-scale without losing the place: the page at the top edge stays there (snapPage: its top edge, for fit-page) */
   function keepScrollPlace(fn, snapPage) {
@@ -1563,10 +1565,88 @@
     let idx = -1, frac = 0, off = 0;
     state.pages.forEach((svg, i) => { const r = svg.getBoundingClientRect(); if (idx < 0 && r.bottom > top0 + 1) { idx = i; frac = Math.max(0, (top0 - r.top) / (r.height || 1)); off = Math.max(0, r.top - top0); } });
     fn();
-    if (idx < 0) return;
+    if (idx < 0 || spreadOn()) return;
     const r = state.pages[idx].getBoundingClientRect();
     P.scrollTop += snapPage ? r.top - top0 - 8 : r.top + frac * r.height - top0 - off;
   }
+  /* --- 左右兩欄 (◫ / H): the score cut between systems into columns, two per screen, scaled so a landscape screen shows the
+     whole song; a longer one gets several screens to turn. Each slice is an SVG in the page's own coordinates (viewBox),
+     so the cursor, the measure box and clicks work as on the pages. Remembered in localStorage 'mst.focusSpread'. */
+  FOCUS.spread = lsGet('mst.focusSpread') === '1';
+  const SPREAD = { side: 18, gap: 10, padY: 8 }; // px left of / right of the staves (page px), between the columns, above and below
+  const spreadOn = () => !!(FOCUS.on && FOCUS.spread && FOCUS.sp);
+  function buildSpread() {
+    const box = { w: Math.floor((el.panePreview.clientWidth - SPREAD.gap) / 2), h: el.panePreview.clientHeight - SPREAD.padY * 2 };
+    const old = FOCUS.sp;
+    if (old && old.pages === state.pages && old.box.w === box.w && old.box.h === box.h) return;
+    const blocks = state.pages.blocks || [];
+    // units: gaps and lone labels stay with the block after them (the last ones with the block before)
+    const units = []; let open = [];
+    blocks.forEach(b => { open.push(b); if (b.h >= 30) { units.push(open); open = []; } });
+    if (open.length) { if (units.length) units[units.length - 1].push(...open); else units.push(open); }
+    const w = R.PAGE.w - 2 * (R.PAGE.mx - SPREAD.side), x0 = R.PAGE.mx - SPREAD.side;
+    const plan = window.MstLayouts.spreadColumns(units.map(u => u.reduce((a, b) => a + b.h, 0)), w, box);
+    let wrap = $('#spread'); if (!wrap) { wrap = document.createElement('div'); wrap.id = 'spread'; wrap.className = 'spread'; el.panePreview.appendChild(wrap); }
+    clearCursor(); wrap.innerHTML = '';
+    const slices = [], cols = plan.cols.map(([a, b], ci) => {
+      const col = document.createElement('div'); col.className = 'sp-col'; col.style.width = Math.round(w * plan.scale) + 'px';
+      const runs = []; // consecutive blocks of one page
+      units.slice(a, b).forEach(u => u.forEach(k => { const r = runs[runs.length - 1]; if (r && r[0].page === k.page) r.push(k); else runs.push([k]); }));
+      runs.forEach(r => {
+        const y0 = r[0].y, z = r[r.length - 1], h = z.y + z.h - y0;
+        const svg = S.el('svg', { xmlns: S.NS, viewBox: `${x0} ${y0} ${w} ${h}`, width: w * plan.scale, height: h * plan.scale, class: 'mst-page', overflow: 'visible' });
+        const g = r[0].g.parentNode.cloneNode(false); svg.appendChild(g);
+        r.forEach(k => g.appendChild(k.g.cloneNode(true)));
+        svg.dataset.spread = Math.floor(ci / 2);
+        slices.push({ page: r[0].page, y0, y1: y0 + h, svg });
+        col.appendChild(svg);
+      });
+      wrap.appendChild(col); return col;
+    });
+    FOCUS.sp = { pages: state.pages, box, plan, cols, slices, n: Math.max(1, Math.ceil(cols.length / 2)), i: -1 };
+    lastSys = null;
+    spreadShow(old && old.pages === state.pages && old.n === FOCUS.sp.n ? old.i : 0);
+    focusRedrawCue(); syncFocusBar();
+  }
+  /** the start marker (←/→ while stopped) again, after the score was laid out anew */
+  function focusRedrawCue() { if (PR.player.running || FOCUS.cue == null) return; const tl = buildTl(); if (tl) drawCursor({ tick: FOCUS.cue, tl }); }
+  function spreadSlice(page, y) { const s = FOCUS.sp.slices.find(o => o.page === page && y >= o.y0 - 1 && y < o.y1); return s ? s.svg : null; }
+  function spreadShow(i) {
+    const sp = FOCUS.sp; if (!sp) return;
+    i = Math.max(0, Math.min(sp.n - 1, i));
+    if (i === sp.i) return;
+    sp.i = i; sp.cols.forEach((c, k) => { c.style.display = Math.floor(k / 2) === i ? '' : 'none'; });
+    fx.pg.textContent = `${i + 1}/${sp.n}`;
+  }
+  /** turn by hand: like scrolling, it pauses following the cursor for a moment while playing */
+  function spreadTurn(d) { if (!spreadOn()) return; focusManualScroll(); spreadShow(FOCUS.sp.i + d); }
+  /** show / hide the columns according to FOCUS.on + FOCUS.spread */
+  function spreadSync() {
+    const on = FOCUS.on && FOCUS.spread;
+    document.body.classList.toggle('fc-spread', on);
+    if (!on) { clearCursor(); FOCUS.sp = null; const w = $('#spread'); if (w) { w.classList.remove('on'); w.innerHTML = ''; } }
+    applyZoom();
+    if (on) $('#spread').classList.add('on');
+  }
+  function focusSpread() {
+    FOCUS.spread = !FOCUS.spread; lsSet('mst.focusSpread', FOCUS.spread ? '1' : '0');
+    spreadSync(); lastSys = null; focusFollowNow();
+    focusRedrawCue();
+    syncFocusBar(); focusWake();
+  }
+  let spWheelAt = 0, spTouch = null;
+  el.panePreview.addEventListener('wheel', e => { // one notch (or one trackpad swipe) = one turn
+    if (!spreadOn() || e.ctrlKey) return;
+    e.preventDefault();
+    const now = performance.now(), quiet = now - spWheelAt > 250; spWheelAt = now;
+    if (quiet && Math.abs(e.deltaY || e.deltaX) > 3) spreadTurn((e.deltaY || e.deltaX) > 0 ? 1 : -1);
+  }, { passive: false });
+  el.panePreview.addEventListener('touchstart', e => { spTouch = spreadOn() && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+  el.panePreview.addEventListener('touchend', e => {
+    if (!spTouch || !spreadOn()) return;
+    const t = e.changedTouches[0], dx = t.clientX - spTouch.x, dy = t.clientY - spTouch.y; spTouch = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) spreadTurn(dx < 0 ? 1 : -1);
+  }, { passive: true });
   function enterFocus() {
     if (FOCUS.on) return;
     if (!state.song) { toast('先開一首歌，再進純享模式'); return; }
@@ -1579,7 +1659,7 @@
     if (req && !fsEl()) { // if the browser says no, the in-page full-viewport layout (body.focus-mode) is all there is
       try { const p = req.call(de, { navigationUI: 'hide' }); if (p && p.then) p.then(() => { FOCUS.fs = !!fsEl(); }, () => { FOCUS.fs = false; }); } catch (e) { FOCUS.fs = false; }
     }
-    keepScrollPlace(applyZoom);
+    keepScrollPlace(spreadSync);
     lastSys = null; syncFocusBar(); focusWake();
   }
   function exitFocus() {
@@ -1592,7 +1672,7 @@
     FOCUS.fs = false;
     if (!PR.player.running) { clearCursor(); el.practiceNote.textContent = ''; }
     else if (cursorEls[1]) cursorEls[1].setAttribute('width', 0);
-    keepScrollPlace(applyZoom);
+    keepScrollPlace(spreadSync);
     lastSys = null;
   }
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
@@ -1607,6 +1687,8 @@
     fx.loop.classList.toggle('on', $('#optLoop').checked);
     const o = el.selLoopSec.selectedOptions[0]; fx.range.textContent = o ? o.textContent : '全曲';
     fx.metro.classList.toggle('on', $('#optMetro').checked);
+    fx.spread.classList.toggle('on', FOCUS.spread); fx.fit.hidden = FOCUS.spread;
+    fx.pager.hidden = !(spreadOn() && FOCUS.sp.n > 1);
     fx.fit.textContent = FOCUS.fit === 'page' ? '↕' : '↔';
     fx.fit.title = FOCUS.fit === 'page' ? '目前：整頁（P 換成適合寬度）' : '目前：適合寬度（P 換成整頁）';
   }
@@ -1666,6 +1748,11 @@
     return list;
   }
   function pagePoint(e) {
+    if (spreadOn()) {
+      const s = FOCUS.sp.slices.find(o => o.svg.contains(e.target)); if (!s) return null;
+      const r = s.svg.getBoundingClientRect(), vb = s.svg.viewBox.baseVal; if (!r.width) return null;
+      return { page: s.page, x: vb.x + (e.clientX - r.left) * vb.width / r.width, y: vb.y + (e.clientY - r.top) * vb.height / r.height };
+    }
     const svg = state.pages.find(s => s.contains(e.target)); if (!svg) return null;
     const rc = svg.getBoundingClientRect(); if (!rc.width) return null;
     return { page: state.pages.indexOf(svg), x: (e.clientX - rc.left) * R.PAGE.w / rc.width, y: (e.clientY - rc.top) * R.PAGE.h / rc.height };
@@ -1735,8 +1822,8 @@
   }
   function focusTempo(d) { el.inpBpm.dataset.touched = '1'; setBpmUi((+el.inpBpm.value || 80) + d); focusWake(); }
   function focusToggleOpt(id) { const c = $('#' + id); c.checked = !c.checked; c.dispatchEvent(new Event('change', { bubbles: true })); focusWake(); }
-  function focusFit() { FOCUS.fit = FOCUS.fit === 'page' ? 'width' : 'page'; keepScrollPlace(applyZoom, FOCUS.fit === 'page'); lastSys = null; syncFocusBar(); focusWake(); }
-  function focusScroll(dy) { focusManualScroll(); el.panePreview.scrollBy({ top: dy, behavior: 'smooth' }); }
+  function focusFit() { if (FOCUS.spread) return; FOCUS.fit = FOCUS.fit === 'page' ? 'width' : 'page'; keepScrollPlace(applyZoom, FOCUS.fit === 'page'); lastSys = null; syncFocusBar(); focusWake(); }
+  function focusScroll(dy) { if (spreadOn()) { spreadTurn(dy > 0 ? 1 : -1); return; } focusManualScroll(); el.panePreview.scrollBy({ top: dy, behavior: 'smooth' }); }
   const fcBtn = (id, fn) => $(id).addEventListener('click', e => { e.stopPropagation(); fn(e); e.currentTarget.blur(); focusWake(); });
   $('#btnFocus').addEventListener('click', enterFocus);
   fcBtn('#fcPlay', focusToggle);
@@ -1755,6 +1842,9 @@
   fcBtn('#fcLoop', () => focusToggleOpt('optLoop'));
   fcBtn('#fcMetro', () => focusToggleOpt('optMetro'));
   fcBtn('#fcFit', focusFit);
+  fcBtn('#fcSpread', focusSpread);
+  fcBtn('#fcPrev', () => spreadTurn(-1));
+  fcBtn('#fcNext', () => spreadTurn(1));
   fcBtn('#fcExit', exitFocus);
   // capture phase: in 純享 these win over the 練習 Space handler and the editors' keys; outside 純享 only F (in 練習) is taken
   window.addEventListener('keydown', e => {
@@ -1780,6 +1870,7 @@
       case 'l': case 'L': focusToggleOpt('optLoop'); break;
       case 'm': case 'M': focusToggleOpt('optMetro'); break;
       case 'p': case 'P': focusFit(); break;
+      case 'h': case 'H': focusSpread(); break;
       case 'f': case 'F': case 'Escape': exitFocus(); break;
       default: return;
     }

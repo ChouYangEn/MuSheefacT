@@ -46,4 +46,24 @@ module.exports = function keyJoinTests({ ok, eq, section, ROOT }) {
     eq(m.map(n => n._lyricPos.length), [2, 1, 1], 'a note has lyric places for its own line\'s verses only');
     ok(Math.abs(m[0]._pos.y - m[2]._pos.y) < 1, 'all on the same row');
   }
+
+  section('純享 左右兩欄: spreadColumns');
+  {
+    const sum = (hs, [a, b]) => hs.slice(a, b).reduce((x, y) => x + y, 0);
+    const covers = (r, n) => r.cols.reduce((at, [a, b]) => (a === at && b > a ? b : NaN), 0) === n;
+    const box = { w: 900, h: 1000 }, w = 738;
+    // one page: two even columns, as wide as half the screen
+    const hs = [100].concat(Array(8).fill(110));
+    let r = LY.spreadColumns(hs, w, box);
+    eq([r.spreads, r.cols, Math.round(r.scale * 738)], [1, [[0, 5], [5, 9]], 900], 'one page → one screen, even columns, full width');
+    // a little too long at full width: shrink so everything is still on one screen
+    const mid = Array(18).fill(110); r = LY.spreadColumns(mid, w, box);
+    ok(r.spreads === 1 && r.cols.length === 2 && r.scale < 900 / 738 && r.scale >= 0.72 * 900 / 738 && covers(r, 18), 'longer → shrinks to stay on one screen', JSON.stringify(r));
+    // too long for that: several screens, never smaller than 72% of the full width, nothing cut off
+    const long = Array(60).fill(110); r = LY.spreadColumns(long, w, box);
+    ok(r.spreads > 1 && r.cols.length <= r.spreads * 2 && r.scale >= 0.72 * 900 / 738 && covers(r, 60) && r.cols.every(c => sum(long, c) * r.scale <= 1000.5), 'long → screens to turn, every column fits the height', JSON.stringify(r));
+    // odd shapes do not hang or lose anything
+    r = LY.spreadColumns([3000], w, box); ok(r.cols.length === 1 && 3000 * r.scale <= 1000.5, 'one very tall unit is scaled to the screen', JSON.stringify(r));
+    eq(LY.spreadColumns([], w, box).cols, [], 'nothing to show');
+  }
 };

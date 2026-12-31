@@ -296,6 +296,15 @@ body.fc-idle .focusbar{opacity:0;pointer-events:none}
 .focusbar .fc-note{color:#f3d9a8;font-size:13px;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .focusbar .fc-note:empty{display:none}
 .focusbar .fc-narrow{display:none}
+.focusbar .fc-grp[hidden]{display:none}
+.focusbar .fc-pg{font-variant-numeric:tabular-nums;font-size:13px}
+/* 左右兩欄: the pages are replaced by columns of score slices, two per screen, nothing scrolls */
+body.focus-mode.fc-spread .pane-preview{padding:0;overflow:hidden}
+body.focus-mode.fc-spread .pages{display:none}
+.spread{position:absolute;inset:0;display:none;justify-content:center;gap:10px}
+.spread.on{display:flex}
+.spread .sp-col{background:#fff;height:100%;box-sizing:border-box;padding:8px 0;overflow:hidden;box-shadow:0 2px 18px rgba(0,0,0,.45)}
+.spread .sp-col svg{display:block}
 .focusbar .fc-exit{background:rgba(255,255,255,.1)}
 @media (max-width:600px){
   .focusbar{gap:2px;padding:4px}

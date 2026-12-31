@@ -146,6 +146,28 @@
     overflow: '上一行的歌詞比音符多（紅字畫在行尾），所以下一行要另起；先修好歌詞',
   };
   function fixedWhy(s, g) { const k = s.why && s.why.get(g); return (k && FIXED_TEXT[k]) || FIXED_WHY; }
+  /* ---------- 純享 左右兩欄: the score as columns, two per screen ---------- */
+  /** units (heights, never cut inside) → greedy columns no taller than cap: [[a, b), …]; a unit taller than cap gets its own */
+  function greedyColumns(hs, cap) {
+    const cols = [];
+    for (let a = 0; a < hs.length;) { let b = a + 1, h = hs[a]; while (b < hs.length && h + hs[b] <= cap + 0.01) h += hs[b++]; cols.push([a, b]); a = b; }
+    return cols;
+  }
+  /** how to show units (px heights at scale 1) of width w on a screen, two columns side by side. box = {w, h}: one column's
+   *  room. Fewest screens whose scale stays ≥ minShrink of the full-width scale (one screen = the whole song at once);
+   *  the columns are as even as they get. → {scale, cols: [[a, b), …], spreads} */
+  function spreadColumns(hs, w, box, o) {
+    const max = Math.min((o && o.maxScale) || 1.8, box.w / w), minShrink = (o && o.minShrink) || 0.72;
+    if (!hs.length) return { scale: max, cols: [], spreads: 1 };
+    const total = hs.reduce((a, b) => a + b, 0), tallest = Math.max(...hs);
+    for (let n = 1; ; n++) {
+      let lo = Math.max(tallest, total / (2 * n)), hi = total;    // the lowest column height that needs at most 2n columns
+      if (greedyColumns(hs, lo).length <= 2 * n) hi = lo;
+      for (let i = 0; i < 40 && hi - lo > 0.25; i++) { const c = (lo + hi) / 2; if (greedyColumns(hs, c).length <= 2 * n) hi = c; else lo = c; }
+      const scale = Math.min(max, box.h / hi);
+      if (scale >= max * minShrink || 2 * n >= hs.length) return { scale, cols: greedyColumns(hs, hi), spreads: n };
+    }
+  }
   function rowEnd(starts, r, count) { return r + 1 < starts.length ? starts[r + 1] - 1 : count; }
   /** the operations of 排版 on {starts, pb, fixed, count}; each → {starts, pb, grown (row index that got longer) | null,
    *  message} or {error}. They never touch the text. pb = rows (indices) that start a new page. */
@@ -227,5 +249,5 @@
   function emptyState() { return { version: VERSION, layouts: [] }; }
   function find(state, name) { return name == null ? null : ((state && state.layouts) || []).find(l => l.name === name) || null; }
 
-  global.MstLayouts = { VERSION, NAME_MAX, sha256, measureIndex, normalize, clampToSong, isStale, uniqueName, copyName, checkName, adoptRows, ops, withRows, emptyState, find, history, snapshot, FIXED_WHY, FIXED_TEXT, fixedWhy, _: { utf8Bytes, shift, rowEnd } };
+  global.MstLayouts = { spreadColumns, greedyColumns, VERSION, NAME_MAX, sha256, measureIndex, normalize, clampToSong, isStale, uniqueName, copyName, checkName, adoptRows, ops, withRows, emptyState, find, history, snapshot, FIXED_WHY, FIXED_TEXT, fixedWhy, _: { utf8Bytes, shift, rowEnd } };
 })(typeof window !== 'undefined' ? window : globalThis);

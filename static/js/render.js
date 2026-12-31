@@ -621,11 +621,12 @@
   function placeBlocks(blocks) {
     const pages = [];
     let page = newPage(pages);
-    const maxY = PAGE.h - PAGE.mt - PAGE.mb;
+    const maxY = PAGE.h - PAGE.mt - PAGE.mb, placed = [];
     blocks.forEach((b, i) => {
       if ((b.pageBreak || page.y + b.h > maxY) && page.y > 0) page = newPage(pages); // pageBreak: 排版方案 「從這裡換頁」
       const g = S.group(page.g, { transform: `translate(0,${page.y})` });
       b.draw(g, pages.length - 1, page.y);
+      placed.push({ page: pages.length - 1, y: PAGE.mt + page.y, h: b.h, g }); // page px: 純享 左右兩欄 cuts the score between blocks
       page.y += b.h;
     });
     pages.forEach((p, i) => {
@@ -634,6 +635,7 @@
       if (SIGNATURE.text) S.text(p.svg, PAGE.w - PAGE.mx, fy, SIGNATURE.text, { size: 8.5, anchor: 'end', fill: '#888' });
     });
     const out = pages.map(p => p.svg);
+    out.blocks = placed;
     out.used = pages.length - 1 + pages[pages.length - 1].y / maxY; // pages used, the last one counted by how full it is
     return out;
   }
