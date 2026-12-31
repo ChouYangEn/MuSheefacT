@@ -133,15 +133,14 @@
     const back = new Map(order.map((o, k) => [o.i, k]));
     return { starts: order.map(o => o.g), pb: pb.map(i => back.get(i)).filter(i => i > 0).sort((a, b) => a - b), fixed, why };
   }
-  const FIXED_WHY = '這兩行不能接在同一行（和弦歌詞、說明文字、>>、第二聲部／TAB／鋼琴譜、歌詞段數不同、換調或翻譯行會自己佔一行）';
+  const FIXED_WHY = '這兩行不能接在同一行（和弦歌詞、說明文字、>>、第二聲部／TAB／鋼琴譜或翻譯行會自己佔一行）';
   /** why a row cannot join the one above (render.js joinFlow reasons, row.why) */
   const FIXED_TEXT = {
     chordlyric: '和弦歌詞行自己佔一行，前後的行不能和它接在一起',
     text: '說明文字自己佔一行，前後的行不能和它接在一起',
     ref: '段落引用（>>）自己佔一行，前後的行不能和它接在一起',
     staves: '有第二聲部／TAB／鋼琴譜的行自己佔一行，不能和別的行接在一起',
-    rows: '上下兩行的歌詞段數不同（例如一行兩段詞、一行一段），不能接在同一行',
-    key: '這一段換調（@key），要另起一行（調號畫在行首）',
+    rows: '這個視圖裡，歌詞段數不同的兩行不能接在同一行（五線譜、簡譜可以）',
     section: '這個視圖不跨段落接行（五線譜、簡譜才會把段落接在一起）',
     wt: '上一行有翻譯（wt:），翻譯畫在它正下方，所以下一行要另起',
     overflow: '上一行的歌詞比音符多（紅字畫在行尾），所以下一行要另起；先修好歌詞',

@@ -46,19 +46,18 @@ module.exports = function onePageTests(h) {
     const sg = P.parse(SONG);
     const { groups, breaks } = _.joinFlow(sg, true);
     const names = groups.map(g => g.sec.name + ':' + g.lines.length + (g.first ? '' : '*'));
-    // Intro (0 rows) ≠ A段 (2 rows) ≠ B段 (1 row); B + C join (C's label mid-system); D段 has its own key; E段 starts with a chord-lyric line
-    eq(names, ['Intro:1', 'A段:1', 'B段:1', 'C段:0*', 'D段:1', 'E段:2'], 'joinFlow: which sections keep lines (and whose label is drawn)');
-    const b = groups[2].lines[0];
-    ok(b._joined && b.measures.length === 5, 'joinFlow: B段 + both C段 lines → one run of 5 measures', b.measures.length);
-    eq(b._sectionStarts.map(s => [s.mi, s.sec.name]), [[2, 'C段']], 'joinFlow: C段 starts at measure 3 of the run');
-    ok(b.measures[2] === sg.sections[3].lines[0].measures[0], 'joinFlow: measures are the parsed ones (notes keep n._line / _box)');
-    ok(groups[1].lines[0].measures.length === 3, 'joinFlow: A段 lines join within the section');
+    // everything joins up to E段's chord-lyric line: other lyric row counts (0 / 2 / 1) and D段's own key do not end the run
+    eq(names, ['Intro:1', 'A段:0*', 'B段:0*', 'C段:0*', 'D段:0*', 'E段:2'], 'joinFlow: which sections keep lines (and whose label is drawn)');
+    const b = groups[0].lines[0];
+    ok(b._joined && b.measures.length === 11, 'joinFlow: Intro … D段 → one run of 11 measures', b.measures.length);
+    eq(b._sectionStarts.map(s => [s.mi, s.sec.name]), [[2, 'A段'], [5, 'B段'], [7, 'C段'], [10, 'D段']], 'joinFlow: where each section starts in the run');
+    ok(b.measures[7] === sg.sections[3].lines[0].measures[0], 'joinFlow: measures are the parsed ones (notes keep n._line / _box)');
     ok(sg.sections[2].lines[0].measures.length === 2 && !sg.sections[2].lines[0]._joined, 'joinFlow: the parsed song is not changed');
-    eq(Object.assign({}, breaks), { rows: 2, key: 1, chordlyric: 1 }, 'joinFlow: break reasons counted');
+    eq(Object.assign({}, breaks), { chordlyric: 1 }, 'joinFlow: break reasons counted');
     // without cross (other views): only within a section
     const g2 = _.joinFlow(sg, false).groups;
     eq(g2.map(g => g.lines.length), [1, 1, 1, 1, 1, 2], 'joinFlow cross=false: no run crosses a header');
-    eq(_.joinFlow(sg, false).breaks.section, 2, 'joinFlow cross=false: B→C and C→D headers count as breaks');
+    eq([_.joinFlow(sg, false).breaks.section, _.joinFlow(sg, false).breaks.rows], [2, 2], 'joinFlow cross=false: headers and different lyric rows still end a run');
     // a line with v2 / wt: / overflowing lyrics
     const sg3 = P.parse('key: C\n[A]\n| 1 2 3 4 |\nw: a b c d\nwt: one\n[B]\n| 1 2 3 4 |\nw: a b c d\n| 1 2 3 4 |\nw: a b c d\nv2: | 1 - - - |\n| 5 5 5 5 |\nw: a b c d e\n| 1 1 1 1 |\nw: q q q q\n');
     const r3 = _.joinFlow(sg3, true);
@@ -107,7 +106,7 @@ module.exports = function onePageTests(h) {
     const src = R.render(sg, { view: 'jianpu', perLine: 'source' });
     const one = R.render(sg, { view: 'jianpu', perLine: 'onepage' });
     ok(one.onePage && one.onePage.pages === one.length && one.onePage.k === null, 'render onepage: reports pages (no density for jianpu)', JSON.stringify(one.onePage && { p: one.onePage.pages, k: one.onePage.k }));
-    ok(one.onePage.longest && one.onePage.longest.frac > 0 && one.onePage.breaks.rows === 2, 'render onepage: longest section and break reasons', JSON.stringify(one.onePage));
+    ok(one.onePage.longest && one.onePage.longest.frac > 0 && one.onePage.breaks.chordlyric === 1, 'render onepage: longest section and break reasons', JSON.stringify(one.onePage));
     const labels = all(one[0], e => e.tagName === 'text' && /段|Intro/.test(textOf(e))).map(textOf);
     ok(['Intro', 'A段', 'B段', 'C段', 'E段'].every(n => labels.some(t => t.startsWith(n))), 'render onepage: every section label is drawn once', JSON.stringify(labels));
     eq(labels.filter(t => t.startsWith('C段')).length, 1, 'render onepage: C段 label once');

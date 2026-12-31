@@ -52,6 +52,27 @@
     };
   }
 
+  /** key signature of a displayed key: sharps > 0, flats < 0 */
+  const sigOf = key => T.KEY_SIG_SHARPS[key.relMajor.tonic] || 0;
+  /** symbols drawn where the key changes inside a row: the new signature plus the naturals that cancel the old one (0 = same signature) */
+  function keyChangeSigns(from, to) {
+    const a = sigOf(from), b = sigOf(to);
+    if (a === b) return 0;
+    return Math.abs(b) + (a * b < 0 ? Math.abs(a) : Math.max(0, Math.abs(a) - Math.abs(b)));
+  }
+  /** px a staff measure needs before its notes: the row's first measure clef + key (+ time); a later one only a key change.
+   *  dcOf(m) = the display context of the measure's section (排版方案 / 縮成一頁 rows may run across an @key section) */
+  function staffHeadPx(measures, i, dcOf, songStart, k) {
+    const key = dcOf(measures[i]).toKey;
+    if (i === 0) return Math.round((62 + (songStart ? 24 : 0) + Math.abs(sigOf(key)) * 9) * k);
+    const n = keyChangeSigns(dcOf(measures[i - 1]).toKey, key);
+    return n ? Math.round((16 + n * 10) * k) : 0;
+  }
+  const vfKeyName = key => (key.mode === 'minor' ? key.name : key.tonic);
+  /** lyric rows of a measure (its own .mst line's verses) / of a row (the most any of its lines has) */
+  const measureVerses = (m, line) => Math.max(1, ((m && m._srcLine) || line).lyrics.length);
+  const rowVerses = (measures, line) => measures.reduce((a, m) => Math.max(a, measureVerses(m, line)), 1);
+
   let curStaffK = 0.85; // engraving scale of the current render (staff / piano views)
   const lyricPxFor = k => (k >= 0.85 ? 14 : k >= 0.78 ? 13 : k >= 0.72 ? 12 : 11.5);
   function slotWidth(n, view) {
@@ -158,8 +179,9 @@
     return out;
   }
   /** 縮成一頁 (opts.perLine 'onepage'): the song as one flow. Like joinSectionLines, but a run of plain melody lines may also
-   *  continue across a section header (cross = true: the staff and jianpu views, which draw the label mid-system) when
-   *  both sides have the same number of lyric rows and the same key (an @key section starts its own system). Not joined
+   *  continue across a section header (cross = true: the staff and jianpu views, which draw the label mid-system), also into
+   *  an @key section (the new key signature is drawn at that measure) and between lines with a different number of lyric
+   *  rows (the row gets the larger number). The other views (cross = false) keep lines with the same lyric rows. Not joined
    *  after a line with wt: (the translation is drawn right after it) or with lyrics beyond its last note (drawn in red
    *  after it). Chord-lyric, text, `>>` and melody lines with v2…/tab/rh/lh stay their own systems and end the flow;
    *  drum:/uke: lines (never drawn) are skipped. The .mst text is not touched: notes keep n._line.
@@ -167,7 +189,6 @@
    *  _sectionStarts: [{mi, sec}] (index into its measures where a later section begins: its label goes above that measure).
    *  first = the section's label is still to be drawn at its first system (false when its first line joined the flow). */
   function joinFlow(song, cross) {
-    const keyOf = sec => (sec.key ? sec.key.name : '');
     const hasExtra = l => (l.lyrics || []).some(v => v.extra && v.extra.length);
     const kindOf = l => (l.type === 'chordlyric' || l.type === 'text' || l.type === 'ref' ? l.type : 'staves'); // staves: v2…/tab/rh/lh
     const groups = [], breaks = {};
@@ -184,8 +205,7 @@
         const endsRun = plain && ((line.translations && line.translations.length) ? 'wt' : hasExtra(line) ? 'overflow' : null);
         if (flow && plain) {
           const head = flow.g.lines[flow.idx];
-          const reason = (head.lyrics || []).length !== (line.lyrics || []).length ? 'rows'
-            : flow.sec !== sec && !cross ? 'section' : flow.sec !== sec && keyOf(flow.sec) !== keyOf(sec) ? 'key' : null;
+          const reason = cross ? null : (head.lyrics || []).length !== (line.lyrics || []).length ? 'rows' : flow.sec !== sec ? 'section' : null;
           if (!reason) {
             let j = head;
             if (!j._joined) { j = Object.assign({}, head, { measures: head.measures.slice(), _joined: true, _sectionStarts: [] }); flow.g.lines[flow.idx] = j; }
@@ -307,7 +327,7 @@
   function sectionStartNote(line, measures) {
     const m = measures[0];
     if (!m || !line.lyrics || !line.lyrics.length) return null;
-    const nV = line.lyrics.length;
+    const nV = (m._srcLine || line).lyrics.length;
     let skipped = 0;
     for (const n of m.notes) {
       if (n.kind !== 'note') continue;
@@ -452,9 +472,9 @@
   /*  anchor: y (in the system's own coordinates) the diagrams' visible bottom + gap + direction room must stay above —
    *  chordY - 14 (staff / 簡易和弦五線譜: 8, 簡譜: 2). The band keeps 4px above the diagrams' visible top. */
   const DIAGRAM_VIEWS = { staff: 1, jianpu: 1, piano: 1 };
-  function diagramRowExtra(measures, dc, song, opts, anchor) {
+  function diagramRowExtra(measures, dc, song, opts, anchor, dcOf) {
     if (!opts || opts.chordStyle !== 'diagram' || (opts.view && !DIAGRAM_VIEWS[opts.view])) return 0;
-    if (!measures.some(m => m.chords.some(ch => !diagramHidden(ch.parsed, dc, opts) && chordDiagramVoicing(ch.parsed, dc, song)))) return 0;
+    if (!measures.some(m => m.chords.some(ch => { const d = dcOf ? dcOf(m) : dc; return !diagramHidden(ch.parsed, d, opts) && chordDiagramVoicing(ch.parsed, d, song); }))) return 0;
     return diagramRowH(diagramSize(opts)) + SPACE.diagramGap + diagramDirRoom(measures) + 4 - (anchor == null ? 8 : anchor);
   }
   /** draws the planned diagrams of one system into parent (system coordinates). items: [{x, key, v, alt}] (see
@@ -719,12 +739,13 @@
     if (!ts.length) return null;
     return { h: 6 + ts.length * 17, draw(g) { ts.forEach((t, i) => S.text(g, 0, 13 + i * 17, t.text, { size: 12.5, italic: true, fill: '#444', family: S.FONT_SERIF })); } };
   }
-  /** section label with its v2 attributes (key / tempo / capo / swing) */
-  function sectionTitle(sec, dc) {
-    if (!sec.name && !(sec.attrs && Object.keys(sec.attrs).length)) return '';
+  /** section label with its v2 attributes (key / tempo / capo / swing); showKey: also name the key without an @key of its
+   *  own (a section back in the song's key, joined to an @key section's row) */
+  function sectionTitle(sec, dc, showKey) {
+    if (!sec.name && !showKey && !(sec.attrs && Object.keys(sec.attrs).length)) return '';
     let t = sec.name ? (sec.repeat > 1 ? `${sec.name} ×${sec.repeat}` : sec.name) : '';
     const bits = [];
-    if (sec.key && dc) bits.push('Key ' + T.prettyChordName(dc.toKey.name));
+    if ((sec.key || showKey) && dc) bits.push('Key ' + T.prettyChordName(dc.toKey.name));
     if (sec.tempo) bits.push('♩=' + sec.tempo);
     if (sec.capo) bits.push('Capo ' + sec.capo);
     if (sec.swing != null && Math.abs(sec.swing - 0.5) > 0.01) bits.push('swing');
@@ -779,23 +800,21 @@
     const { dc, opts, isSongStart, sectionName, state } = ctx;
     const VF = global.Vex.Flow;
     const k = opts.staffScale || 0.85;            // engraving scale: VexFlow units × k = page px
-    const nVerses = Math.max(1, line.lyrics.length);
+    const dcOf = ctx.dcOf || (() => dc);          // the measure's own section context (key)
+    const nVerses = rowVerses(measures, line);
     const midLabels = new Map((ctx.sectionLabels || []).map(l => [l.m, { name: l.name, src: l.src, note: sectionStartNote(line, [l.m]) }])); // 縮成一頁
     const labelRow = sectionName || midLabels.size ? STAFF.labelRow : 0;
     // 和弦名＋按法圖: a band for the diagrams above the chord names (clear of the section-label box, 19px high, also when the
     // label row is squeezed to 14px)
-    const diagRow0 = diagramRowExtra(measures, dc, song, opts);
+    const diagRow0 = diagramRowExtra(measures, dc, song, opts, null, dcOf);
     const diagRow = diagRow0 && labelRow ? diagRow0 + Math.max(0, 20 - labelRow) : diagRow0;
     const top = labelRow + diagRow;                          // the system (chords, staff, lyrics) starts below label row + diagram band
-    const keySharps = Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0);
-    const firstExtra = Math.round((62 + (isSongStart ? 24 : 0) + keySharps * 9) * k);
     const sub = { measures };
-    const extras = measures.map((m, i) => (i === 0 ? firstExtra : 0));
+    const extras = measures.map((m, i) => staffHeadPx(measures, i, dcOf, isSongStart, k));
     applyV2Needs(line, measures);
     const ovf = lyricOverflow(line, measures);          // lyrics beyond the last note: room after the last barline
     const availW = CONTENT_W - (ovf ? ovf.w : 0);
     let mw = measureWidths(sub, availW, 'staff', extras);
-    const keyName = dc.toKey.mode === 'minor' ? dc.toKey.name : dc.toKey.tonic;
     const v2 = line.v2 && line.v2.measures && line.v2.measures.length ? line.v2 : null;
     const LYRIC_PX = lyricPxFor(k);
     const vGap = Math.max(STAFF.verseGap, LYRIC_PX + 2); // lyric rows: never closer than the lyric size + 2px (縮成一頁 spacing)
@@ -808,12 +827,14 @@
       let minY = Infinity, maxY = -Infinity;
       measures.forEach((m, mi) => {
         const w = mw.widths[mi];
+        const toKey = dcOf(m).toKey, keyName = vfKeyName(toKey);
         const stave = new VF.Stave(x / k, yv, w / k, { space_above_staff_ln: 0, space_below_staff_ln: 0, left_bar: mi === 0, right_bar: true });
         if (mi === 0) {
           stave.addClef('treble');
           stave.addKeySignature(keyName);
           if (isSongStart) stave.addTimeSignature(`${song.time.num}/${song.time.den}`);
         }
+        if (mi > 0 && keyChangeSigns(dcOf(measures[mi - 1]).toKey, toKey)) stave.addKeySignature(keyName, vfKeyName(dcOf(measures[mi - 1]).toKey)); // an @key section begins here
         if (m.timeChange && !(mi === 0 && isSongStart)) stave.addTimeSignature(`${m.time.num}/${m.time.den}`);
         const BT = VF.Barline.type;
         if (m.barStart === '|:' || m.barStart === ':|:') stave.setBegBarType(BT.REPEAT_BEGIN);
@@ -836,9 +857,9 @@
                 if (isV2) sn.setStyle({ fillStyle: 'rgba(0,0,0,0)', strokeStyle: 'rgba(0,0,0,0)' }); // v2 rests are silent placeholders
               } else if (n.kind === 'slash' || n.kind === 'x') sn = new VF.StaveNote({ keys: ['b/4'], duration: p.dur, type: 's', stem_direction: 1 });
               else {
-                const keys = noteVfKeys(n, dc.toKey);
+                const keys = noteVfKeys(n, toKey);
                 sn = dir ? new VF.StaveNote({ keys, duration: p.dur, stem_direction: dir }) : new VF.StaveNote({ keys, duration: p.dur, auto_stem: true });
-                if (pi === 0) addStaffOrnaments(VF, sn, n, dc.toKey);
+                if (pi === 0) addStaffOrnaments(VF, sn, n, toKey);
                 if (isV2) sn.setStyle({ fillStyle: '#555', strokeStyle: '#555' });
               }
               if (p.dots) VF.Dot.buildAndAttach([sn], { all: true });
@@ -1037,10 +1058,10 @@
           return m._x + m._w - 8;
         };
         measures.forEach((m, mi) => {
-          const ml = midLabels.get(m);
+          const ml = midLabels.get(m), mdc = dcOf(m), mVerses = measureVerses(m, line);
           if (ml && !ml.note) putLabel(m._x + 2, ml.name, ml.src); // a section that starts on this barline (縮成一頁)
           m.chords.forEach(ch => {
-            const label = dc.label(ch.parsed);
+            const label = mdc.label(ch.parsed);
             const cw = S.measure(label, 14, S.FONT_CHORD, 'bold');
             let cx = ch.atEnd ? m._x + m._w - cw - 6 : xOfTick(m, ch.tick) - 2;
             if (cx < lastChordRight + 5) cx = lastChordRight + 5;
@@ -1049,7 +1070,7 @@
             ch._pos = { page: pageIdx, x: cx + PAGE.mx, y: pageY + PAGE.mt + top + STAFF.chordY };
             lastChordRight = cx + chordText(over, cx, STAFF.chordY, label, { halo: true });
             dirOcc.push({ x0: cx, x1: lastChordRight, row: 0 });
-            if (diagRow) diagItems.push(diagramItem(cx, ch, dc, song, opts));
+            if (diagRow) diagItems.push(diagramItem(cx, ch, mdc, song, opts));
           });
           drawDirections(over, placeDirections(m.directions, m._x, m._x + m._w, t => xOfTick(m, t), dirOcc, (d, ds) => ds.size, 'staff'), STAFF.chordY, 13);
           m.directions.forEach(d => {
@@ -1073,7 +1094,7 @@
             if (n === startNote) putLabel(nx - 8, sectionName, ctx.sectionSrc);
             if (ml && n === ml.note) putLabel(nx - 8, ml.name, ml.src);   // … or on its first worded note after a pickup
             n._lyricPos = [];
-            if (opts.showLyrics !== false && n.kind === 'note') for (let vi = 0; vi < nVerses; vi++) {
+            if (opts.showLyrics !== false && n.kind === 'note') for (let vi = 0; vi < mVerses; vi++) {
               const l = n.lyric && n.lyric[vi];
               const y = lyricY + vi * vGap;
               n._lyricPos[vi] = { page: pageIdx, x: nx + PAGE.mx, y: pageY + PAGE.mt + top + y, size: LYRIC_PX };
@@ -1266,7 +1287,8 @@
 
   function jianpuSystemBlock(song, line, measures, ctx) {
     const { dc, opts, sectionName, state } = ctx;
-    const nVerses = Math.max(1, line.lyrics.length);
+    const dcOf = ctx.dcOf || (() => dc);          // the measure's own section context (key)
+    const nVerses = rowVerses(measures, line);
     const patRow = opts.pattern ? PAT.h : 0;
     const extraVoices = Math.max(0, voiceList(line).length - 1);
     const lyricY0 = JP.lyricY - SPACE.jpLyricUp + patRow + extraVoices * 13;
@@ -1289,7 +1311,7 @@
     const raised = measures.some((m, mi) => { const n = m.directions.filter(d => d.kind !== 'breath' && d.kind !== 'dynamic').length; return n > 0 && (m.chords.length || n > 1 || midLabels.has(m) || (mi === 0 && sectionName)); });
     // 和弦名＋按法圖: a band for the guitar diagrams above the chord row, added before drawing (it also holds the raised
     // directions, so no extra head then); everything below — and every page position — moves down by it
-    const diagBand = diagramRowExtra(measures, dc, song, opts, JP.chordY - 14);
+    const diagBand = diagramRowExtra(measures, dc, song, opts, JP.chordY - 14, dcOf);
     const head = diagBand || (raised ? 8 : 0);
     return {
       h: h + head,
@@ -1306,6 +1328,7 @@
         measures.forEach((m, mi) => {
           const w = mw.widths[mi];
           const x0 = x, x1 = x + w;
+          const mdc = dcOf(m), mVerses = measureVerses(m, line);
           const extraL = extras[mi] || 0;
           // barline at start
           drawBar(g, x0, base, (mi === 0 && m.barStart === '|') ? null : m.barStart, true);
@@ -1333,14 +1356,14 @@
             notePos.set(n, center);
             cx += total;
             n._pos = { page: pageIdx, x: center + PAGE.mx, y: pageY + PAGE.mt + base - 7, sysTop: pageY + PAGE.mt, sysH: h, headY: pageY + PAGE.mt + base - 7, w: Math.max(14, headW) };
-            drawJianpuNote(g, n, center, base, dc);
+            drawJianpuNote(g, n, center, base, mdc);
           });
           m._box = { page: pageIdx, x0: x0 + PAGE.mx, x1: x1 + PAGE.mx, top: pageY + PAGE.mt + 2, bottom: pageY + PAGE.mt + h - 2, view: 'jianpu' };
           // beat underlines
           drawUnderlines(g, m, base);
           // chords
           m.chords.forEach(ch => {
-            const label = dc.label(ch.parsed);
+            const label = mdc.label(ch.parsed);
             let cx2;
             if (ch.atEnd) cx2 = x1 - S.measure(label, 13, S.FONT_CHORD, 'bold') - 4;
             else cx2 = jxOfTick(m, ch.tick) - 5;
@@ -1350,7 +1373,7 @@
             ch._pos = { page: pageIdx, x: cx2 + PAGE.mx, y: pageY + PAGE.mt + JP.chordY };
             lastChordRight = cx2 + chordText(g, cx2, JP.chordY, label, { size: 13, halo: true });
             dirOcc.push({ x0: cx2, x1: lastChordRight, row: 0 });
-            if (diagBand) diagItems.push(diagramItem(cx2, ch, dc, song, opts));
+            if (diagBand) diagItems.push(diagramItem(cx2, ch, mdc, song, opts));
           });
           drawDirections(g, placeDirections(m.directions, x0, x1, t => jxOfTick(m, t), dirOcc, (d, ds) => ds.size, 'jianpu'), JP.chordY, 12);
           m.directions.forEach(d => {
@@ -1368,7 +1391,7 @@
           if (opts.showLyrics !== false) m.notes.forEach(n => {
             n._lyricPos = [];
             if (n.kind !== 'note') return;
-            for (let vi = 0; vi < nVerses; vi++) {
+            for (let vi = 0; vi < mVerses; vi++) {
               const l = n.lyric && n.lyric[vi];
               const y = lyricY0 + vi * JP.verseGap;
               n._lyricPos[vi] = { page: pageIdx, x: n._jx + PAGE.mx, y: pageY + PAGE.mt + y, size: 14 };
@@ -1973,7 +1996,7 @@
     // splitSrc: .mst rows of the melody lines drawn on more than one system; plan: per melody line (照原稿) whether the width
     // model (splitLine) split it — what lineFits predicts — and whether the engraver had to split it afterwards (needsSplit)
     const stats = { lines: 0, splits: 0, splitSrc: [], plan: [], rows: [] };
-    const dc = displayCtx(song, opts);
+    const dc = displayCtx(song, opts), dc0 = dc;
     prepass(song);
     for (const sec of song.sections) for (const line of sec.lines) if (line.type === 'melody') line.measures.forEach(m => { m._srcLine = line; });
     // precompute chord labels for width estimation
@@ -2003,15 +2026,15 @@
     let planR = 0; // planned rows (排版方案 page_breaks count these; a row the engraver had to split stays one planned row)
     stats.forced = [];
     const groupList = flow ? flow.groups : song.sections.map(sec => ({ sec, first: true, lines: perLine ? joinSectionLines(sec.lines) : sec.lines }));
-    const secTitleOf = s => sectionTitle(s, s.key ? displayCtx(song, opts, s) : dc);
+    const secDcs = new Map();                      // section → its display context (@key sections have their own key)
+    const secDc = s => { if (!s || !s.key) return dc; if (!secDcs.has(s)) secDcs.set(s, displayCtx(song, opts, s)); return secDcs.get(s); };
     groupList.forEach((grp, gIdx) => {
       const sec = grp.sec;
       if (flowMode && !grp.lines.length) return; // every line of it continued the run above (label drawn mid-system)
       if (gIdx > 0 && (!flowMode || grp.first)) blocks.push({ h: SPACE.sectionGap, draw() {} }); // gap between sections
       const blocks0 = blocks.length;
       let first = grp.first;
-      const dcGlobal = dc;
-      const sdc = sec.key ? displayCtx(song, opts, sec) : dcGlobal; // @key section
+      const sdc = secDc(sec); // @key section
       const secName = sectionTitle(sec, sdc);
       grp.lines.forEach(line => {
         const dc = sdc;
@@ -2052,15 +2075,15 @@
         const lp = (view === 'chords' || view === 'arp') && opts.linePattern ? opts.linePattern(line, sec) : null;
         const lopts = lp ? Object.assign({}, opts, { pattern: lp }) : opts;
         const makeBlock = (measures, ctx) => (VIEWS[sysView] ? VIEWS[sysView].system(song, line, measures, ctx) : (view === 'staff' ? staffSystemBlock(song, line, measures, ctx) : jianpuSystemBlock(song, line, measures, ctx)));
-        const labelCtx = (measures, ctx) => { if (flowMode) { ctx.sectionName = labelAt.get(measures[0]) || ''; ctx.sectionSrc = srcAt.get(measures[0]); ctx.sectionLabels = measures.slice(1).filter(m => labelAt.has(m)).map(m => ({ m, name: labelAt.get(m), src: srcAt.get(m) })); } return ctx; };
+        const secOf = new Map(), dcOf = m => secDc(secOf.get(m) || sec); // a joined run: which section each measure is in
+        const labelCtx = (measures, ctx) => { if (flowMode) { ctx.dc = dcOf(measures[0]); ctx.dcOf = dcOf; ctx.sectionName = labelAt.get(measures[0]) || ''; ctx.sectionSrc = srcAt.get(measures[0]); ctx.sectionLabels = measures.slice(1).filter(m => labelAt.has(m)).map(m => ({ m, name: labelAt.get(m), src: srcAt.get(m) })); } return ctx; };
         let groups, metas;
         if (flowMode) {
           if (first && secName) { labelAt.set(line.measures[0], secName); srcAt.set(line.measures[0], sec.src); }
           const starts = line._sectionStarts || [];
-          line.measures.forEach((m, mi) => { const st = starts.filter(s => s.mi <= mi).pop(); secAt.push(st ? st.sec : sec); });
-          starts.forEach(s => { const nm = secTitleOf(s.sec); if (nm) { labelAt.set(line.measures[s.mi], nm); srcAt.set(line.measures[s.mi], s.sec.src); } });
+          line.measures.forEach((m, mi) => { const st = starts.filter(s => s.mi <= mi).pop(); secAt.push(st ? st.sec : sec); secOf.set(m, secAt[mi]); });
+          starts.forEach(s => { const back = !s.sec.key && s.mi > 0 && dcOf(line.measures[s.mi - 1]).toKey.name !== dc0.toKey.name, nm = sectionTitle(s.sec, secDc(s.sec), back); if (nm) { labelAt.set(line.measures[s.mi], nm); srcAt.set(line.measures[s.mi], s.sec.src); } });
           const kind = STAFF_VIEWS[view] ? 'staff' : 'jianpu';
-          const later = STAFF_VIEWS[view] ? Math.round((62 + Math.abs(T.KEY_SIG_SHARPS[dc.toKey.relMajor.tonic] || 0) * 9) * (opts.staffScale || 0.85)) : 0;
           const labelW = nm => S.measure(nm, 12, S.FONT_SANS, 'bold') + 20;
           const lastM = line.measures[line.measures.length - 1];
           const noExtra = (line.lyrics || []).map(v => Object.assign({}, v, { extra: [] }));
@@ -2072,7 +2095,7 @@
             const key = a + ':' + b;
             if (memo.has(key)) return memo.get(key);
             const ms = line.measures.slice(a, b);
-            const ex = ms.map((m, i) => kind === 'staff' ? (i ? 0 : a === 0 ? firstExtra : later) : (labelAt.has(m) ? labelW(labelAt.get(m)) : 0));
+            const ex = ms.map((m, i) => kind === 'staff' ? staffHeadPx(ms, i, dcOf, isSongStart && a === 0, opts.staffScale || 0.85) : (labelAt.has(m) ? labelW(labelAt.get(m)) : 0));
             const sub = Object.assign({}, line, { measures: ms, lyrics: ms[ms.length - 1] === lastM ? line.lyrics : noExtra });
             const fl = fitLine(sub, CONTENT_W, kind, ex);
             let ok = fl.ok, over = [];
@@ -2115,7 +2138,7 @@
         const planRow = perLine || preset ? null : { src: line.src, n: line.measures.length, split: groups.length > 1, engraver: false };
         if (planRow) stats.plan.push(planRow);
         let gi = 0;
-        const secStartAt = m => preset && m !== line.measures[0] && (line._sectionStarts || []).some(s => line.measures[s.mi] === m);
+        const secStartAt = m => flowMode && m !== line.measures[0] && (line._sectionStarts || []).some(s => line.measures[s.mi] === m);
         const emit = (measures, depth, meta, pieceSub) => {
           const ctx = labelCtx(measures, { dc, opts: lopts, isSongStart, sectionName: first && gi === 0 ? secName : '', sectionSrc: sec.src, state });
           const blk = makeBlock(measures, ctx);
@@ -2128,7 +2151,7 @@
             emit(measures.slice(0, half), depth + 1, meta, pieceSub); emit(measures.slice(half), depth + 1, meta, true);
             return;
           }
-          // 排版方案: a row that begins a later section of a joined run gets the gap a section starts with; page breaks
+          // 排版方案 / 縮成一頁: a row that begins a later section of a joined run gets the gap a section starts with; page breaks
           if (preset && !pieceSub && pageSet.has(meta.r) && meta.r > 0) blk.pageBreak = true;
           else if (secStartAt(measures[0]) && !pieceSub) blocks.push({ h: SPACE.sectionGap, draw() {}, _sec: blk._sec });
           blocks.push(blk);

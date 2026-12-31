@@ -253,7 +253,7 @@
     sel.value = v;
   }
   /* --- the note above the score: which preset, pages, stale / rows that do not fit --- */
-  const BREAK_NAMES = { chordlyric: '行和弦歌詞', text: '行說明文字', ref: '個段落引用（>>）', staves: '行有第二聲部／TAB／鋼琴譜', rows: '處上下兩行歌詞段數不同', key: '個段落換調（@key）', wt: '行有翻譯（wt:）', overflow: '行歌詞比音符多', section: '個段落標題（這個視圖不跨段落接）' };
+  const BREAK_NAMES = { chordlyric: '行和弦歌詞', text: '行說明文字', ref: '個段落引用（>>）', staves: '行有第二聲部／TAB／鋼琴譜', rows: '處上下兩行歌詞段數不同', wt: '行有翻譯（wt:）', overflow: '行歌詞比音符多', section: '個段落標題（這個視圖不跨段落接）' };
   function densityLabel(k) { const o = Array.from($('#selDensity').options).find(x => !x.dataset.tmp && +x.value === +k); return o ? o.textContent.replace(/（.*）$/, '').trim() : Math.round(k * 100) + '%'; }
   /** 原稿排版 that spills onto more pages: if 縮成一頁 really fits, offer it in one click (a new 「一頁版」 preset; text untouched).
    *  The trial render is cached per text/view/density and runs after the page is drawn so typing stays smooth. */
