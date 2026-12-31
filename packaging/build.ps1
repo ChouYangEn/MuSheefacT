@@ -57,6 +57,14 @@ $Vendor = @(
      LicUrl = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/LICENSE"
      LicSha = "2d26bfab8a36d2250602c7a7597237e180c5cd3517acc108126e3cb399f483c8" }
 )
+# ClaudeLogin (MIT, the owner's own package, one standard-library file): drives the user's own Claude Code for the
+# image reading. Pinned to a commit: newer than release v0.5.1, it reports why claude failed (e.g. over budget).
+$AiCommit = "aa73492d3fbcfca5c461c144f096f000c7f1bb8d"
+$AiName   = "ClaudeLogin"
+$AiVer    = "0.5.1+aa73492"
+$AiBase   = "https://raw.githubusercontent.com/ChouYangEn/ClaudeLogin/$AiCommit"
+$AiSha    = "bbc1845c42dfad3e332053f3811ec1c09835c0e6b9059d9d167f91ba6d788ff0"
+$AiLicSha = "85cde647be236ebb4651a1bc2a2b9e7e9a7194d0499485bd44affaf457adf0e3"
 
 $Pack = $PSScriptRoot
 $Root = Split-Path -Parent $Pack
@@ -173,6 +181,16 @@ foreach ($v in $Vendor) {
   Copy-Item $lf $lic
   $noticeArgs += @("--vendor", "$($v.Name)=$($v.Version)=$lic")
 }
+Step "$AiName $AiVer (pinned)"
+$AiDir = Join-Path $App "ai-bundled"
+New-Item -ItemType Directory -Force $AiDir | Out-Null
+$f = Join-Path $Dl "claude_subscription-$AiVer.py"
+Get-Verified "$AiBase/claude_subscription.py" $AiSha $f
+Copy-Item $f (Join-Path $AiDir "claude_subscription.py")
+$lf = Join-Path $Dl "$AiName-$AiVer-LICENSE.txt"
+Get-Verified "$AiBase/LICENSE" $AiLicSha $lf
+Copy-Item $lf (Join-Path $AiDir "ClaudeLogin-LICENSE.txt")
+$noticeArgs += @("--ai", "$AiName=$AiVer=$(Join-Path $AiDir 'ClaudeLogin-LICENSE.txt')")
 $dirty = $null
 try { $dirty = (& git -C $Root status --porcelain 2>$null) } catch { }
 if ($dirty) { Write-Host "    note: the working tree has uncommitted changes; they are included" -ForegroundColor Yellow }

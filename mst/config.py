@@ -39,6 +39,7 @@ APP_FOLDER = "MuSheefacT"  # folder name under Documents and %LOCALAPPDATA% (exa
 LEGACY_LIBRARY = "data/library"  # library location before 0.3.0 (inside the program folder)
 ENV_MODE = "MUSHEEFACT_MODE"    # "installed" -> installed mode (the installer's launcher sets it)
 ENV_LOCAL = "MUSHEEFACT_LOCAL"  # replaces %LOCALAPPDATA%\MuSheefacT (tests, smoke test)
+BUNDLED_AI = ROOT / "ai-bundled"  # only in the installed program folder
 INSTALLED_SECTION = "installed"  # key of config.default.json layered over the defaults in installed mode
 
 
@@ -60,6 +61,12 @@ def local_dir(environ: Any = None) -> Path:
         base = environ.get("LOCALAPPDATA")
         return (Path(base) if base else Path.home() / "AppData" / "Local") / APP_FOLDER
     return Path(environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / APP_FOLDER
+
+
+def ai_package_dirs() -> list[Path]:
+    """Folders with AI provider packages of the installed version, first wins: the user's own
+    ``<local_dir>/ai-packages``, then ``BUNDLED_AI`` (ClaudeLogin, put there by packaging/build.ps1)."""
+    return [d for d in (local_dir() / "ai-packages", BUNDLED_AI) if d.is_dir()]
 
 
 def local_config_file(environ: Any = None) -> Path:

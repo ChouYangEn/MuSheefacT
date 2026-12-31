@@ -177,7 +177,7 @@ node tests\js\run.js                     # JS 解析器／序列化測試（對 
 - **安裝版模式**（`mst/config.py`）：啟動器設 `MUSHEEFACT_MODE=installed` → `config.local.json` 在 `%LOCALAPPDATA%\MuSheefacT`（`MUSHEEFACT_LOCAL` 可改），疊上 `config.default.json` 的 `installed` 區塊（cache／exports 到 `{local}`、vendor 用本機檔）。曲庫仍是「文件\MuSheefacT\library」。原始碼版行為不變。
 - **啟動器** `packaging/launcher.pyw`（安裝後在 `app\`）：小視窗＋瀏覽器；埠從 5002 起找，**永遠不用 8765–8799**（KaraStrum）；具名 mutex 單一實例；`--stop` 用 run 檔的 token 呼叫新的 `POST /api/quit`（只有帶 `MUSHEEFACT_CONTROL_TOKEN` 啟動的伺服器才有），超時才結束「執行檔在內附 python\ 裡」的 PID。可測的部分在 `mst/desktop.py`（`tests/test_installed.py`）。新端點 `GET /api/ping`。
 - **更新**：安裝版的 `/api/update` 多 `installed`、`download_url`（releases/latest）與 release 附件裡的 `installer`；網頁更新對話框與啟動器都改成「下載新 Setup 執行」（同一個 AppId 就地升級，資料調整器下次啟動照常跑）。原始碼版仍是 `update.bat`。
-- **讀圖（AI）不在安裝包裡**：需要 Claude Code 登入＋ClaudeLogin；安裝版把 `%LOCALAPPDATA%\MuSheefacT\ai-packages` 加進 `sys.path`，README「下載安裝」寫了一行 pip 指令把 ClaudeLogin 裝進去（升級保留）。provider 的安裝提示在安裝版指向那裡。
+- **讀圖（AI）不在安裝包裡**（0.3.6 起已內附 ClaudeLogin，見 §6.22）：需要 Claude Code 登入＋ClaudeLogin；安裝版把 `%LOCALAPPDATA%\MuSheefacT\ai-packages` 加進 `sys.path`，README「下載安裝」寫了一行 pip 指令把 ClaudeLogin 裝進去（升級保留）。provider 的安裝提示在安裝版指向那裡。
 - **解除安裝**：先 `--stop`，只刪我們在 `%LOCALAPPDATA%\MuSheefacT` 建的東西（資料夾名必須是 MuSheefacT），曲庫會問（預設保留；靜默一律保留）。
 - 驗證：建置成功、從 stage 資料夾跑啟動器的冒煙測試（`packaging/smoke_test.ps1 -Stage`）；真正安裝到使用者設定檔、開始功能表捷徑、升級路徑與 SmartScreen 畫面由擁有者第一次安裝時確認。**尚未建任何 GitHub release／tag**，所以目前安裝版的「下載安裝檔」按鈕還不會出現（只會有下載頁連結）。
 
@@ -383,13 +383,13 @@ QA（headless Chromium，曲庫「你的创造」）：五線譜按法圖全部�
 2. **Capo 唯一規則**：譜上和弦＝寫的＝手按的；聽到＝譜面調＋capo。`capo-mode` 不再讀取（`render.js displayCtx` 的 raise 一律為真、`capoRaise`／`capo_raise` 不看 mode、parser 的 `capoMode` 固定 `'raise'`）；「保持原調音高」按鈕移除（它會改譜面調）。
 3. **Migration**：`migrate_capo_text`（`mst/parser.py`）／`P.migrateCapoText`：有 `capo-mode` 行就刪掉；值不是 raise（舊 shape）且有 capo N → 整份 `transpose_text(-N)`，聽起來不變。App 開檔時（`openSongText`，含瀏覽器曲庫）與 `export_html.prepare_text` 會套用；`mst validate` 對 `capo-mode` 給警告。測試：`tests/test_timeline_midi.py`、`tests/js/run.js`「endings + capo rule」。
 
-### 6.22 用熟悉的調編輯和弦（2026-12-31，尚未 release）
+### 6.22 用熟悉的調編輯和弦、安裝版內附讀圖元件（2026-12-31，0.3.6）
 
 - 「譜面調」切到哪個調，譜上點和弦的編輯框就用那個調顯示和輸入（`edit.js chordKeys / setShownChord`），寫回文字時換成原稿的調（`theory.js rekeyChordName`）；框旁即時顯示「＝原稿 A 調 F♯m7」。原稿的 `key:` 與格式都沒變，所以沒有 migration。以前編輯框一律用原稿的調，切調後打進去的和弦會存錯。
 - `@key` 段落用自己的調換算（同 `render.js displayCtx`）；看不懂的和弦（如 `am7`）拒絕寫入；沒改就按套用不重寫拼法。加和弦鈕 `[C]` 的預設和弦改成該調主和弦。
 - 限制：左邊文字編輯器與「和弦替代」面板仍是原稿的調；調外和弦換調再換回，同音異名可能變（C 調打 G#dim，回 C 調顯示 A♭dim）。
 - 測試：`tests/js/frontend.js`「rekeyChordName」；headless Edge 實測 A 調（含 `@key=B` 段落、吉他譜行）切 C 調改／加和弦再切回。
-- 安裝版讀圖 503「claude_login 目前無法使用」：`%LOCALAPPDATA%\MuSheefacT\config.local.json` 設 `ai.providers.claude_login.path` 指向本機 ClaudeLogin 即可（或照 packaging.md 裝進 `ai-packages`），重開程式生效。
+- 安裝版讀圖 503「claude_login 目前無法使用」：以前安裝檔不含 ClaudeLogin。現在 `build.ps1` 把固定 commit 的 `claude_subscription.py` 放進 `app\ai-bundled\`（release v0.5.1 的 wheel 少了「顯示 claude 失敗原因」的修正，所以固定 commit），優先順序見 [packaging.md](packaging.md)「讀圖（AI）」。
 
 ## 7. 下一步建議
 

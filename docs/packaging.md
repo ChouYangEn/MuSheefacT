@@ -79,20 +79,14 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -WorkDir D:\tmp\mst
 
 ## 讀圖（AI）
 
-讀圖用的 provider `claude_login`（ClaudeLogin 套件，驅動官方 `claude` CLI）**不放進安裝檔**：它要使用者自己的 Claude 帳號（Claude Code 安裝並登入），而且套件在 GitHub 上、沒有固定版本。其他功能完全不受影響。
+0.3.6 起讀圖元件 ClaudeLogin（MIT、單一檔案、只用標準函式庫）**放在安裝檔裡**：`build.ps1` 依固定的 commit＋SHA-256 下載 `claude_subscription.py`，放進 `app\ai-bundled\`。使用者只要：
 
-想在安裝版讀圖：
+1. 安裝 [Claude Code](https://claude.com/claude-code) 並登入一次（不必在 PATH 上；`~\.local\bin`、npm、VS Code 擴充內附的都找得到）。
+2. 重新啟動 MuSheefacT。
 
-1. 安裝 [Claude Code](https://claude.com/claude-code) 並登入（`claude` 指令要在 PATH 上）。
-2. 用內附的 Python 把 ClaudeLogin 裝到 `%LOCALAPPDATA%\MuSheefacT\ai-packages`（不需要 git；升級 MuSheefacT 時保留，解除安裝時刪掉）：
+套件的優先順序：`config.local.json` 的 `ai.providers.claude_login.path`（資料夾不存在就略過）→ `%LOCALAPPDATA%\MuSheefacT\ai-packages`（想自己換版本或裝別的 provider 時用 `pip install --target`；升級保留、解除安裝刪掉）→ 內附的。
 
-   ```bat
-   "%LOCALAPPDATA%\Programs\MuSheefacT\python\python.exe" -m pip install --target "%LOCALAPPDATA%\MuSheefacT\ai-packages" https://github.com/ChouYangEn/ClaudeLogin/archive/HEAD.zip
-   ```
-
-3. 重新啟動 MuSheefacT（`app.py` 在安裝版模式下把 `ai-packages` 加進 `sys.path`）。
-
-沒裝時，讀圖對話框顯示的提示（`mst/ai/provider.py install_hint`）在安裝版會指向這個資料夾與 README，而不是 `pip install`。另一條路是在 Claude Code 裡用本 repo 的 `mst-ocr` skill 讀圖，再把 `.mst` 匯入。
+更新內附版本：改 `build.ps1` 的 `$AiCommit`、`$AiVer`、`$AiSha`、`$AiLicSha`。
 
 ## 會連到哪些網址
 
@@ -100,8 +94,8 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -WorkDir D:\tmp\mst
 |---|---|---|
 | 檢查更新（啟動後背景、每天最多一次；`update.check` 可關） | api.github.com/repos/ChouYangEn/MuSheefacT/releases/latest（沒有 release 時退回 tags、raw.githubusercontent.com 的 `mst/__init__.py`） | 最新版本號與 Setup 下載連結，不送出任何使用者資料 |
 | 平常使用 | 不連網（VexFlow、jsPDF 已在安裝包裡；`config.local.json` 把 `vendor.*.mode` 改回 `cdn` 才會用 CDN） | |
-| 讀圖（裝了 ClaudeLogin 時） | 由 `claude` CLI 連 Anthropic | |
-| 建置時 | github.com（CPython、Inno Setup）、raw.githubusercontent.com（繁中訊息檔）、pypi.org／files.pythonhosted.org（套件）、unpkg.com／cdn.jsdelivr.net（VexFlow、jsPDF） | 都固定網址＋SHA-256 |
+| 讀圖 | 由 `claude` CLI 連 Anthropic | |
+| 建置時 | github.com（CPython、Inno Setup）、raw.githubusercontent.com（繁中訊息檔、ClaudeLogin）、pypi.org／files.pythonhosted.org（套件）、unpkg.com／cdn.jsdelivr.net（VexFlow、jsPDF） | 都固定網址＋SHA-256 |
 
 ## 冒煙測試（packaging/smoke_test.ps1）
 
@@ -120,6 +114,6 @@ powershell -ExecutionPolicy Bypass -File packaging\smoke_test.ps1 -Installer pac
 ## 已知限制
 
 - **安裝檔沒有程式碼簽章**：下載與執行時 Windows SmartScreen 會顯示「Windows 已保護您的電腦」，要按「其他資訊」→「仍要執行」。
-- **讀圖要另外裝**（見上）。
+- **讀圖要有自己的 Claude Code 登入**（見上）；Claude Code 不在安裝檔裡。
 - 只支援 Windows 10／11 x64；內附 CPython 3.11，`requirements.txt` 的套件要有 Windows x64／CPython 3.11 的 wheel 才建得出來。
 - `mst` CLI 沒有放進 PATH；要用 CLI 的人請用原始碼版（或 `python\python.exe -m mst`，工作目錄設在 `app\`）。

@@ -249,6 +249,31 @@ def test_installer_lock_matches_requirements():
         assert pinned.get(norm(name)) == ver, f"{name}=={ver}: run packaging/lock_requirements.py"
 
 
+def test_ai_packages_order(tmp_path, monkeypatch):
+    """configured path > the user's ai-packages > the bundled ClaudeLogin; a path that is gone is ignored"""
+    from mst.ai.providers import claude_login
+    user, bundled, own = tmp_path / "L" / "ai-packages", tmp_path / "ai-bundled", tmp_path / "ClaudeLogin"
+    monkeypatch.setenv("MUSHEEFACT_MODE", "installed")
+    monkeypatch.setenv("MUSHEEFACT_LOCAL", str(tmp_path / "L"))
+    monkeypatch.setattr(config, "BUNDLED_AI", bundled)
+    assert config.ai_package_dirs() == []
+    bundled.mkdir()
+    assert config.ai_package_dirs() == [bundled]
+    user.mkdir(parents=True)
+    own.mkdir()
+    monkeypatch.setattr(claude_login.sys, "path", ["app", *map(str, config.ai_package_dirs())])
+    claude_login.make({"path": str(tmp_path / "gone")})
+    assert claude_login.sys.path == ["app", str(user), str(bundled)]
+    claude_login.make({"path": str(own)})
+    assert claude_login.sys.path == ["app", str(own), str(user), str(bundled)]
+
+
+def test_installer_bundles_claude_login_pinned():
+    build = (ROOT / "packaging" / "build.ps1").read_text(encoding="utf-8")
+    assert re.search(r'\$AiCommit = "[0-9a-f]{40}"', build) and re.search(r'\$AiSha\s+= "[0-9a-f]{64}"', build)
+    assert 'Join-Path $App "ai-bundled"' in build and config.BUNDLED_AI.name == "ai-bundled"
+
+
 def test_build_pins_match_config_vendor_and_port_rules():
     build = (ROOT / "packaging" / "build.ps1").read_text(encoding="utf-8")
     vendor = json.loads((ROOT / "config.default.json").read_text(encoding="utf-8"))["vendor"]

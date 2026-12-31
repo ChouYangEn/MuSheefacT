@@ -106,6 +106,10 @@ function Test-App([string]$Base) {
   Check "GET /vendor/vexflow.js (bundled)" ($r.Status -eq 200 -and $r.Body.Length -gt 500000)
   $r = Get-Url "$u/vendor/jspdf.umd.min.js"
   Check "GET /vendor/jspdf.umd.min.js (bundled)" ($r.Status -eq 200)
+  # ClaudeLogin is bundled: either ready, or the only thing missing is the user's own claude CLI
+  $r = Get-Url "$u/api/ai/providers"
+  $cl = if ($r.Status -eq 200) { ($r.Body | ConvertFrom-Json) | Where-Object { $_.name -eq "claude_login" } } else { $null }
+  Check "image reading: ClaudeLogin bundled and found" ($cl -and ($cl.available -eq $true -or $cl.hint -match "claude CLI")) "$($cl.hint)"
   $r = Get-Url "$u/api/update"
   Check "GET /api/update answers (installed)" ($r.Status -eq 200 -and ($r.Body | ConvertFrom-Json).installed -eq $true)
   Check "POST /api/quit without token -> 403" ((Get-Url "$u/api/quit" @{} "POST").Status -eq 403)

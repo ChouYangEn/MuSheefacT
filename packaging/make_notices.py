@@ -2,7 +2,7 @@
 """THIRD-PARTY-NOTICES.txt for the Windows installer: what we redistribute and its licenses.
 
     python packaging/make_notices.py STAGED_PYTHON_DIR OUT_FILE [--version X.Y.Z] [--python-build NAME]
-                                     [--vendor NAME=VERSION=LICENSE_FILE ...]
+                                     [--vendor NAME=VERSION=LICENSE_FILE ...] [--ai NAME=VERSION=LICENSE_FILE ...]
 
 The installer redistributes:
   1. MuSheefacT itself (app\\) - for personal learning use (README「授權與用途」).
@@ -156,6 +156,8 @@ def main(argv=None) -> int:
     ap.add_argument("out", type=Path)
     ap.add_argument("--version", default="")
     ap.add_argument("--python-build", default="", help="e.g. cpython-3.11.18+20261110 (shown in the header)")
+    ap.add_argument("--ai", action="append", default=[], metavar="NAME=VERSION=LICENSE_FILE",
+                    help="an AI provider package in app\\ai-bundled and its license file")
     ap.add_argument("--vendor", action="append", default=[], metavar="NAME=VERSION=LICENSE_FILE",
                     help="a browser library in app\\static\\vendor and its license file")
     a = ap.parse_args(argv)
@@ -167,12 +169,12 @@ def main(argv=None) -> int:
     apache = next(iter(sorted(site.glob("pip-*.dist-info/licenses/**/packaging/LICENSE.APACHE"))), None)
     if apache is None:
         raise SystemExit("Apache-2.0 text (pip's vendored packaging/LICENSE.APACHE) not found")
-    vendors = []
-    for v in a.vendor:
+    vendors, ais = [], []
+    for v, into in [(v, vendors) for v in a.vendor] + [(v, ais) for v in a.ai]:
         name, ver, path = v.split("=", 2)
         if not Path(path).is_file():
             raise SystemExit(f"license file of {name} not found: {path}")
-        vendors.append((name, ver, Path(path)))
+        into.append((name, ver, Path(path)))
     dists = sorted(site.glob("*.dist-info"), key=lambda d: d.name.lower())
     rows = []
     for d in dists:
@@ -199,9 +201,10 @@ What the installer contains:
      Each package's own license files are also installed with it
      (python\\Lib\\site-packages\\<package>-<version>.dist-info\\) and reproduced below.
 
-Not included: the optional AI reading component (ClaudeLogin, which drives Anthropic's Claude Code). If you
-add it yourself, it keeps its own license.
-""".format(vendors=", ".join(f"{n} {v}" for n, v, _ in vendors) or "none",
+  5. The image reading component, unmodified, in app\\ai-bundled\\: {ais}. It only drives
+     Anthropic's Claude Code, which is not included: install it and sign in with your own account.
+""".format(ais=", ".join(f"{n} {v}" for n, v, _ in ais) or "none",
+           vendors=", ".join(f"{n} {v}" for n, v, _ in vendors) or "none",
            build=f" - {a.python_build}" if a.python_build else "",
            pkgs="\n".join(f"       {n:<{width}}{v:<14}{lc}" for n, v, lc in rows))]
 
@@ -209,6 +212,8 @@ add it yourself, it keeps its own license.
         note = VENDOR_NOTES.get(name.lower(), "")
         out.append(section(f"app\\static\\vendor - {name} {ver} - {path.name}",
                            read(path) + (f"\n\n{note}" if note else "")))
+    for name, ver, path in ais:
+        out.append(section(f"app\\ai-bundled - {name} {ver} - {path.name}", read(path)))
     out.append(section("CPython - LICENSE.txt (python\\LICENSE.txt)", read(lic)))
     for title, text, extra in BUILT_IN:
         body = text

@@ -40,7 +40,9 @@ class ClaudeLoginProvider:
         self.module_name = cfg.get("module", "claude_subscription")
         extra = cfg.get("path")
         if extra and Path(extra).is_dir() and extra not in sys.path:
-            sys.path.append(extra)
+            # a configured folder wins over the packages of the installed version; when it is gone those still work
+            own = {str(d) for d in config.ai_package_dirs()} if config.is_installed() else set()
+            sys.path.insert(next((i for i, p in enumerate(sys.path) if p in own), len(sys.path)), extra)
 
     def _mod(self) -> Any:
         if not module_installed(self.module_name):
